@@ -31,7 +31,8 @@ use super::compositor_page::{badge, button, chip};
 use super::plugin_gate::Gate;
 use super::theme_galleries::{self as g, ImportKind};
 use super::themes_page::section_head;
-use super::{StudioView, grid};
+use super::{DUX_SETTINGS_PREFIX, ICON_SETTINGS_GROUP, StudioView, grid};
+use crate::registry::{self, Section};
 use crate::tokens::*;
 
 /// Theme cards.
@@ -45,6 +46,9 @@ const STRIP_ICONS: usize = 6;
 const HERO_ICON_PX: f32 = DIM_44_PX;
 /// Preview icons are looked up for this device size (sharp at 2×).
 const LOOKUP_PX: u32 = 64;
+/// How often the Icons tab looks for a rebuilt Dux theme: the shell writes it
+/// in its own process, so the tab can only watch its build stamp.
+const DUX_STAMP_CHECK: std::time::Duration = std::time::Duration::from_millis(500);
 
 const GATE: Gate = Gate {
     will: &[
@@ -88,6 +92,10 @@ struct IconStudio {
     loading: HashSet<String>,
     /// Icons drawn (file → device edges): their bitmaps go on release.
     drawn: HashMap<PathBuf, Vec<u32>>,
+    /// The Dux build stamp the previews were drawn from, and when it was
+    /// last read.
+    dux_stamp: Option<String>,
+    dux_checked: Option<std::time::Instant>,
     /// The last action's outcome (an error, or files left as you changed them).
     note: Option<(String, bool)>,
 }
@@ -145,13 +153,47 @@ impl StudioView {
     }
 
     pub(super) fn icons_refresh(cx: &mut App) {
-        let s = st(cx);
-        s.lists = None;
-        s.loading_lists = false;
-        s.generation += 1;
-        // Icons can't be cached across changes: the lookup may change.
+        {
+            let s = st(cx);
+            s.lists = None;
+            s.loading_lists = false;
+            s.dux_checked = None;
+            s.generation += 1;
+            s.previews.clear();
+            s.drawn.clear();
+        }
+        // Icons can't be cached across changes: the lookup and the files
+        // may both change.
+        mandara_ui::icon_raster::forget_all(cx);
         mandara_ui::icon_theme::set_theme_override(mandara_ui::dux_icons::effective_icon_theme(mandara_ui::state::config(cx).read(cx).get()));
         mandara_ui::icon_theme::refresh();
+    }
+
+    /// Drops the previews and their bitmaps when Dux rebuilt the theme under
+    /// them: the shell does it in its own process, so the tab watches the
+    /// build stamp instead of being told.
+    fn icons_follow_dux_build(cx: &mut App) {
+        {
+            let s = st(cx);
+            if s.dux_checked.is_some_and(|at| at.elapsed() < DUX_STAMP_CHECK) {
+                return;
+            }
+            let first = s.dux_checked.is_none();
+            s.dux_checked = Some(std::time::Instant::now());
+            let stamp = dux::theme_dir().and_then(|dir| dux::build_stamp(&dir));
+            if first {
+                s.dux_stamp = stamp;
+                return;
+            }
+            if stamp == s.dux_stamp {
+                return;
+            }
+            s.dux_stamp = stamp;
+            s.previews.clear();
+            s.drawn.clear();
+            s.generation += 1;
+        }
+        mandara_ui::icon_raster::forget_all(cx);
     }
 
     /// The preview files of installed theme `name`, found off the UI thread
@@ -188,22 +230,19 @@ impl StudioView {
         let edge = mandara_ui::icon_raster::edge_for(size, window.scale_factor());
         let mut cells = Vec::with_capacity(count);
         for (i, (label, _)) in icons::PREVIEW.iter().enumerate().take(count) {
-            let path = paths.get(i).and_then(|p| p.as_deref());
-            if let Some(path) = path {
-                // Recorded once per file and size (no allocation on later frames).
-                let drawn = &mut st(cx).drawn;
-                match drawn.get_mut(path) {
-                    Some(edges) if edges.contains(&edge) => {}
-                    Some(edges) => edges.push(edge),
-                    None => {
-                        drawn.insert(path.to_path_buf(), vec![edge]);
-                    }
+            // A theme without this icon shows nothing for it: empty dots
+            // read as broken icons.
+            let Some(path) = paths.get(i).and_then(|p| p.as_deref()) else { continue };
+            // Recorded once per file and size (no allocation on later frames).
+            let drawn = &mut st(cx).drawn;
+            match drawn.get_mut(path) {
+                Some(edges) if edges.contains(&edge) => {}
+                Some(edges) => edges.push(edge),
+                None => {
+                    drawn.insert(path.to_path_buf(), vec![edge]);
                 }
             }
-            let art = match path {
-                Some(path) => img(mandara_ui::icon_raster::source(path, size)).size(px(size)).flex_none().into_any_element(),
-                None => div().size(px(size * 0.5)).rounded_full().bg(p.on_surface_variant.with_alpha(ALPHA_20).hsla()).into_any_element(),
-            };
+            let art = img(mandara_ui::icon_raster::source(path, size)).size(px(size)).flex_none().into_any_element();
             let cell = div()
                 .id(SharedString::from(format!("icon-{name}-{i}")))
                 .row()
@@ -215,6 +254,9 @@ impl StudioView {
                 .when(!labels, |el| el.tooltip(super::compositor_page::tip(tr(label), p)));
             cells.push(cell);
         }
+        if cells.is_empty() {
+            return div().row().items_center().justify_center().child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("No preview")));
+        }
         div().row().items_center().justify_around().px(px(SPACE_8_PX)).children(cells)
     }
 
@@ -222,7 +264,14 @@ impl StudioView {
     /// to the desktop's own).
     fn icons_apply(&mut self, theme: Option<String>, cx: &mut Context<Self>) {
         let next = theme.clone();
-        update_config(cx, move |c| c.appearance.icon_theme = next);
+        update_config(cx, move |c| {
+            // Dux overrides the icon theme while it is on: picking another
+            // theme (or following the desktop) turns it off.
+            if next.as_deref() != Some(dux::THEME_NAME) {
+                c.appearance.dux_icons.enabled = false;
+            }
+            c.appearance.icon_theme = next;
+        });
         st(cx).note = None;
         super::form::job(
             cx,
@@ -301,6 +350,7 @@ impl StudioView {
         if !cfg.icons_enabled() {
             return self.plugin_gate(mandara_ui::plugins::icon_themes::ID, &GATE, p, window, cx);
         }
+        Self::icons_follow_dux_build(cx);
         g::step_lifts(cfg, window, cx);
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let lists = Self::icon_lists(cx).unwrap_or_default();
@@ -316,10 +366,13 @@ impl StudioView {
             p,
         );
         let dux = self.icons_dux(cfg, p, cx);
+        // The icon settings sit with the icons, right under the Dux card,
+        // instead of on Colors & style.
+        let settings = self.rows(registry::in_section(Section::Themes).filter(|s| s.group == ICON_SETTINGS_GROUP || s.path.starts_with(DUX_SETTINGS_PREFIX)), cfg, p, cx);
         let yours = self.icons_yours(cfg, &lists, p, window, cx);
         let import = self.import_panel(ImportKind::Icons, p, cx);
         let others = self.icons_others(&lists, p, window, cx);
-        div().row().flex_col().gap(px(SPACE_16_PX)).child(head).child(dux).child(yours).child(import).children(others).into_any_element()
+        div().row().flex_col().gap(px(SPACE_16_PX)).child(head).child(dux).child(settings).child(yours).child(import).children(others).into_any_element()
     }
 
     /// The Dux Icons card: what it draws with, and what it can do.
@@ -374,20 +427,29 @@ impl StudioView {
     /// "Your icons": the theme in use, drawn large, and where it applies.
     fn icons_yours(&mut self, cfg: &ShellConfig, lists: &Lists, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
-        let own = cfg.appearance.icon_theme.clone();
+        // What Mandara actually draws with: Dux's theme when it is on.
+        let own = mandara_ui::dux_icons::effective_icon_theme(cfg);
         let shown = own.clone().or_else(|| lists.desktop.clone());
-        let title = match (&own, &shown) {
-            (Some(name), _) => name.clone(),
-            (None, Some(name)) => tf("Your desktop's: {theme}", &[("theme", name)]),
-            (None, None) => t("Your desktop's icons").to_string(),
+        let dux_shown = shown.as_deref() == Some(dux::THEME_NAME);
+        let title = if dux_shown {
+            t("Dux Icons").to_string()
+        } else {
+            match (&own, &shown) {
+                (Some(name), _) => name.clone(),
+                (None, Some(name)) => tf("Your desktop's: {theme}", &[("theme", name)]),
+                (None, None) => t("Your desktop's icons").to_string(),
+            }
         };
         let row = match &shown {
             Some(name) => self.icon_row(name, icons::PREVIEW.len(), HERO_ICON_PX, true, p, window, cx).into_any_element(),
             None => div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("No icon theme is set; apps use their fallback icons.")).into_any_element(),
         };
-        let status = match (&own, &lists.applied) {
-            (Some(_), Some(_)) => t("Mandara's launcher, dock and tray use it, and GTK, Qt and KDE apps follow (apps already open may need a restart)."),
-            (Some(_), None) => t("Mandara's launcher, dock and tray use it."),
+        // The desktop follows only when the theme it was set to is the one
+        // shown (not a stale earlier pick).
+        let desktop_follows = shown.is_some() && lists.applied == shown;
+        let status = match (&own, desktop_follows) {
+            (Some(_), true) => t("Mandara's launcher, dock and tray use it, and GTK, Qt and KDE apps follow (apps already open may need a restart)."),
+            (Some(_), false) => t("Mandara's launcher, dock and tray use it."),
             (None, _) => t("Mandara and your apps follow your desktop's icon theme."),
         };
         div()
@@ -411,9 +473,12 @@ impl StudioView {
                             .flex_col()
                             .gap(px(SPACE_3_PX))
                             .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("Your icons")))
-                            .child(div().truncate().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(title)),
+                            .child(div().truncate().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
+                            .when(dux_shown, |el| {
+                                el.child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(tf("Generated by Mandara · {theme}", &[("theme", &dux::THEME_NAME)])))
+                            }),
                     )
-                    .when(lists.applied.is_some(), |el| el.child(badge(t("Desktop follows"), p.success_emerald))),
+                    .when(desktop_follows, |el| el.child(badge(t("Desktop follows"), p.success_emerald))),
             )
             .child(div().py(px(SPACE_8_PX)).child(row))
             .child(div().text_size(px(TEXT_11_5_PX)).line_height(px(LEADING_16_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(status)))

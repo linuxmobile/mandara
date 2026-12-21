@@ -88,6 +88,11 @@ fn rebuild(cx: &mut App, state: &Rc<RefCell<State>>) {
         }
         if built.is_ok() {
             cx.update(|cx| {
+                // The theme was rebuilt under the same paths: its decoded
+                // bitmaps and the dock's baked tiles must go for the new
+                // ones to be drawn.
+                crate::icon_raster::forget_all(cx);
+                crate::plugins::workspaces::clear_icon_cache();
                 crate::icon_theme::refresh();
                 cx.refresh_windows();
             });

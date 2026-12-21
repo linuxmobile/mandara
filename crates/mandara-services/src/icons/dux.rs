@@ -128,6 +128,13 @@ pub fn is_current(dir: &Path, palette: &MandaraPalette, settings: &DuxSettings) 
     is_generated(dir) && std::fs::read_to_string(dir.join(STAMP_FILE)).is_ok_and(|stamp| stamp == stamp_of(palette, settings))
 }
 
+/// What the theme in `dir` was built from (the palette and settings), `None`
+/// when it isn't a theme this generator wrote: a cheap way for another
+/// process to notice a rebuild.
+pub fn build_stamp(dir: &Path) -> Option<String> {
+    std::fs::read_to_string(dir.join(STAMP_FILE)).ok()
+}
+
 /// Generates the theme into `dir` when it is stale, returning whether it
 /// wrote.
 pub fn ensure_current(dir: &Path, palette: &MandaraPalette, settings: &DuxSettings) -> Result<bool, String> {

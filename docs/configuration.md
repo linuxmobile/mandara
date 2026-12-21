@@ -1535,8 +1535,9 @@ whenever your palette or a setting changes.
 | `folder_colors`   | `false`        | Also writes `folder-red`, `folder-blue`… variants                                         |
 | `monograms`       | `true`         | An app with no icon drawn as its first letter                                              |
 
-The Icons page in Studio → Themes has the actions: generate and use it,
-apply it to GTK, Qt and KDE apps too, or follow your desktop's icons again.
+The Icons page in Studio → Themes has these settings and the actions:
+generate and use it, apply it to GTK, Qt and KDE apps too, or follow your
+desktop's icons again.
 
 ## Local command agent
 

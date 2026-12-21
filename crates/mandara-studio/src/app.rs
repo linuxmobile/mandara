@@ -2404,6 +2404,12 @@ const LOCALE_PATH: &str = "/general/locale";
 /// appearance. A page's groups merge even when the registry lists them apart
 /// (Themes' app themes come from two registry files); the same title in
 /// another section (search results) stays its own card.
+/// The icon rows (the icon theme and Dux's settings) belong to the Icons
+/// tab, so Colors & style leaves them out of its Fine-tune list.
+pub(crate) const ICON_SETTINGS_GROUP: &str = "Icons";
+pub(crate) const DUX_SETTINGS_GROUP: &str = "Dux icons";
+pub(crate) const DUX_SETTINGS_PREFIX: &str = "/appearance/dux_icons/";
+
 /// The order of a page's groups, where the registry's own order (first
 /// appearance) doesn't put related ones together. Unlisted groups follow,
 /// in registry order.
@@ -2413,7 +2419,7 @@ fn group_order(section: Section) -> Option<&'static [&'static str]> {
     Some(match section {
         Section::Bars => &["Layout", "Spacing", "Shape", APPEARANCE, "Screen frame", "Behaviour", "Clock", SIDE_BARS, SIDE_BAR_SHAPE, SIDE_BAR_ITEMS, SIDE_BAR_MATERIAL, PANELS, PANEL_MOTION],
         Section::Launcher => &["Size & placement", "Button", "Results", "Grid", "Beacon search bar", "Search providers", "Ranking", "General", "Starting apps", "Pinned & hidden apps"],
-        Section::Themes => &["Mode", "Style", "Components", "Tuning", "Accessibility", "Wallpaper colors", "Icons", "Cursor"],
+        Section::Themes => &["Mode", "Style", "Components", "Tuning", "Accessibility", "Wallpaper colors", DUX_SETTINGS_GROUP, "Icons", "Cursor"],
         Section::Templates => &["App themes"],
         Section::Wallpaper => &["Desktop", "Sketch transition", "Light & dark", "Video", "Picker", "Slideshow", "Source", "When to change", "Slideshow transition", "Displays", "Wallhaven"],
         _ => return None,

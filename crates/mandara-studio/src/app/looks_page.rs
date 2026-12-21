@@ -34,7 +34,7 @@ use mandara_ui::state::update_config;
 use std::rc::Rc;
 use super::compositor_page::{badge, card, chip, heading};
 use super::themes_page::section_head;
-use super::{StudioView, swatch_list};
+use super::{DUX_SETTINGS_PREFIX, ICON_SETTINGS_GROUP, StudioView, swatch_list};
 use crate::registry::desktop_settings::COMPONENTS;
 use crate::registry::system_settings::CURSOR;
 use crate::registry::{self, Section};
@@ -467,10 +467,17 @@ impl StudioView {
         let preview = self.theme_preview(cfg, p, cx);
         let looks = self.looks_gallery(cfg, p, display.clone(), cx);
         let wallpaper = self.wallpaper_schemes(cfg, p, cx);
-        let tune_head = section_head(t("Fine-tune"), t("Schedule, tuning, style and icons"), Vec::new(), display, p);
+        let tune_head = section_head(t("Fine-tune"), t("Schedule, tuning and style"), Vec::new(), display, p);
         // Cursor rows sit in the Cursor section, component designs in
-        // theirs, app themes in their grid.
-        let rows = self.rows(registry::in_section(Section::Themes).filter(|s| !SHOWN_ABOVE.contains(&s.path) && s.group != CURSOR && s.group != APP_THEMES_GROUP && s.group != COMPONENTS && s.group != registry::studio_settings::GROUP && !registry::grain_settings::GROUPS.contains(&s.group)), cfg, p, cx);
+        // theirs, app themes in their grid, icon rows on the Icons tab.
+        let rows = self.rows(
+            registry::in_section(Section::Themes).filter(|s| {
+                !SHOWN_ABOVE.contains(&s.path) && s.group != CURSOR && s.group != APP_THEMES_GROUP && s.group != COMPONENTS && s.group != registry::studio_settings::GROUP && !registry::grain_settings::GROUPS.contains(&s.group) && s.group != ICON_SETTINGS_GROUP && !s.path.starts_with(DUX_SETTINGS_PREFIX)
+            }),
+            cfg,
+            p,
+            cx,
+        );
         let tune = div().row().flex_col().gap(px(SPACE_14_PX)).child(tune_head).child(rows);
         div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(preview).child(looks).child(wallpaper).child(tune).into_any_element()
     }

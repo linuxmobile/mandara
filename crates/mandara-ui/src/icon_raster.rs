@@ -9,9 +9,9 @@
 //! (66² × 4 B ≈ 17 KiB at 44 px × 1.5); [`forget`] drops one again.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use gpui::{App, Asset, ImageCacheError, ImageSource, RenderImage, Window};
 
@@ -55,6 +55,29 @@ thread_local! {
     static LAST_EDGE: RefCell<HashMap<Arc<Path>, u32>> = RefCell::new(HashMap::new());
 }
 
+/// Every icon bitmap the process decoded, so a theme regenerated in place
+/// (same file paths) can drop them all ([`forget_all`]).
+static LOADED: Mutex<Option<HashSet<IconKey>>> = Mutex::new(None);
+
+fn remember(key: &IconKey) {
+    LOADED.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashSet::new).insert(key.clone());
+}
+
+/// Drops every decoded icon bitmap and its atlas texture: a theme rebuilt
+/// under the same paths draws its new files after this. They decode again
+/// when next drawn.
+pub fn forget_all(cx: &mut App) {
+    let keys: Vec<IconKey> = LOADED.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default().into_iter().collect();
+    for key in keys {
+        if let Some(Ok(image)) = cx.loaded_asset::<SizedIcon>(&key) {
+            cx.drop_image(image, None);
+        }
+        cx.remove_asset::<SizedIcon>(&key);
+    }
+    LAST_EDGE.with_borrow_mut(HashMap::clear);
+    DRAWS.with_borrow_mut(HashMap::clear);
+}
+
 /// An image source that draws `path` decoded for `size` logical px.
 /// Its previous device-size bitmap may be shown while a replacement loads;
 /// callers that own a temporary icon set must evict its cached edges separately.
@@ -62,10 +85,12 @@ pub fn source(path: &Path, size: f32) -> ImageSource {
     let path: Arc<Path> = Arc::from(path);
     ImageSource::Custom(Arc::new(move |window: &mut Window, cx: &mut App| {
         let edge = edge_for(size, window.scale_factor());
-        match window.use_asset::<SizedIcon>(&IconKey { path: path.clone(), edge }, cx) {
+        let key = IconKey { path: path.clone(), edge };
+        match window.use_asset::<SizedIcon>(&key, cx) {
             Some(ready) => {
                 if ready.is_ok() {
                     LAST_EDGE.with_borrow_mut(|last| last.insert(path.clone(), edge));
+                    remember(&key);
                 }
                 Some(ready)
             }

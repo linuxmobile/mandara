@@ -232,12 +232,12 @@ pub fn theme_dir(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
 pub const PREVIEW: [(&str, &[&str]); 8] = [
     (tk("Folder"), &["folder", "inode-directory"]),
     (tk("Home"), &["user-home", "folder-home", "go-home"]),
-    (tk("Files"), &["system-file-manager", "org.gnome.Nautilus", "file-manager", "nautilus"]),
-    (tk("Terminal"), &["utilities-terminal", "org.gnome.Terminal", "terminal", "Terminal"]),
-    (tk("Browser"), &["firefox", "web-browser", "internet-web-browser", "browser"]),
-    (tk("Settings"), &["preferences-system", "org.gnome.Settings", "systemsettings", "preferences-desktop"]),
-    (tk("Text editor"), &["accessories-text-editor", "org.gnome.TextEditor", "text-editor", "gedit"]),
-    (tk("Music"), &["multimedia-audio-player", "audio-player", "rhythmbox", "org.gnome.Music"]),
+    (tk("Files"), &["system-file-manager", "org.gnome.Nautilus", "file-manager", "nautilus", "org.kde.dolphin", "thunar"]),
+    (tk("Terminal"), &["utilities-terminal", "org.gnome.Terminal", "terminal", "Terminal", "org.kde.konsole"]),
+    (tk("Browser"), &["firefox", "web-browser", "internet-web-browser", "browser", "org.mozilla.firefox", "chromium", "google-chrome"]),
+    (tk("Settings"), &["preferences-system", "org.gnome.Settings", "systemsettings", "preferences-desktop", "org.kde.systemsettings"]),
+    (tk("Text editor"), &["accessories-text-editor", "org.gnome.TextEditor", "text-editor", "gedit", "text-x-generic", "org.kde.kate"]),
+    (tk("Music"), &["multimedia-audio-player", "audio-player", "rhythmbox", "org.gnome.Music", "audio-x-generic", "org.kde.elisa"]),
 ];
 
 /// Contexts searched for previews (app, place and device icons).
