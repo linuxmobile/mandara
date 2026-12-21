@@ -570,13 +570,18 @@ pub fn raster_side(path: &Path) -> Option<u32> {
     Some(w.max(h))
 }
 
-/// Writes an 8-bit RGBA PNG.
+/// Writes an 8-bit RGBA PNG at the best compression.
 pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
+    encode_png_level(width, height, rgba, image::codecs::png::CompressionType::Best)
+}
+
+/// Writes an 8-bit RGBA PNG with filter 0 on every scanline at `compression`.
+pub fn encode_png_level(width: u32, height: u32, rgba: &[u8], compression: image::codecs::png::CompressionType) -> Result<Vec<u8>> {
     if width == 0 || height == 0 || width > MAX_RASTER_SIDE || height > MAX_RASTER_SIDE || rgba.len() != width as usize * height as usize * 4 {
         return Err(DuxError::skip("bad-image-size"));
     }
     let mut out = Vec::new();
-    let encoder = image::codecs::png::PngEncoder::new_with_quality(&mut out, image::codecs::png::CompressionType::Best, image::codecs::png::FilterType::NoFilter);
+    let encoder = image::codecs::png::PngEncoder::new_with_quality(&mut out, compression, image::codecs::png::FilterType::NoFilter);
     encoder.write_image(rgba, width, height, image::ExtendedColorType::Rgba8).map_err(|e| DuxError::build(format!("cannot encode PNG: {e}")))?;
     Ok(out)
 }

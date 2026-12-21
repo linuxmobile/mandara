@@ -318,7 +318,7 @@ impl GlyphGuess {
 }
 
 /// The legibility algorithm's version, over the constants it depends on.
-fn legibility_key() -> &'static str {
+pub fn legibility_key() -> &'static str {
     static KEY: OnceLock<String> = OnceLock::new();
     KEY.get_or_init(|| {
         let mut hasher = Sha256::new();
@@ -1166,7 +1166,7 @@ fn svg_glyph_legibility(doc: &Document, alpha_row: [f64; 5], size: f64) -> Optio
 }
 
 /// The legibility of a cutout raster drawn as a glyph.
-fn cutout_raster_legibility(r: &Raster) -> ink::Legibility {
+pub fn cutout_raster_legibility(r: &Raster) -> ink::Legibility {
     let grid = raster::raster_grid(r);
     let mut alpha = Vec::with_capacity(grid.alpha.len());
     for (i, a) in grid.alpha.iter().enumerate() {
