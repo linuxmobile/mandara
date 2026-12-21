@@ -510,7 +510,13 @@ impl ApplyContext<'_, '_> {
         } else {
             match &spec.content {
                 Some(content) => render.render(content)?,
-                None => render.render(&read_text(&locations.resolve(base, &input)?)?)?,
+                None => {
+                    let input = locations.resolve(base, &input)?;
+                    if std::fs::metadata(&input).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
+                        return Ok(false);
+                    }
+                    render.render(&read_text(&input)?)?
+                }
             }
         };
         let environment = locations.environment();

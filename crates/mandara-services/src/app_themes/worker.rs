@@ -306,6 +306,7 @@ fn export_at(
                 for directory in directories {
                     match install_gtk_stylesheet(&mut ledger, "gtk", &directory, "mandara-colors.css", &body) {
                         Ok(paths) => native.files.extend(paths),
+                        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                         Err(error) => { native.errors.insert(directory.display().to_string(), error.to_string()); }
                     }
                 }
