@@ -20,6 +20,7 @@ pub mod assets;
 pub mod build;
 pub mod color;
 pub mod error;
+pub mod ink;
 pub mod raster;
 pub mod svg;
 pub mod template;

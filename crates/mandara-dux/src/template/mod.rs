@@ -67,7 +67,7 @@ fn has_reserved_id(text: &str) -> bool {
 }
 
 /// Self-closing elements whose attributes contain ` fill="@tile"`.
-fn tile_shapes(text: &str) -> Vec<&str> {
+pub fn tile_shapes(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(idx) = text[i..].find('<') {
