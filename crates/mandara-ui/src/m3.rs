@@ -8,8 +8,6 @@
 //! ordinary elements: Mandara's own designs stay the default, and gpui-m3
 //! backs the Material 3 Expressive ones.
 
-use std::time::Instant;
-
 use gpui::{App, Hsla, hsla};
 use mandara_core::ToGpui as _;
 use mandara_theme::{Color, MandaraPalette};
@@ -84,8 +82,12 @@ pub fn scheme(p: &MandaraPalette) -> gpui_m3::Scheme {
 }
 
 /// The palette of the frame being rendered.
+/// The palette being drawn: the engine's target, not the frame's sample.
+/// A change notifies at the start of the crossfade (the sample is still the
+/// old palette then, and nothing notifies again at its end), while
+/// gpui-m3's widgets take the new theme at once.
 fn current_palette(cx: &App) -> MandaraPalette {
-    mandara_core::theme_entity(cx).read(cx).sample(Instant::now()).0
+    mandara_core::theme_entity(cx).read(cx).target().clone()
 }
 
 /// Installs gpui-m3's theme, typeface and motion from `palette`. Call it again
