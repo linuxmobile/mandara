@@ -12,6 +12,14 @@ use crate::color::{self, Slot};
 use crate::error::{DuxError, Result};
 use crate::raster::MAX_SOURCE_BYTES;
 
+mod clip;
+mod css;
+mod inline;
+
+pub use clip::*;
+pub use css::*;
+pub use inline::*;
+
 /// Caps element walks, `<use>` expansions and stylesheet rule matching per
 /// document.
 pub const SVG_WORK: usize = 20000;
