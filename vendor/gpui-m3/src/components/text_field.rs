@@ -1077,7 +1077,7 @@ impl Render for TextField {
         // Like a chat composer or a search field: the pill deepens and its corners open up on focus.
         let radius = px(animate_f32(
             key(&id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if focused { focus_r } else { rest_r },
             window,
             cx,
@@ -1097,7 +1097,7 @@ impl Render for TextField {
         };
         let bg = animate_color(
             key(&id, "bg"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if focused { focus_bg } else { rest_bg },
             window,
             cx,
@@ -1113,7 +1113,7 @@ impl Render for TextField {
         };
         let border_color = animate_color(
             key(&id, "border"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if invalid {
                 s.error
             } else if focused {
@@ -1126,7 +1126,7 @@ impl Render for TextField {
         );
         let label_color = animate_color(
             key(&id, "label"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if invalid {
                 s.error
             } else if filled_style {

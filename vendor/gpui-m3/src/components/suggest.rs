@@ -355,7 +355,7 @@ impl RenderOnce for SuggestionList {
             let delay = row.min(4) as f32 * 0.025;
             let p = entrance(
                 ElementId::NamedChild(Box::new(key(&self.id, "row-in")).into(), row.to_string().into()),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 delay,
                 window,
                 cx,
@@ -402,7 +402,7 @@ mod tests {
         bindings.extend(super::super::text_field::text_field_bindings());
         bindings.extend(suggestion_bindings());
         let keymap = Keymap::new(bindings);
-        let first = |keys: &str, context: &str| {
+        let first = |keys: &'static str, context: &str| {
             let stack = [KeyContext::parse(context).unwrap()];
             let (found, _) = keymap.bindings_for_input(&[Keystroke::parse(keys).unwrap()], &stack);
             found.first().map(|b| b.action().name())

@@ -306,7 +306,7 @@ impl Scroll {
                 self.last_wheel = None;
                 if self.snap {
                     let target = wheel_target(self.wheel_from, self.pos, self.max);
-                    self.settle_to(target, 0., Spring::SPATIAL, now);
+                    self.settle_to(target, 0., Spring::spatial(), now);
                 }
             }
             return;
@@ -327,7 +327,7 @@ impl Scroll {
         // Back in range after a resize or a change of items.
         let clamped = self.pos.clamp(0., self.max.max(0.));
         if (clamped - self.pos).abs() > 1e-3 {
-            self.settle_to(clamped, 0., Spring::SPATIAL, now);
+            self.settle_to(clamped, 0., Spring::spatial(), now);
         }
     }
 
@@ -373,7 +373,7 @@ impl Scroll {
         let max = self.max.max(0.);
         if self.snap {
             let target = snap_target(self.pos, velocity, max);
-            self.settle_to(target, velocity, Spring::SPATIAL, now);
+            self.settle_to(target, velocity, Spring::spatial(), now);
         } else {
             let target = (self.pos + velocity * 0.3).clamp(0., max);
             self.settle_to(target, velocity, FLING, now);
@@ -638,7 +638,7 @@ impl RenderOnce for Carousel {
                 sc.requested = generation;
                 sc.last_wheel = None;
                 let target = (index as f32).clamp(0., sc.max.max(0.));
-                sc.settle_to(target, 0., Spring::SPATIAL, now);
+                sc.settle_to(target, 0., Spring::spatial(), now);
             }
             sc.advance(now, motion);
             (sc.pos, sc.busy())
@@ -659,7 +659,7 @@ impl RenderOnce for Carousel {
             let radius = ITEM_RADIUS.min(slot.extent / 2.).min(cross / 2.);
             let ring = animate_f32(
                 key(&item_key(&self.id, slot.index), "ring"),
-                Spring::EFFECTS,
+                Spring::effects(),
                 if self.selected == Some(slot.index) {
                     1.
                 } else {
@@ -896,7 +896,7 @@ impl RenderOnce for Carousel {
                     let now = Instant::now();
                     // A running wheel or settle hands over at the position it is at.
                     sc.last_wheel = None;
-                    sc.settle_to(target, 0., Spring::SPATIAL, now);
+                    sc.settle_to(target, 0., Spring::spatial(), now);
                     cx.notify();
                 });
             })
@@ -1140,7 +1140,7 @@ mod tests {
             ..Scroll::default()
         };
         scroll.pos = 1.3;
-        scroll.settle_to(1., 0., Spring::SPATIAL, t0);
+        scroll.settle_to(1., 0., Spring::spatial(), t0);
         scroll.advance(
             t0 + std::time::Duration::from_secs(5),
             MotionSettings::default(),

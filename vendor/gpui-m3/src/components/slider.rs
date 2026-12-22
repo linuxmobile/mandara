@@ -98,7 +98,7 @@ impl RenderOnce for StopSlider {
             };
             let [w, h, margin, r0, r1, r2, r3] = animate(
                 key(&id, "geom"),
-                Spring::SPATIAL_FAST,
+                Spring::spatial_fast(),
                 [w, h, margin, r[0], r[1], r[2], r[3]],
                 window,
                 cx,
@@ -108,7 +108,7 @@ impl RenderOnce for StopSlider {
             } else {
                 s.secondary_container
             };
-            let color = animate_color(key(&id, "bg"), Spring::EFFECTS_SLOW, color, window, cx);
+            let color = animate_color(key(&id, "bg"), Spring::effects_slow(), color, window, cx);
             let stop = div().id(id.clone()).flex_none().bg(color);
             // `w` and `h` are along and across the slider; the first stop is at the bottom when
             // vertical, so its rounded corners (r0 and r3) move there.
@@ -703,13 +703,13 @@ fn render_core(core: Core, window: &mut Window, cx: &mut App) -> Div {
         fraction_of(core.values[0], min, max),
         fraction_of(core.values[last], min, max),
     ];
-    let fractions = animate(key(&id, "value"), Spring::SPATIAL_FAST, target, window, cx)
+    let fractions = animate(key(&id, "value"), Spring::spatial_fast(), target, window, cx)
         .map(|f| f.clamp(0., 1.));
     let drag = window.use_keyed_state(key(&id, "drag"), cx, |_, _| None::<Thumb>);
     let dragging = *drag.read(cx);
     let handle_w = animate(
         key(&id, "handle-w"),
-        Spring::SPATIAL_FAST,
+        Spring::spatial_fast(),
         [Thumb::Low, Thumb::High].map(|t| {
             if core.size != SliderSize::Standard && dragging == Some(t) {
                 PRESSED_HANDLE_W
@@ -899,14 +899,14 @@ fn render_core(core: Core, window: &mut Window, cx: &mut App) -> Div {
         let hidden = slots.iter().any(|(a, b)| to > *a && from < *b);
         let shown = animate_f32(
             key(&id, "icon"),
-            Spring::EFFECTS_FAST,
+            Spring::effects_fast(),
             if hidden { 0. } else { 1. },
             window,
             cx,
         );
         let color = animate_color(
             key(&id, "icon-color"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if is_active((from + to) / 2.) {
                 icon_active
             } else {
@@ -973,7 +973,7 @@ fn render_core(core: Core, window: &mut Window, cx: &mut App) -> Div {
         let show = core.indicator && (keyboard_focused || dragging == Some(thumb));
         let p = animate_f32(
             key(&thumb_id, "bubble"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if show { 1. } else { 0. },
             window,
             cx,

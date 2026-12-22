@@ -460,7 +460,7 @@ impl RenderOnce for Button {
         };
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             radius_target,
             window,
             cx,
@@ -474,8 +474,8 @@ impl RenderOnce for Button {
         } else {
             palette(cx, self.variant, self.selected, enabled)
         };
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let layer = state_layer(&self.id, &state, all(radius), fg, window, cx);
         let weight = if self.selected == Some(true) {
             700.
@@ -489,7 +489,7 @@ impl RenderOnce for Button {
             .then(|| {
                 let [grow, opacity] = animate_on_activate(
                     key(&self.id, "indicator"),
-                    Spring::SPATIAL_FAST,
+                    Spring::spatial_fast(),
                     self.selected == Some(true),
                     [0.35, 0.],
                     [1., 1.],
@@ -589,7 +589,7 @@ impl RenderOnce for Button {
                 // Slides out by animating its maximum width.
                 let shown = animate_f32(
                     key(&self.id, "label"),
-                    Spring::EFFECTS,
+                    Spring::effects(),
                     if hovered || confirming { 1. } else { 0. },
                     window,
                     cx,
@@ -841,7 +841,7 @@ impl RenderOnce for IconButton {
         };
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             radius_target,
             window,
             cx,
@@ -849,7 +849,7 @@ impl RenderOnce for IconButton {
         // Press scale: the icon and background shrink slightly with the spring.
         let scale = animate_f32(
             key(&self.id, "scale"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { 0.94 } else { 1. },
             window,
             cx,
@@ -900,8 +900,8 @@ impl RenderOnce for IconButton {
                 ),
             }
         };
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
 
         let (inner_w, inner_h) = (width * scale, height * scale);
         let layer = state_layer(&self.id, &state, all(radius), fg, window, cx);
@@ -915,7 +915,7 @@ impl RenderOnce for IconButton {
                         let state = next_icon(state, &icon);
                         ((state.1.clone(), state.2), state)
                     });
-                let duration = Spring::SPATIAL_FAST.settle_time().as_secs_f32();
+                let duration = Spring::spatial_fast().settle_time().as_secs_f32();
                 let t = replay(key(&self.id, "swap"), generation, duration, window, cx)?;
                 Some((previous?, swap_frame(t)))
             })
@@ -1024,7 +1024,7 @@ struct SwapFrame {
 /// −90° and grows from 40 % with the fast spatial spring (it may overshoot a little).
 fn swap_frame(t: f32) -> SwapFrame {
     let exit = smoothstep(t / 0.15);
-    let enter = Spring::SPATIAL_FAST.step(t.max(0.));
+    let enter = Spring::spatial_fast().step(t.max(0.));
     SwapFrame {
         exit_turn: std::f32::consts::FRAC_PI_2 * exit,
         exit_scale: 1. - 0.6 * exit,
@@ -1052,7 +1052,7 @@ fn launch_frame(t: f32) -> LaunchFrame {
         let k = smoothstep(t / squeeze_end);
         (1. - 0.18 * k, k)
     } else {
-        let k = Spring::SPATIAL_FAST.step(t - squeeze_end);
+        let k = Spring::spatial_fast().step(t - squeeze_end);
         (0.82 + 0.18 * k, 1. - k)
     };
     let fly_end = 0.27;
@@ -1060,7 +1060,7 @@ fn launch_frame(t: f32) -> LaunchFrame {
         let k = smoothstep(t / fly_end);
         (-22. * k, 1. - k)
     } else {
-        let k = Spring::SPATIAL.step(t - fly_end);
+        let k = Spring::spatial().step(t - fly_end);
         (18. * (1. - k), k.clamp(0., 1.))
     };
     LaunchFrame {
@@ -1256,14 +1256,14 @@ impl RenderOnce for Fab {
         };
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             target,
             window,
             cx,
         ));
         let scale = animate_f32(
             key(&self.id, "scale"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { 0.95 } else { 1. },
             window,
             cx,
@@ -1287,8 +1287,8 @@ impl RenderOnce for Fab {
             (container, content)
         } else {
             (
-                animate_color(key(&self.id, "bg"), Spring::EFFECTS, container, window, cx),
-                animate_color(key(&self.id, "fg"), Spring::EFFECTS, content, window, cx),
+                animate_color(key(&self.id, "bg"), Spring::effects(), container, window, cx),
+                animate_color(key(&self.id, "fg"), Spring::effects(), content, window, cx),
             )
         };
         let icon_turn = self.menu_look.map_or(0., |look| look.3);
@@ -1418,7 +1418,7 @@ impl RenderOnce for FavStar {
         let hovered = state.read(cx).hovered;
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if hovered { 8. } else { 11. },
             window,
             cx,
@@ -1427,7 +1427,7 @@ impl RenderOnce for FavStar {
         let flip = replay(key(&self.id, "flip"), self.on as u64, 0.62, window, cx);
         let (scale, turn) = match (flip, self.on) {
             (Some(t), true) => {
-                let p = Spring::SPATIAL_SLOW.step(t);
+                let p = Spring::spatial_slow().step(t);
                 (0.4 + 0.6 * p, -144f32.to_radians() * (1. - p))
             }
             (Some(t), false) if t < 0.3 => {
@@ -1448,7 +1448,7 @@ impl RenderOnce for FavStar {
         } else {
             s.outline
         };
-        let color = animate_color(key(&self.id, "color"), Spring::EFFECTS, color, window, cx);
+        let color = animate_color(key(&self.id, "color"), Spring::effects(), color, window, cx);
         let burst = flip
             .filter(|t| self.on && *t < 0.52)
             .map(|t| cubic_bezier(0.2, 0., 0., 1.)(t / 0.52));
@@ -1519,7 +1519,7 @@ mod tests {
         let start = swap_frame(0.);
         assert_eq!((start.exit_opacity, start.exit_scale), (1., 1.));
         assert_eq!(start.enter_opacity, 0.);
-        let end = swap_frame(Spring::SPATIAL_FAST.settle_time().as_secs_f32());
+        let end = swap_frame(Spring::spatial_fast().settle_time().as_secs_f32());
         assert_eq!(end.exit_opacity, 0.);
         assert!((end.enter_scale - 1.).abs() < 0.01);
         assert!(end.enter_turn.abs() < 0.01);

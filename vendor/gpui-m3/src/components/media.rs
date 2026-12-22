@@ -93,7 +93,7 @@ impl RenderOnce for DropZone {
             // m3-drop: grows from 96 % (an inset that closes) with the spatial spring.
             let [grow] = animate_from(
                 key(&self.id, "grow"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 [0.6],
                 [1.],
                 window,
@@ -242,7 +242,7 @@ impl RenderOnce for ImageThumb {
         let hovered = window.use_keyed_state(key(&self.id, "hover"), cx, |_, _| false);
         let show_x = animate_f32(
             key(&self.id, "x"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if *hovered.read(cx) { 1. } else { 0. },
             window,
             cx,

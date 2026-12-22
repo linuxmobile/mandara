@@ -387,7 +387,7 @@ impl RenderOnce for ButtonGroup {
             ids.iter()
                 .zip(&targets)
                 .map(|(id, target)| {
-                    animate_f32(key(id, "width"), Spring::SPATIAL, *target, window, cx)
+                    animate_f32(key(id, "width"), Spring::spatial(), *target, window, cx)
                 })
                 .collect()
         } else {
@@ -436,13 +436,13 @@ impl RenderOnce for ButtonGroup {
                     m.pressed,
                 ); 4]
             };
-            let radii = animate(key(&id, "radius"), Spring::SPATIAL_FAST, target, window, cx);
+            let radii = animate(key(&id, "radius"), Spring::spatial_fast(), target, window, cx);
             let variant = item.variant.unwrap_or(self.variant);
             let (bg, fg, border) = item_colors(&s, variant, selected, enabled);
-            let bg = animate_color(key(&id, "bg"), Spring::EFFECTS, bg, window, cx);
-            let fg = animate_color(key(&id, "fg"), Spring::EFFECTS, fg, window, cx);
+            let bg = animate_color(key(&id, "bg"), Spring::effects(), bg, window, cx);
+            let fg = animate_color(key(&id, "fg"), Spring::effects(), fg, window, cx);
             let border =
-                border.map(|c| animate_color(key(&id, "border"), Spring::EFFECTS, c, window, cx));
+                border.map(|c| animate_color(key(&id, "border"), Spring::effects(), c, window, cx));
             let layer = state_layer(&id, &states[i], corners(radii), fg, window, cx);
 
             let icon_only = item.label.is_none();

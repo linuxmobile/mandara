@@ -85,6 +85,8 @@ behaviour; the pinned revision's signature is named):
 - `ScrollWheelEvent` → `ScrollEvent`, `.on_scroll_wheel(…)` → `.on_scroll(…)`.
 - `text_area::Layout` is not `Clone` (`WrappedLine` is not): it is taken out of
   the prepaint state with `mem::take`.
+- `Keystroke::parse` takes a `&'static str`: the suggestion test's helper takes
+  `&'static str` too.
 
 ## 4. Colours on `LinearProgress`, `WavyProgress`'s end point
 
@@ -101,6 +103,16 @@ Its wave was fixed at Material's 12 px. Mandara's meters are 4–8 px thick and
 keep an exact height, so changing a progress design never moves the layout
 around it. It gains `height`, and the stroke, gap, amplitude and wavelength
 scale with it (identical at 12 px).
+
+## 6. Motion scheme from the shell
+
+Mandara has one motion setting for the whole desktop. gpui-m3's spring helpers
+(`Spring::spatial*`, `effects*`) now read a process-wide scheme
+(`motion::set_scheme`, wired from `mandara-ui`'s style application), so the
+Material widgets switch between Expressive and Standard with the rest of the
+shell instead of always playing Expressive springs. Effects springs are the
+same in both schemes, and the original constants remain as the Expressive
+values (and for tests).
 
 ## Updating
 

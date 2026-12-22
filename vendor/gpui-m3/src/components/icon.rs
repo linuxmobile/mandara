@@ -131,7 +131,7 @@ impl RenderOnce for Icon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (mut rotation, mut scale, mut opacity) = (self.rotation, self.scale, 1.);
         if let Some(id) = &self.pop {
-            let p = entrance(key(id, "pop"), Spring::SPATIAL_FAST, 0., window, cx);
+            let p = entrance(key(id, "pop"), Spring::spatial_fast(), 0., window, cx);
             rotation += -std::f32::consts::FRAC_PI_3 * (1. - p);
             scale *= 0.2 + 0.8 * p;
             opacity = p.clamp(0., 1.);

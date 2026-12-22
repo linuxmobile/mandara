@@ -769,6 +769,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
   Standard, which stays calm with no visible bounce; colour and fades are the
   same in both. Panels, menus, dialogs, the OSD, notifications and Studio now
   move on Material's own springs.
+- **Every Material widget follows your motion scheme.** The gpui-m3 controls
+  (buttons, chips, menus, sheets, sliders) now switch between Expressive and
+  Standard with the rest of the shell instead of always bouncing.
 - **Lists cascade in.** Rows, tiles and cards enter with Material's 40 ms
   stagger by default, capped at six; set Cascade to 0 to bring them in all at
   once.

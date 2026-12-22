@@ -73,7 +73,7 @@ impl RenderOnce for SelectCard {
         };
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { 12. } else { 18. },
             window,
             cx,
@@ -256,7 +256,7 @@ impl RenderOnce for Swatch {
         };
         let [selected, scale] = animate(
             key(&self.id, "shape"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             [
                 if self.selected { 1. } else { 0. },
                 if pressed {

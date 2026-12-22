@@ -1105,7 +1105,7 @@ impl RenderOnce for DatePicker {
                 );
                 let arrow = animate_f32(
                     key(&id, "arrow"),
-                    Spring::SPATIAL_FAST,
+                    Spring::spatial_fast(),
                     if years_open { PI } else { 0. },
                     window,
                     cx,
@@ -1238,7 +1238,7 @@ impl RenderOnce for DatePicker {
                     let n = generation.to_string();
                     entrance(
                         ElementId::NamedChild(Box::new(key(&id, "slide")).into(), n.into()),
-                        Spring::SPATIAL_FAST,
+                        Spring::spatial_fast(),
                         0.,
                         window,
                         cx,
@@ -1403,7 +1403,7 @@ impl DatePicker {
                 } else {
                     (alpha(s.primary, 0.), s.on_surface_variant)
                 };
-                let bg = animate_color(key(&button_id, "bg"), Spring::EFFECTS, bg, window, cx);
+                let bg = animate_color(key(&button_id, "bg"), Spring::effects(), bg, window, cx);
                 let layer = state_layer(&button_id, &interaction, all(px(18.)), fg, window, cx);
                 let state = state.clone();
                 let pill = div()
@@ -1490,8 +1490,8 @@ fn day_cell(
         Mark::None if look.inside_month => (alpha(s.primary, 0.), s.on_surface),
         Mark::None => (alpha(s.primary, 0.), alpha(s.on_surface, 0.5)),
     };
-    let bg = animate_color(key(&day_id, "bg"), Spring::EFFECTS, bg, window, cx);
-    let fg = animate_color(key(&day_id, "fg"), Spring::EFFECTS, fg, window, cx);
+    let bg = animate_color(key(&day_id, "bg"), Spring::effects(), bg, window, cx);
+    let fg = animate_color(key(&day_id, "fg"), Spring::effects(), fg, window, cx);
     let layer = state_layer(&day_id, &interaction, all(px(CIRCLE / 2.)), fg, window, cx);
 
     let radius = px(CIRCLE / 2.);

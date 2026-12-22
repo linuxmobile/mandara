@@ -125,7 +125,7 @@ pub fn state_layer(
     let hovered = state.read(cx).hovered;
     let hover = animate_f32(
         key(id, "hover"),
-        Spring::EFFECTS,
+        Spring::effects(),
         if hovered { 1. } else { 0. },
         window,
         cx,
@@ -264,7 +264,7 @@ pub fn focus_ring(
 ) -> Option<impl IntoElement + use<>> {
     let p = animate_f32(
         key(id, "focus-ring"),
-        Spring::EFFECTS,
+        Spring::effects(),
         if visible { 1. } else { 0. },
         window,
         cx,

@@ -413,7 +413,7 @@ fn token(
     } else {
         (s.surface_container_highest, s.on_surface)
     };
-    let bg = animate_color(key(&token_id, "bg"), Spring::EFFECTS, bg, window, cx);
+    let bg = animate_color(key(&token_id, "bg"), Spring::effects(), bg, window, cx);
     let layer = state_layer(&token_id, &interaction, all(px(8.)), fg, window, cx);
     let el = div()
         .id(token_id)
@@ -590,7 +590,7 @@ impl RenderOnce for TimePicker {
                     } else {
                         (alpha(s.tertiary_container, 0.), s.on_surface_variant)
                     };
-                    let bg = animate_color(key(&segment_id, "bg"), Spring::EFFECTS, bg, window, cx);
+                    let bg = animate_color(key(&segment_id, "bg"), Spring::effects(), bg, window, cx);
                     let layer = state_layer(&segment_id, &interaction, all(px(0.)), fg, window, cx);
                     let (state, emit) = (state.clone(), emit.clone());
                     let el = div()
@@ -843,9 +843,9 @@ impl TimePicker {
         let [angle, radius] = animate(
             key(id, "hand"),
             if dragging {
-                Spring::EFFECTS_FAST
+                Spring::effects_fast()
             } else {
-                Spring::EFFECTS
+                Spring::effects()
             },
             [target_angle, if inner { INNER_RING } else { OUTER_RING }],
             window,

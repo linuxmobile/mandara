@@ -155,7 +155,7 @@ impl RenderOnce for NavItem {
         let radius = px(height / 2.);
         let [grow, opacity] = animate_on_activate(
             key(&self.id, "indicator"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             self.selected,
             [0.35, 0.],
             [1., 1.],
@@ -171,7 +171,7 @@ impl RenderOnce for NavItem {
         } else {
             s.on_surface
         };
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let icon_color = if self.selected {
             selected_fg
         } else {
@@ -224,7 +224,7 @@ impl RenderOnce for NavItem {
             if self.large {
                 let [scale, rotation] = animate_on_activate(
                     key(&self.id, "icon-pop"),
-                    Spring::SPATIAL,
+                    Spring::spatial(),
                     self.selected,
                     [1.25, -8f32.to_radians()],
                     [1., 0.],
@@ -308,14 +308,14 @@ impl RenderOnce for RailItem {
         let pressed = state.read(cx).pressed;
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { 8. } else { 16. },
             window,
             cx,
         ));
         let [width, opacity] = animate_on_activate(
             key(&self.id, "pill"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             self.selected,
             [24., 0.],
             [56., 1.],
@@ -327,7 +327,7 @@ impl RenderOnce for RailItem {
         } else {
             s.on_surface_variant
         };
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let label_color = if self.selected {
             s.on_surface
         } else {
@@ -440,7 +440,7 @@ impl RenderOnce for IconTabs {
             // The active one takes the free space (flex-grow 1); the rest stay at 34 px.
             let grow = animate_f32(
                 key(&id, "grow"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 if on { 1. } else { 0. },
                 window,
                 cx,
@@ -448,7 +448,7 @@ impl RenderOnce for IconTabs {
             let radius = if hovered && !on { 12. } else { 17. };
             let radius = px(animate_f32(
                 key(&id, "radius"),
-                Spring::SPATIAL_FAST,
+                Spring::spatial_fast(),
                 radius,
                 window,
                 cx,
@@ -458,11 +458,11 @@ impl RenderOnce for IconTabs {
                 (false, true) => (s.surface_container_highest, s.on_surface_variant),
                 (false, false) => (s.surface_container_high, s.on_surface_variant),
             };
-            let bg = animate_color(key(&id, "bg"), Spring::EFFECTS, bg, window, cx);
-            let fg = animate_color(key(&id, "fg"), Spring::EFFECTS, fg, window, cx);
+            let bg = animate_color(key(&id, "bg"), Spring::effects(), bg, window, cx);
+            let fg = animate_color(key(&id, "fg"), Spring::effects(), fg, window, cx);
             let [scale, rot] = animate_on_activate(
                 key(&id, "pop"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 on,
                 [0.6, -0.52],
                 [1., 0.],

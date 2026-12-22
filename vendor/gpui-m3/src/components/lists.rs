@@ -131,10 +131,10 @@ impl RenderOnce for TreeRow {
         } else {
             (alpha(s.surface_container_high, 0.), s.on_surface)
         };
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
         let rotation = animate_f32(
             key(&self.id, "chevron"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if self.expanded == Some(true) {
                 FRAC_PI_2
             } else {
@@ -333,14 +333,14 @@ impl RenderOnce for ListItem {
         let selected = self.selected;
         let [radius, badge_radius] = crate::motion::animate(
             key(&self.id, "shape"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             list_item_shape(selected, active, pressed),
             window,
             cx,
         );
         let bg = animate_color(
             key(&self.id, "bg"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if selected {
                 s.secondary_container
             } else if active {
@@ -357,7 +357,7 @@ impl RenderOnce for ListItem {
             s.on_surface
         };
         // Only animated when it changes: selection changes rarely.
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let muted = if selected {
             s.on_secondary_container
         } else {
@@ -624,7 +624,7 @@ impl RenderOnce for TabStrip {
             let selected = self.selected.as_ref() == Some(&tab.key);
             let radius = px(animate_f32(
                 key(&id, "radius"),
-                Spring::SPATIAL_FAST,
+                Spring::spatial_fast(),
                 if selected { 12. } else { 8. },
                 window,
                 cx,
@@ -636,7 +636,7 @@ impl RenderOnce for TabStrip {
             } else {
                 (alpha(s.surface_container_high, 0.), s.on_surface_variant)
             };
-            let bg = animate_color(key(&id, "bg"), Spring::EFFECTS, bg, window, cx);
+            let bg = animate_color(key(&id, "bg"), Spring::effects(), bg, window, cx);
             let editing = self
                 .editing
                 .as_ref()

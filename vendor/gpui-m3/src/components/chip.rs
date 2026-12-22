@@ -223,7 +223,7 @@ impl RenderOnce for Chip {
         };
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             radius,
             window,
             cx,
@@ -231,7 +231,7 @@ impl RenderOnce for Chip {
         // Press shrink (scale 0.96 in the reference design): approximated by reducing the height.
         let shrink = animate_f32(
             key(&self.id, "shrink"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { 1. } else { 0. },
             window,
             cx,
@@ -283,12 +283,12 @@ impl RenderOnce for Chip {
         } else {
             (fg, icon_color)
         };
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
-        let border = animate_color(key(&self.id, "border"), Spring::EFFECTS, border, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
+        let border = animate_color(key(&self.id, "border"), Spring::effects(), border, window, cx);
         let icon_color = animate_color(
             key(&self.id, "icon"),
-            Spring::EFFECTS,
+            Spring::effects(),
             icon_color,
             window,
             cx,
@@ -359,7 +359,7 @@ impl RenderOnce for Chip {
         if let Some(open) = self.open {
             let rotation = animate_f32(
                 key(&self.id, "chevron"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 if open { std::f32::consts::PI } else { 0. },
                 window,
                 cx,
@@ -578,7 +578,7 @@ impl RenderOnce for SplitButton {
         let inner_main = if main_pressed { 8. } else { 4. };
         let main_r = crate::motion::animate(
             key(&main_id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             [16., inner_main, inner_main, 16.],
             window,
             cx,
@@ -592,14 +592,14 @@ impl RenderOnce for SplitButton {
         };
         let trail_r = crate::motion::animate(
             key(&trail_id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             [inner_trail, 16., 16., inner_trail],
             window,
             cx,
         );
         let rotation = animate_f32(
             key(&trail_id, "rot"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             if self.open { std::f32::consts::PI } else { 0. },
             window,
             cx,
@@ -609,8 +609,8 @@ impl RenderOnce for SplitButton {
         } else {
             colors.trail
         };
-        let trail_bg = animate_color(key(&trail_id, "bg"), Spring::EFFECTS, trail_bg, window, cx);
-        let trail_fg = animate_color(key(&trail_id, "fg"), Spring::EFFECTS, trail_fg, window, cx);
+        let trail_bg = animate_color(key(&trail_id, "bg"), Spring::effects(), trail_bg, window, cx);
+        let trail_fg = animate_color(key(&trail_id, "fg"), Spring::effects(), trail_fg, window, cx);
         let (main_bg, main_fg) = colors.main;
 
         let main_layer = state_layer(
@@ -843,7 +843,7 @@ impl RenderOnce for Badge {
         let Some(label) = self.label else {
             let size = f32::from(self.dot_size);
             let grow = match &self.pop {
-                Some(id) => entrance(key(id, "pop"), Spring::SPATIAL_FAST, 0., window, cx),
+                Some(id) => entrance(key(id, "pop"), Spring::spatial_fast(), 0., window, cx),
                 None => 1.,
             };
             let color = self.tone.map_or(s.error, strong);

@@ -180,7 +180,7 @@ impl RenderOnce for SegmentedButtons {
                     slots.forward.set(left > was_left);
                 }
                 slots.target.set(Some((left, right)));
-                let (lead, trail) = (Spring::SPATIAL_FAST, Spring::SPATIAL);
+                let (lead, trail) = (Spring::spatial_fast(), Spring::spatial());
                 let (left_spring, right_spring) = if slots.forward.get() {
                     (trail, lead)
                 } else {
@@ -243,7 +243,7 @@ impl RenderOnce for SegmentedButtons {
             } else {
                 [start, end, end, start]
             };
-            let r = animate(key(&id, "radius"), Spring::SPATIAL_FAST, target, window, cx);
+            let r = animate(key(&id, "radius"), Spring::spatial_fast(), target, window, cx);
             let (bg, fg) = match (on, slots.is_some()) {
                 // Sliding: the pill under the track paints the selected one.
                 (true, true) if pill.is_some() => (s.primary.opacity(0.), s.on_primary),
@@ -254,8 +254,8 @@ impl RenderOnce for SegmentedButtons {
                 (true, _) => (s.primary, s.on_primary),
                 (false, false) => (s.surface_container_highest, s.on_surface_variant),
             };
-            let bg = animate_color(key(&id, "bg"), Spring::EFFECTS, bg, window, cx);
-            let fg = animate_color(key(&id, "fg"), Spring::EFFECTS, fg, window, cx);
+            let bg = animate_color(key(&id, "bg"), Spring::effects(), bg, window, cx);
+            let fg = animate_color(key(&id, "fg"), Spring::effects(), fg, window, cx);
 
             let icon_size = if self.dense { 14. } else { 16. };
             let mut item = div()
@@ -281,7 +281,7 @@ impl RenderOnce for SegmentedButtons {
                 // The check grows in from nothing and takes its gap with it.
                 let check = animate_f32(
                     key(&id, "check"),
-                    Spring::SPATIAL_FAST,
+                    Spring::spatial_fast(),
                     if on { 1. } else { 0. },
                     window,
                     cx,

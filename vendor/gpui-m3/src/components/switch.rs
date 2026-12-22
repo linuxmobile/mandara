@@ -103,7 +103,7 @@ impl RenderOnce for Switch {
         };
         let [size, left] = animate(
             key(&self.id, "thumb"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             [size, left],
             window,
             cx,
@@ -114,17 +114,17 @@ impl RenderOnce for Switch {
         } else {
             (s.surface_container_highest, s.outline, s.outline)
         };
-        let track = animate_color(key(&self.id, "track"), Spring::EFFECTS, track, window, cx);
+        let track = animate_color(key(&self.id, "track"), Spring::effects(), track, window, cx);
         let thumb = animate_color(
             key(&self.id, "thumb-color"),
-            Spring::EFFECTS,
+            Spring::effects(),
             thumb,
             window,
             cx,
         );
         let outline = animate_color(
             key(&self.id, "outline"),
-            Spring::EFFECTS,
+            Spring::effects(),
             outline,
             window,
             cx,
@@ -142,7 +142,7 @@ impl RenderOnce for Switch {
             // Both icons ride the thumb: the active one fades and grows in with the thumb's spring.
             let on_p = animate_f32(
                 key(&self.id, "icon"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 if self.checked { 1. } else { 0. },
                 window,
                 cx,

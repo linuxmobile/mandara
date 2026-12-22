@@ -60,7 +60,7 @@ fn scrim_layer(
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
-    let fade = entrance(key(id, "scrim"), Spring::EFFECTS, 0., window, cx).clamp(0., 1.) * shown;
+    let fade = entrance(key(id, "scrim"), Spring::effects(), 0., window, cx).clamp(0., 1.) * shown;
     let focus = window.use_keyed_state(key(id, "focus"), cx, |_, cx| cx.focus_handle());
     let handle = focus.read(cx).clone();
     let asked = window.use_keyed_state(key(id, "autofocus"), cx, |_, _| false);
@@ -262,7 +262,7 @@ impl RenderOnce for BottomSheet {
             height if height > 0. => height,
             _ => f32::from(viewport.height),
         };
-        let entered = entrance(key(&self.id, "slide"), Spring::SPATIAL, 0., window, cx);
+        let entered = entrance(key(&self.id, "slide"), Spring::spatial(), 0., window, cx);
         let shown = self.shown;
         let sheet = sheet
             .top(px(slide_offset(entered, shown, travel)))
@@ -496,7 +496,7 @@ impl RenderOnce for SideSheet {
         } else {
             skirt.left(px(-SKIRT))
         };
-        let entered = entrance(key(&self.id, "slide"), Spring::SPATIAL, 0., window, cx);
+        let entered = entrance(key(&self.id, "slide"), Spring::spatial(), 0., window, cx);
         let shown = self.shown;
         let offset = slide_offset(entered, shown, f32::from(self.width));
         let sheet = shield(sheet.child(skirt))

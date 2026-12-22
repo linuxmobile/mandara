@@ -146,14 +146,14 @@ impl RenderOnce for ExpandableCard {
         // Only a closed card tightens its corners on press (an open one keeps its shape).
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed && !open { 8. } else { card_radius },
             window,
             cx,
         ));
         let rotation = animate_f32(
             key(&self.id, "chevron"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if open { FRAC_PI_2 } else { 0. },
             window,
             cx,
@@ -239,7 +239,7 @@ impl RenderOnce for ExpandableCard {
                 key(&self.id, "expand"),
                 open,
                 *measured.read(cx),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 window,
                 cx,
             )
@@ -248,7 +248,7 @@ impl RenderOnce for ExpandableCard {
         };
         let body = (expand != Expand::Hidden).then(|| {
             // Fades in each time the body appears (its entrance state lives only while shown).
-            let p = entrance(key(&self.id, "body"), Spring::EFFECTS, 0., window, cx);
+            let p = entrance(key(&self.id, "body"), Spring::effects(), 0., window, cx);
             let p = if open { p } else { 1. };
             let measure = canvas(
                 move |bounds, _, cx| {

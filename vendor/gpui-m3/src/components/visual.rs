@@ -201,7 +201,7 @@ impl RenderOnce for Shape {
             // the ambient breath so neither cuts the other.
             let weight = animate_f32(
                 key(id, "hover"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 if hovered { 1. } else { 0. },
                 window,
                 cx,
@@ -439,7 +439,7 @@ impl RenderOnce for Avatar {
         };
         let [turn, grow] = animate(
             key(&id, "spin"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if hovered {
                 [40f32.to_radians(), 1.08]
             } else {
@@ -638,7 +638,7 @@ impl RenderOnce for WavyProgress {
         let indeterminate = self.value.is_none();
         let value = animate_f32(
             key(&self.id, "value"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             self.value.unwrap_or(0.).clamp(0., 1.),
             window,
             cx,
@@ -786,7 +786,7 @@ impl RenderOnce for Ring {
         let s = *Theme::of(cx);
         let value = animate_f32(
             key(&self.id, "value"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             self.value.clamp(0., 1.),
             window,
             cx,
@@ -798,7 +798,7 @@ impl RenderOnce for Ring {
         } else {
             self.color.unwrap_or(s.primary)
         };
-        let active = animate_color(key(&self.id, "color"), Spring::EFFECTS, active, window, cx);
+        let active = animate_color(key(&self.id, "color"), Spring::effects(), active, window, cx);
         canvas(
             |_, _, _| {},
             move |bounds, _, window, _| {
@@ -898,7 +898,7 @@ impl RenderOnce for WavyCircularProgress {
         let indeterminate = self.value.is_none();
         let value = animate_f32(
             key(&self.id, "value"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             self.value.unwrap_or(0.).clamp(0., 1.),
             window,
             cx,
@@ -1102,13 +1102,13 @@ impl RenderOnce for MorphDot {
         };
         let [radius, rotation] = animate(
             key(&self.id, "shape"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             [radius, rotation],
             window,
             cx,
         );
         let color = self.color.unwrap_or(Theme::of(cx).outline);
-        let color = animate_color(key(&self.id, "color"), Spring::EFFECTS, color, window, cx);
+        let color = animate_color(key(&self.id, "color"), Spring::effects(), color, window, cx);
         div().flex_none().size(self.size).child(
             canvas(
                 |_, _, _| {},

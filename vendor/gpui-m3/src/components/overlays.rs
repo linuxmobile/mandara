@@ -143,11 +143,11 @@ impl RenderOnce for Dialog {
         // the scrim would barely hide it: the card is laid over an opaque ground and the scrim
         // becomes a frosted veil of that same ground. Opaque schemes keep the plain look.
         let translucent = s.surface.a < 1.;
-        let fade = entrance(key(&self.id, "scrim"), Spring::EFFECTS, 0., window, cx).clamp(0., 1.)
+        let fade = entrance(key(&self.id, "scrim"), Spring::effects(), 0., window, cx).clamp(0., 1.)
             * self.shown;
         // M3 Expressive entrance: grows from 86 % while rising 18 px and
         // opening its corners from 56 px. GPUI cannot scale, so the width grows instead.
-        let p = entrance(key(&self.id, "grow"), Spring::SPATIAL, 0., window, cx);
+        let p = entrance(key(&self.id, "grow"), Spring::spatial(), 0., window, cx);
         let rest = 1. - p;
         let radius = self.radius + (px(56.) - self.radius) * rest.max(0.);
         let mut card = div()
@@ -274,7 +274,7 @@ impl RenderOnce for Toast {
         // M3 Expressive entrance: rises 28 px from 80 % with 8 px corners,
         // growing and rounding with the fast spatial spring. GPUI cannot scale, so the height and
         // padding grow instead.
-        let p = entrance(key(&self.id, "grow"), Spring::SPATIAL_FAST, 0., window, cx);
+        let p = entrance(key(&self.id, "grow"), Spring::spatial_fast(), 0., window, cx);
         let rest = 1. - p;
         let grow = 0.8 + 0.2 * p;
         // Inverse surface: the content color of the scheme used as background.
@@ -425,7 +425,7 @@ impl RenderOnce for LinearProgress {
         let s = *Theme::of(cx);
         let value = animate_f32(
             key(&self.id, "value"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             self.value.clamp(0., 1.),
             window,
             cx,

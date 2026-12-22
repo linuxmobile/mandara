@@ -132,7 +132,7 @@ impl RenderOnce for ResizeHandle {
         let active = dragging || hovered;
         let show = animate_f32(
             key(&self.id, "show"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if active { 1. } else { 0. },
             window,
             cx,
@@ -141,14 +141,14 @@ impl RenderOnce for ResizeHandle {
         let indicator = if self.pill {
             let long = animate_f32(
                 key(&self.id, "long"),
-                Spring::SPATIAL_FAST,
+                Spring::spatial_fast(),
                 if dragging { 52. } else { 40. },
                 window,
                 cx,
             );
             let thick = animate_f32(
                 key(&self.id, "thick"),
-                Spring::SPATIAL_FAST,
+                Spring::spatial_fast(),
                 if dragging { 6. } else { 4. },
                 window,
                 cx,

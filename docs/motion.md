@@ -45,7 +45,9 @@ released when you leave the page.
 Under **Motion scheme** (Studio → Motion → Springs) you pick which Material 3
 motion scheme the shell plays. **Expressive** (the default) lets movement
 overshoot a little; **Standard** is calmer, with no visible bounce, for dense
-or utility work. Colour and opacity never overshoot in either scheme. The
+or utility work. Colour and opacity never overshoot in either scheme. It
+switches Mandara's own surfaces and the Material 3 widgets (buttons, chips,
+menus, sheets, sliders) together. The
 same choice is `[motion] scheme = "expressive"` or `"standard"`; your spring
 tuning, intensity and speed still apply on top.
 

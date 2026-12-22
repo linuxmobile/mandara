@@ -224,21 +224,21 @@ impl RenderOnce for FabMenu {
 
         let turn = animate_f32(
             key(&self.id, "turn"),
-            Spring::SPATIAL,
+            Spring::spatial(),
             if open { FRAC_PI_4 } else { 0. },
             window,
             cx,
         );
         let container = animate_color(
             key(&self.id, "fab-container"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if open { pal.solid } else { pal.container },
             window,
             cx,
         );
         let content = animate_color(
             key(&self.id, "fab-content"),
-            Spring::EFFECTS,
+            Spring::effects(),
             if open { pal.on_solid } else { pal.on_container },
             window,
             cx,
@@ -270,7 +270,7 @@ impl RenderOnce for FabMenu {
             let shown = if due { open } else { !open };
             let progress = animate_f32(
                 key(&item_key(&self.id, index), "progress"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 if shown { 1. } else { 0. },
                 window,
                 cx,

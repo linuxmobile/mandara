@@ -10,10 +10,42 @@
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
+    sync::atomic::{AtomicU8, Ordering},
     time::{Duration, Instant},
 };
 
 use gpui::{App, ElementId, EntityId, Global, Hsla, Pixels, Rgba, Styled, Window, WindowId, px};
+
+/// Material 3's motion schemes. Expressive (the default) lets movement
+/// overshoot; Standard stays calm with no visible bounce. Colour and opacity
+/// are the same in both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MotionScheme {
+    #[default]
+    Expressive,
+    Standard,
+}
+
+static SCHEME: AtomicU8 = AtomicU8::new(0);
+
+/// Sets the scheme every [`Spring`] helper reads (the shell wires it from its
+/// own motion setting).
+pub fn set_scheme(scheme: MotionScheme) {
+    SCHEME.store(
+        match scheme {
+            MotionScheme::Expressive => 0,
+            MotionScheme::Standard => 1,
+        },
+        Ordering::Relaxed,
+    );
+}
+
+pub fn scheme() -> MotionScheme {
+    match SCHEME.load(Ordering::Relaxed) {
+        1 => MotionScheme::Standard,
+        _ => MotionScheme::Expressive,
+    }
+}
 
 /// Unit-mass spring: stiffness and damping ratio.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,6 +79,43 @@ impl Spring {
         stiffness: 800.,
         damping_ratio: 1.,
     };
+
+    /// The standard scheme's spatial springs: same speeds, nearly critical
+    /// damping (0.9: at most a 0.2 % overshoot, invisible).
+    const SPATIAL_FAST_STANDARD: Spring = Spring {
+        stiffness: 1400.,
+        damping_ratio: 0.9,
+    };
+    const SPATIAL_STANDARD: Spring = Spring {
+        stiffness: 700.,
+        damping_ratio: 0.9,
+    };
+    const SPATIAL_SLOW_STANDARD: Spring = Spring {
+        stiffness: 300.,
+        damping_ratio: 0.9,
+    };
+
+    /// The spatial springs in the active [`MotionScheme`]. Movement may
+    /// overshoot in Expressive; Standard stays calm.
+    pub fn spatial_fast() -> Spring {
+        if scheme() == MotionScheme::Standard { Self::SPATIAL_FAST_STANDARD } else { Self::SPATIAL_FAST }
+    }
+    pub fn spatial() -> Spring {
+        if scheme() == MotionScheme::Standard { Self::SPATIAL_STANDARD } else { Self::SPATIAL }
+    }
+    pub fn spatial_slow() -> Spring {
+        if scheme() == MotionScheme::Standard { Self::SPATIAL_SLOW_STANDARD } else { Self::SPATIAL_SLOW }
+    }
+    /// Colour and opacity: the same in both schemes, and never overshooting.
+    pub fn effects_fast() -> Spring {
+        Self::EFFECTS_FAST
+    }
+    pub fn effects() -> Spring {
+        Self::EFFECTS
+    }
+    pub fn effects_slow() -> Spring {
+        Self::EFFECTS_SLOW
+    }
 
     /// Displacement and velocity after `t` seconds, starting from `x0` (relative to the target) with velocity `v0`.
     pub fn solve(self, x0: f32, v0: f32, t: f32) -> (f32, f32) {
@@ -1178,6 +1247,27 @@ mod tests {
             let end = spring.step(spring.settle_time().as_secs_f32());
             assert!((end - 1.).abs() < 0.002, "{spring:?} ends at {end}");
         }
+    }
+
+    #[test]
+    fn standard_spatial_springs_do_not_visibly_overshoot() {
+        let peak = |s: Spring| {
+            (0..600)
+                .map(|i| s.step(i as f32 / 600.))
+                .fold(0f32, f32::max)
+        };
+        assert!(peak(Spring::SPATIAL_FAST) > 1.02, "expressive movement overshoots");
+        for s in [
+            Spring::SPATIAL_FAST_STANDARD,
+            Spring::SPATIAL_STANDARD,
+            Spring::SPATIAL_SLOW_STANDARD,
+        ] {
+            assert!(peak(s) < 1.002, "{s:?} overshoots {}", peak(s) - 1.);
+        }
+        for s in [Spring::EFFECTS_FAST, Spring::EFFECTS, Spring::EFFECTS_SLOW] {
+            assert!(peak(s) <= 1.0001, "{s:?} ink never overshoots");
+        }
+        assert_eq!(scheme(), MotionScheme::Expressive, "expressive is the default");
     }
 
     #[test]

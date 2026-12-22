@@ -189,7 +189,7 @@ impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = *Theme::of(cx);
         let id = gpui::ElementId::from(("m3-command-palette", self.opened));
-        let fade = entrance(key(&id, "scrim"), Spring::EFFECTS, 0., window, cx).clamp(0., 1.);
+        let fade = entrance(key(&id, "scrim"), Spring::effects(), 0., window, cx).clamp(0., 1.);
 
         let mut list = div()
             .id("m3-palette-list")

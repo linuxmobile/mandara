@@ -173,7 +173,7 @@ impl RenderOnce for ThemeReveal {
         let Some(mut reveal) = cx.try_global::<RevealState>().and_then(|r| r.0) else {
             return div().into_any_element();
         };
-        let spring = Spring::SPATIAL_SLOW;
+        let spring = Spring::spatial_slow();
         let t = elapsed(reveal.start, cx);
         let progress = spring.step(t);
         let mut opacity = 1.;

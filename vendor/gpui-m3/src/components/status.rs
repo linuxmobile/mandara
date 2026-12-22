@@ -133,8 +133,8 @@ impl RenderOnce for StatusMark {
             (from, state)
         });
         let (bg, fg) = mark_colors(&s, status);
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let slot = div().relative().flex().flex_none().items_center().justify_center().size(self.size);
         if status == Status::Running {
             return slot
@@ -143,7 +143,7 @@ impl RenderOnce for StatusMark {
         }
 
         // One settle per change of status (the generation), never on mount.
-        let spring = Spring::SPATIAL_FAST;
+        let spring = Spring::spatial_fast();
         let p = replay(
             key(&self.id, "settle"),
             status as u64,
@@ -516,13 +516,13 @@ impl RenderOnce for PageIndicator {
             let id = ElementId::NamedInteger(format!("{}-dot", self.id).into(), i as u64);
             let width = animate_px(
                 key(&id, "width"),
-                Spring::SPATIAL,
+                Spring::spatial(),
                 px(page_dot_width(i, current, dot)),
                 window,
                 cx,
             );
             let color = if i == current { s.primary } else { s.outline_variant };
-            let color = animate_color(key(&id, "color"), Spring::EFFECTS, color, window, cx);
+            let color = animate_color(key(&id, "color"), Spring::effects(), color, window, cx);
             let shown = div()
                 .w(width.max(px(0.)))
                 .h(self.dot)

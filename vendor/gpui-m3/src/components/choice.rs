@@ -66,7 +66,7 @@ impl RenderOnce for Radio {
         let s = *Theme::of(cx);
         let border = animate_f32(
             key(&self.id, "border"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if self.selected { 5. } else { 2. },
             window,
             cx,
@@ -80,7 +80,7 @@ impl RenderOnce for Radio {
         } else {
             s.outline
         };
-        let color = animate_color(key(&self.id, "color"), Spring::EFFECTS, color, window, cx);
+        let color = animate_color(key(&self.id, "color"), Spring::effects(), color, window, cx);
         let size = f32::from(self.size);
         // The border-less wrapper is what the focus ring is measured from.
         let ring = div().id(self.id.clone()).flex_none().size(self.size).child(
@@ -235,11 +235,11 @@ impl RenderOnce for Checkbox {
             self.error,
             self.disabled,
         );
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let border = animate_color(key(&self.id, "border"), Spring::EFFECTS, border, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let border = animate_color(key(&self.id, "border"), Spring::effects(), border, window, cx);
         let mark = animate_f32(
             key(&self.id, "mark"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if self.state == CheckState::Checked {
                 1.
             } else {
@@ -250,7 +250,7 @@ impl RenderOnce for Checkbox {
         );
         let dash = animate_f32(
             key(&self.id, "dash"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if self.state == CheckState::Indeterminate {
                 1.
             } else {
@@ -406,7 +406,7 @@ impl RenderOnce for ChoiceRow {
         let pressed = state.read(cx).pressed && enabled;
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { 8. } else { 16. },
             window,
             cx,
@@ -423,8 +423,8 @@ impl RenderOnce for ChoiceRow {
         } else {
             (s.surface, s.on_surface)
         };
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let layer = state_layer(&self.id, &state, all(radius), fg, window, cx);
 
         let mark_radius = match self.mark {

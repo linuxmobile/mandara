@@ -240,7 +240,7 @@ impl RenderOnce for ReorderList {
                 .iter()
                 .filter_map(|(k, slide)| {
                     let t = elapsed(slide.start, cx);
-                    let spring = Spring::SPATIAL;
+                    let spring = Spring::spatial();
                     if reduced || t >= spring.settle_time().as_secs_f32() {
                         return None;
                     }

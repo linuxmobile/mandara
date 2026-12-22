@@ -153,14 +153,14 @@ impl RenderOnce for ToolbarItem {
         let pressed = state.read(cx).pressed && enabled;
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if pressed { pressed_radius } else { size / 2. },
             window,
             cx,
         ));
         let (bg, fg) = item_colors(&s, self.vibrant, self.selected, enabled);
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let layer = state_layer(&self.id, &state, all(radius), fg, window, cx);
 
         let mut el = div()

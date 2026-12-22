@@ -427,13 +427,13 @@ impl RenderOnce for SearchView {
         // Both restart each time the view appears, because their state lives only while it is drawn.
         let reveal = entrance(
             key(&self.id, "reveal"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             0.,
             window,
             cx,
         )
         .clamp(0., 1.);
-        let fade = entrance(key(&self.id, "fade"), Spring::EFFECTS, 0., window, cx).clamp(0., 1.);
+        let fade = entrance(key(&self.id, "fade"), Spring::effects(), 0., window, cx).clamp(0., 1.);
 
         let row = input_row(
             &self.id,

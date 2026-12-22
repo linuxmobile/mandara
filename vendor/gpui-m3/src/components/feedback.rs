@@ -146,7 +146,7 @@ impl RenderOnce for DividerLabel {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let s = *Theme::of(cx);
         // Lines: scaleX(0) → 1 from the label with the slow spatial spring (m3-line).
-        let lines = entrance(key(&self.id, "lines"), Spring::SPATIAL_SLOW, 0., window, cx);
+        let lines = entrance(key(&self.id, "lines"), Spring::spatial_slow(), 0., window, cx);
         let pill = self.style == DividerStyle::Pill;
         let wave = (pill).then(|| {
             if self.pending {
@@ -170,7 +170,7 @@ impl RenderOnce for DividerLabel {
         };
         let label = if pill {
             // m3-chip-in: fades in and its corners open from 6 px to a full pill.
-            let p = entrance(key(&self.id, "pill"), Spring::SPATIAL_FAST, 0., window, cx);
+            let p = entrance(key(&self.id, "pill"), Spring::spatial_fast(), 0., window, cx);
             let radius = 6. + (12. - 6.) * p.clamp(0., 1.2);
             let (bg, fg) = if self.pending {
                 (alpha(s.primary_container, 0.), s.on_surface_variant)
@@ -346,7 +346,7 @@ impl RenderOnce for Banner {
             ),
             BannerStyle::Warning => (alpha(s.warning, 0.14), s.on_surface, s.warning),
         };
-        let p = entrance(key(&self.id, "enter"), Spring::SPATIAL, 0., window, cx);
+        let p = entrance(key(&self.id, "enter"), Spring::spatial(), 0., window, cx);
         let (radius, pad): (f32, [f32; 4]) = if tonal {
             // m3-dialog-in: corners close from 56 px.
             (24. + (56. - 24.) * (1. - p).max(0.), [10., 10., 10., 12.])
@@ -359,7 +359,7 @@ impl RenderOnce for Banner {
                 // m3-icon-pop, 80 ms after the card: grows from 20 % while turning from -60°.
                 let pop = entrance(
                     key(&self.id, "mark"),
-                    Spring::SPATIAL_FAST,
+                    Spring::spatial_fast(),
                     0.08,
                     window,
                     cx,

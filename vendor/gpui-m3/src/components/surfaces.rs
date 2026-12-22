@@ -65,7 +65,7 @@ pub fn pop_in_toward(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let p = entrance(key(id, "pop"), Spring::SPATIAL_FAST, delay, window, cx);
+    let p = entrance(key(id, "pop"), Spring::spatial_fast(), delay, window, cx);
     let sign = match direction {
         PopDirection::Up => 1.,
         PopDirection::Down => -1.,
@@ -196,12 +196,12 @@ fn reveal_progress(id: &ElementId, window: &mut Window, cx: &mut App) -> (f32, f
     let (t, opened) = element_state(key(id, "reveal"), window, |state: Option<RevealState>, _| {
         let mut s = state.unwrap_or(RevealState { start: Instant::now(), opened: false });
         let t = elapsed(s.start, cx);
-        s.opened |= Spring::SPATIAL_FAST.step(t) >= 1.;
+        s.opened |= Spring::spatial_fast().step(t) >= 1.;
         ((t, s.opened), s)
     });
-    let size = if opened { 1. } else { Spring::SPATIAL_FAST.step(t) };
-    let faded = t >= Spring::EFFECTS.settle_time().as_secs_f32();
-    let fade = if faded { 1. } else { Spring::EFFECTS.step(t) };
+    let size = if opened { 1. } else { Spring::spatial_fast().step(t) };
+    let faded = t >= Spring::effects().settle_time().as_secs_f32();
+    let fade = if faded { 1. } else { Spring::effects().step(t) };
     if !(opened && faded) {
         request_frame(window);
     }
@@ -286,7 +286,7 @@ fn content_switch(
 ) -> Div {
     match replay(key(id, "switch"), generation, 0.25, window, cx) {
         Some(t) => {
-            let p = Spring::EFFECTS.step(t).clamp(0., 1.);
+            let p = Spring::effects().step(t).clamp(0., 1.);
             el.relative().top(px((1. - p) * 6.)).opacity(p)
         }
         None => el,
@@ -653,7 +653,7 @@ impl RenderOnce for Menu {
                     .bg(s.surface_container)
                     .shadow(shadow_pop(&s))
                     .children(group);
-                let p = entrance(key(&gid, "fade"), Spring::EFFECTS, i as f32 * 0.035, window, cx);
+                let p = entrance(key(&gid, "fade"), Spring::effects(), i as f32 * 0.035, window, cx);
                 col = col.child(card.opacity(p.clamp(0., 1.)));
             }
             let menu = match self.max_height {
@@ -692,7 +692,7 @@ impl RenderOnce for Menu {
                         format!("item-{n}").into(),
                     );
                     let delay = n.min(4) as f32 * ITEM_STAGGER;
-                    let p = entrance(id, Spring::EFFECTS, delay, window, cx);
+                    let p = entrance(id, Spring::effects(), delay, window, cx);
                     n += 1;
                     content = content.child(div().opacity(p.clamp(0., 1.)).child(item));
                 }
@@ -992,7 +992,7 @@ impl RenderOnce for MenuItem {
         };
         let radius = px(animate_f32(
             key(&self.id, "radius"),
-            Spring::SPATIAL_FAST,
+            Spring::spatial_fast(),
             if hovered || self.selected {
                 hover_r
             } else {
@@ -1030,8 +1030,8 @@ impl RenderOnce for MenuItem {
             (true, false, false) => (bg, s.error, s.error),
             _ => (bg, fg, muted),
         };
-        let bg = animate_color(key(&self.id, "bg"), Spring::EFFECTS, bg, window, cx);
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let bg = animate_color(key(&self.id, "bg"), Spring::effects(), bg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let layer = state_layer(&self.id, &state, all(radius), fg, window, cx);
         let highlighted_label = |label: SharedString| -> AnyElement {
             if self.highlights.is_empty() {
@@ -1305,7 +1305,7 @@ impl RenderOnce for Card {
             "Card::on_click and Card::entrance need Card::id"
         );
         let progress = match (&self.id, self.entrance) {
-            (Some(id), true) => entrance(key(id, "enter"), Spring::SPATIAL_SLOW, 0., window, cx),
+            (Some(id), true) => entrance(key(id, "enter"), Spring::spatial_slow(), 0., window, cx),
             _ => 1.,
         };
         let radius = self.radius + (px(48.) - self.radius) * (1. - progress).max(0.);
@@ -1515,7 +1515,7 @@ impl RenderOnce for Bubble {
         // slides 8 px from the tail side while the spring settles.
         let p = match &self.entrance {
             Some((id, delay)) => {
-                entrance(key(id, "bubble"), Spring::SPATIAL_FAST, *delay, window, cx)
+                entrance(key(id, "bubble"), Spring::spatial_fast(), *delay, window, cx)
             }
             None => 1.,
         };

@@ -506,7 +506,7 @@ impl RenderOnce for CopyPill {
         } else {
             s.on_surface_variant
         };
-        let fg = animate_color(key(&self.id, "fg"), Spring::EFFECTS, fg, window, cx);
+        let fg = animate_color(key(&self.id, "fg"), Spring::effects(), fg, window, cx);
         let layer = state_layer(&self.id, &state, all(px(10.)), s.on_surface, window, cx);
         let el = div()
             .id(self.id.clone())
