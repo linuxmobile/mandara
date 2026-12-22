@@ -1,10 +1,9 @@
 //! Brightness plugin: a sun in the bar and a poster panel — the first
 //! display as a light hero (its name, kind and held level stated once,
-//! on a card whose own surface brightens with the level), one compact
-//! slider card per remaining display (the machine's own panel backlight
-//! and every external monitor that answers DDC/CI), plus the reason
-//! when DDC/CI can't be reached (the `i2c-dev` module, the `i2c`
-//! group).
+//! on the accent card), one compact slider card per remaining display
+//! (the machine's own panel backlight and every external monitor that
+//! answers DDC/CI), plus the reason when DDC/CI can't be reached (the
+//! `i2c-dev` module, the `i2c` group).
 //!
 //! Cost, which is why this plugin owns no sampler of its own:
 //!
@@ -80,9 +79,8 @@ const HEADER_TURN: u32 = 0;
 const HEADER_GAP: f32 = tokens::MD;
 // The light hero: padding, its top lines (name eyebrow + kind sub), the
 // numeral row, the sun seat and the glow bleeding off its corner. The
-// hero's fill mixes from the surface role to primary by the level, so
-// the card brightens as the screen does; ink flips to dark once the
-// level passes the split (or the fill is already light, in light themes).
+// hero carries the accent, like the sound card's, with the level in its
+// numeral and slider.
 const EYEBROW_H_PX: f32 = 16.0;
 const HERO_KIND_GAP_PX: f32 = 2.0;
 const HERO_SUB_H_PX: f32 = 18.0;
@@ -94,10 +92,6 @@ const HERO_SUNNY_PX: f32 = 220.0;
 const HERO_SUNNY_BLEED_PX: f32 = 60.0;
 const HERO_GLOW_ALPHA: f32 = 0.22;
 const HERO_GLOW_FLOOR: f32 = 0.25;
-const HERO_INK_SPLIT_LEVEL: f32 = 0.5;
-const HERO_INK_SPLIT_LIGHTNESS: f32 = 0.62;
-const HERO_DARK_INK_L: f32 = 0.24;
-const HERO_DARK_INK_C: f32 = 0.04;
 const HERO_FLOOR_PILL_ALPHA: f32 = 0.16;
 const HERO_H_PX: f32 = PAD * 2.0 + HERO_TOP_H_PX + tokens::SM + HERO_NUM_ROW_H_PX + tokens::SM + SLIDER_H;
 /// Footer hint row height.
@@ -686,18 +680,11 @@ fn hero_facts(row: &Display, floor_pct: u32, held: f32) -> HeroFacts {
     }
 }
 
-/// The hero's fill: the same surface role as the panel's cards mixed toward
-/// primary by the level in OKLCH, so the card brightens as the screen does.
-/// Returns the fill and the ink that reads on it (dark once the level passes
-/// the split or the fill is already light, as in light themes).
-fn hero_fill(level: f32, palette: &MandaraPalette) -> (Color, Color) {
-    let fill = palette.surface_container_low.mix(palette.primary, level);
-    let ink = if level >= HERO_INK_SPLIT_LEVEL || fill.lightness() > HERO_INK_SPLIT_LIGHTNESS {
-        Color::oklch(HERO_DARK_INK_L, HERO_DARK_INK_C, palette.primary.hue())
-    } else {
-        palette.on_surface
-    };
-    (fill, ink)
+/// The hero's fill and ink: the accent pair the sound card's hero uses, so
+/// every hero in the shell reads the same (the level is stated by the
+/// numeral and the slider).
+fn hero_fill(palette: &MandaraPalette) -> (Color, Color) {
+    (palette.primary, palette.on_primary)
 }
 
 /// The sun seat's shape by level: a many-lobed cookie dim, a rounder
@@ -723,7 +710,7 @@ fn sun_fit(level: f32) -> BadgeFit {
 /// bottom — the numeral is its readout, so no card repeats it.
 /// Returns the element and its exact height ([`HERO_H_PX`]).
 fn hero_el(facts: &HeroFacts, row: &Display, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
-    let (fill, ink) = hero_fill(facts.level, palette);
+    let (fill, ink) = hero_fill(palette);
     let glow_alpha = HERO_GLOW_ALPHA * (HERO_GLOW_FLOOR + (1.0 - HERO_GLOW_FLOOR) * facts.level);
     let (_, slider) = slider_row_fill(row, palette, Some(ink));
     let el = tonal_card(fill, palette)
@@ -1191,18 +1178,16 @@ mod tests {
         assert!(!quiet.at_floor);
     }
 
+    /// The hero wears the same accent pair as the sound card's, in every
+    /// theme, so the two panels read the same.
     #[test]
-    fn the_hero_fill_runs_from_surface_to_primary() {
+    fn the_hero_uses_the_accent_pair() {
         for theme in mandara_theme::catalog::builtin() {
             for dark in [false, true] {
                 let palette = theme.palette(dark);
-                let lo = hero_fill(0.0, &palette).0;
-                let hi = hero_fill(1.0, &palette).0;
-                assert!((lo.lightness() - palette.surface_container_low.lightness()).abs() < 0.001, "{} dark={dark} lo endpoint", theme.id);
-                assert!((hi.lightness() - palette.primary.lightness()).abs() < 0.001, "{} dark={dark} hi endpoint", theme.id);
-                if dark {
-                    assert!(hi.lightness() > lo.lightness(), "{} dark: the card brightens with the level", theme.id);
-                }
+                let (fill, ink) = hero_fill(&palette);
+                assert_eq!(fill, palette.primary, "{} dark={dark} fill", theme.id);
+                assert_eq!(ink, palette.on_primary, "{} dark={dark} ink", theme.id);
             }
         }
     }
