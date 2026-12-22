@@ -1,7 +1,8 @@
 //! Tab completion for command lines in the launcher: the command's own words
 //! first, then each argument — from the argument's choices, the values the
-//! shell knows live (`display brightness` → the outputs and a percentage)
-//! and the examples in the command catalog.
+//! shell knows live (`display brightness` → the outputs and a percentage,
+//! `record screen` → the displays) and the examples in the command catalog
+//! written for the same command line.
 
 use gpui::App;
 use mandara_plugins::{ArgKind, ArgSpec};
@@ -55,9 +56,10 @@ fn words(query: &str) -> Vec<Word> {
 /// The Tab step for `query` with the caret at its end, or `None` when there
 /// is nothing to finish (Tab then keeps its other jobs).
 ///
-/// `live` supplies values the shell knows for an argument (`output` → the
-/// connected monitors); it is asked only for arguments completion reaches.
-pub fn step(query: &str, caret: usize, commands: &[Completable], selected: Option<&str>, live: &dyn Fn(&ArgSpec, &str) -> Vec<String>) -> Option<Step> {
+/// `live` supplies values the shell knows for an argument (a display name,
+/// a theme), given the argument's position and the words typed after the
+/// command path; it is asked only for arguments completion reaches.
+pub fn step(query: &str, caret: usize, commands: &[Completable], selected: Option<&str>, live: &dyn Fn(&ArgSpec, &str, usize, &[&str]) -> Vec<String>) -> Option<Step> {
     if caret != query.chars().count() {
         return None;
     }
@@ -102,7 +104,8 @@ pub fn step(query: &str, caret: usize, commands: &[Completable], selected: Optio
         let index = if trailing_space { typed.len() - length } else { typed.len() - length - 1 };
         let partial = if trailing_space { "" } else { typed[typed.len() - 1] };
         let spec = command.args.get(index)?;
-        let candidates = candidates(spec, command.path, index, &command.examples, live);
+        let typed_args = &typed[length..];
+        let candidates = candidates(spec, command.path, index, typed_args, &command.examples, live);
         return pick(&candidates, partial).map(|text| insert(&words, trailing_space, caret, &text));
     }
 
@@ -171,8 +174,9 @@ fn push(out: &mut Vec<String>, value: &str) {
 }
 
 /// What argument `index` of `path` may be: the spec's choices, on / off for
-/// a switch, the shell's live values, then the catalog's own examples.
-fn candidates(spec: &ArgSpec, path: &str, index: usize, examples: &[&str], live: &dyn Fn(&ArgSpec, &str) -> Vec<String>) -> Vec<String> {
+/// a switch, the shell's live values, then the catalog's own examples that
+/// agree with what is typed.
+fn candidates(spec: &ArgSpec, path: &str, index: usize, typed: &[&str], examples: &[&str], live: &dyn Fn(&ArgSpec, &str, usize, &[&str]) -> Vec<String>) -> Vec<String> {
     let mut out = Vec::new();
     match spec.kind {
         ArgKind::Enum => {
@@ -186,11 +190,11 @@ fn candidates(spec: &ArgSpec, path: &str, index: usize, examples: &[&str], live:
         }
         _ => {}
     }
-    for value in live(spec, path) {
+    for value in live(spec, path, index, typed) {
         push(&mut out, &value);
     }
     for example in examples {
-        if let Some(word) = example_word(example, path, index) {
+        if let Some(word) = example_word(example, path, index, typed) {
             push(&mut out, &word);
         }
     }
@@ -198,22 +202,41 @@ fn candidates(spec: &ArgSpec, path: &str, index: usize, examples: &[&str], live:
 }
 
 /// The argument `index` of an example line written for `path`
-/// (`display brightness all 60` → `all`).
-fn example_word(example: &str, path: &str, index: usize) -> Option<String> {
+/// (`display brightness all 60` → `all`), when the example agrees with the
+/// arguments already typed and the half-typed one.
+fn example_word(example: &str, path: &str, index: usize, typed: &[&str]) -> Option<String> {
     let words: Vec<&str> = example.split_whitespace().collect();
     let length = path.split_whitespace().count();
     if words.len() <= length + index || !words.iter().take(length).zip(path.split_whitespace()).all(|(w, p)| w.eq_ignore_ascii_case(p)) {
         return None;
     }
-    words.get(length + index).map(|w| (*w).to_string())
+    let agrees = words[length..length + index].iter().zip(&typed[..index.min(typed.len())]).all(|(w, t)| w.eq_ignore_ascii_case(t));
+    let word = words.get(length + index)?;
+    let partial = typed.get(index).copied().unwrap_or_default();
+    (agrees && word.to_lowercase().starts_with(&partial.to_lowercase())).then(|| (*word).to_string())
 }
 
 /// Values the shell knows right now for an argument, by what the argument
 /// is for: the monitors, the plugins, the themes, the languages, a few
-/// percentages and durations.
-pub fn live(spec: &ArgSpec, command: &str, cx: &App) -> Vec<String> {
+/// percentages and durations. `index` and `typed` (the words after the
+/// command path) add values a name cannot say, like a recording's display.
+pub fn live(spec: &ArgSpec, command: &str, index: usize, typed: &[&str], cx: &App) -> Vec<String> {
+    let displays = || crate::outputs::geometries(cx).into_iter().map(|o| o.name).collect();
+    let listed = |values: &[&str]| values.iter().map(|v| (*v).to_string()).collect();
+    // A recording names its display after `screen`, though the argument is
+    // called `source`: position is the only thing that says it.
+    if command == "record" {
+        let word = |i: usize| typed.get(i).copied().unwrap_or_default();
+        match (word(0), index) {
+            ("screen", 1) => return displays(),
+            ("start", 1) => return listed(&["screen", "region", "window"]),
+            ("start", 2) if word(1).eq_ignore_ascii_case("screen") => return displays(),
+            ("mic", 1) => return listed(&["on", "off", "toggle"]),
+            _ => {}
+        }
+    }
     match spec.name {
-        "output" | "monitor" | "display" | "screen" => crate::outputs::geometries(cx).into_iter().map(|o| o.name).collect(),
+        "output" | "monitor" | "display" | "screen" => displays(),
         "plugin" => cx.global::<mandara_plugins::PluginRegistry>().manifests().map(|m| m.id.clone()).collect(),
         "theme" => mandara_theme::catalog::all().into_iter().map(|t| t.id).collect(),
         "locale" | "language" => mandara_i18n::Lang::ALL.into_iter().map(|l| l.code().to_string()).collect(),
@@ -286,10 +309,22 @@ mod tests {
                 args: vec![spec("state", ArgKind::Bool, "on / off")],
                 examples: vec!["notifications dnd on"],
             },
+            Completable {
+                path: "record",
+                args: vec![
+                    spec("action", ArgKind::Enum, "what to do").choices(&["start", "screen", "region", "window", "mic"]),
+                    spec("source", ArgKind::String, "start: screen, region or window; screen: a display name; mic: on, off or toggle"),
+                ],
+                examples: vec!["record start", "record screen DP-2"],
+            },
         ]
     }
 
-    fn live_values(arg: &ArgSpec, _: &str) -> Vec<String> {
+    fn live_values(arg: &ArgSpec, _: &str, index: usize, typed: &[&str]) -> Vec<String> {
+        // What the shell's live values do for a recording: a display after `screen`.
+        if typed.first() == Some(&"screen") && index == 1 {
+            return vec!["DP-1".into(), "HDMI-A-1".into()];
+        }
         match arg.name {
             "output" => vec!["DP-1".into(), "HDMI-A-1".into()],
             "percent" => vec!["0".into(), "50".into(), "100".into()],
@@ -332,6 +367,20 @@ mod tests {
         let query = "display brightness a";
         let step = run(query).expect("a completion");
         assert_eq!(step.text, "all ");
+    }
+
+    #[test]
+    fn live_values_see_the_argument_position_and_the_words_typed() {
+        assert_eq!(run("record screen ").map(|s| s.text), Some("DP-1 ".into()));
+        assert_eq!(run("record screen H").map(|s| s.text), Some("HDMI-A-1 ".into()));
+    }
+
+    #[test]
+    fn an_example_only_completes_the_command_line_it_was_written_for() {
+        // `record screen DP-2` says nothing about `record region`...
+        assert_eq!(run("record region "), None);
+        // ...while it still fills in the display after `screen`.
+        assert_eq!(run("record screen D").map(|s| s.text), Some("DP-1 ".into()));
     }
 
     #[test]

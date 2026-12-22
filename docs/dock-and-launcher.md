@@ -80,7 +80,7 @@ Loading happens in the background. Recent-file metadata, usage history, wallpape
 
 ### Tab completion
 
-Tab finishes a command line as you type it. `display bri` becomes `display brightness `, then each argument finishes in turn: the connected outputs, a percentage, an enum's choices, on / off, a theme id, a plugin id, a language, or the values the command's own examples show. A command line starting with `/` completes even its first word. Where there is nothing to finish, Tab still moves the selection down.
+Tab finishes a command line as you type it. `display bri` becomes `display brightness `, then each argument finishes in turn: the connected outputs (also after `record screen`, where the display is the argument), a percentage, an enum's choices, on / off, a theme id, a plugin id, a language, or the values the command's own examples show for that exact command line. A command line starting with `/` completes even its first word. Where there is nothing to finish, Tab still moves the selection down.
 
 The launcher also learns what you open. Frecency ranking is kept on this computer, with up to 1,024 recent ranking entries. Pinned and recent apps show first, and desktop actions such as New Private Window appear in the results.
 

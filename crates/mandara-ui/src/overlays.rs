@@ -2149,7 +2149,7 @@ impl LauncherView {
             },
             _ => None,
         };
-        let step = launcher_complete::step(&self.query, self.caret, &commands, selected.as_deref(), &|arg, command| launcher_complete::live(arg, command, cx));
+        let step = launcher_complete::step(&self.query, self.caret, &commands, selected.as_deref(), &|arg, command, index, typed| launcher_complete::live(arg, command, index, typed, cx));
         let Some(step) = step else { return false };
         self.replace_chars(step.start, step.end, &step.text);
         self.refilter(cx);

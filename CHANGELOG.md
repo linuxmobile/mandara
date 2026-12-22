@@ -573,6 +573,12 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Tab finishes more command lines.** In the launcher, `record screen` now
+  completes the connected displays (as `display brightness` already did),
+  `record start` completes screen, region and window, and `record mic`
+  completes on, off and toggle. A command's example values are also only
+  offered for the exact command line they were written for, so another
+  subcommand's words no longer leak in.
 - **The OSD preview is the real OSD.** Studio → On-Screen Displays draws the
   shell's own card (the wave meter, the shape seat, the mono eyebrow and the
   figure) at your size, opacity and value settings, instead of an older flat
