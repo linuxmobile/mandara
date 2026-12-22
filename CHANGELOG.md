@@ -810,6 +810,11 @@ Redesign every panel in the poster language — the launcher search as a giant w
   that are out of order, and icons reuse their asset paths instead of
   rebuilding them for every element. The pixels are the same; there is less
   CPU behind them.
+- **Window animations reach Umbriel.** The Motion page's window style and
+  speed now write Umbriel's `[animation.windows_in/out]`, move, resize and
+  workspace tables into Mandara's drop-in, checked by `umbriel config
+  validate`. Your own `animation.toml` keeps every key Mandara doesn't set,
+  and *Your compositor's own* still writes nothing.
 - **The Process hunter's rows use their full width.** The End button now
   floats over the end of a row while you hover it instead of reserving a
   blank column beside the memory figures, so process names and command

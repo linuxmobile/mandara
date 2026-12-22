@@ -177,12 +177,13 @@ config, and only for compositors whose own checker accepted them:
 | --------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | MangoWM                     | `animation_type_open/close` (slide, zoom or fade), fades, durations, Bézier curves, zoom ratios, tag direction | `mango -p`                        |
 | Niri                        | `window-open` / `window-close` (duration and curve), springs for `window-movement` and `workspace-switch`      | `niri validate` (26.04)           |
+| Umbriel                     | `[animation.windows_in/out]` (style, scale, curve, duration), `windows_move` / `windows_resize` and `workspaces` | `umbriel config validate`         |
 | Hyprland 0.55+ (Lua config) | `hl.curve` Bézier curves and `hl.animation` for windowsIn/Out/Move, fadeIn/Out and workspaces                  | `Hyprland --verify-config` (0.57) |
 
 Older Hyprland setups (hyprlang) get none, since no Hyprland that reads that
 format was available to check them; Studio says so. Sway, River and labwc
 have no window animations, COSMIC and Plasma set their own, and Mandara can't
-set them on Umbriel or Aqueous yet: on those the controls stay visible with
+set them on Aqueous yet: on those the controls stay visible with
 the reason instead. With _Compositor → Effects → Animations_ off, nothing is
 written. MangoWM picks the edge a window slides from itself, and Niri has no
 slide or zoom of its own, so it gets each style's timing and springs.

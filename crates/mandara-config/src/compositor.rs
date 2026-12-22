@@ -2234,6 +2234,9 @@ pub fn emit_umbriel(cfg: &ManagedConfig) -> Emitted {
     if let Some(v) = l.animations {
         let _ = writeln!(s, "\n[animation]\nenabled = {v}");
     }
+    if let Some(m) = l.window_motion() {
+        s.push_str(&crate::window_motion::umbriel(m));
+    }
     if let Some(bc) = &cfg.borders {
         match &bc.scheme {
             // The theme's whole scheme: panels, borders, overview, tabs and
@@ -4541,7 +4544,8 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
     }
 
     /// Every window animation style, written beside a full config, passes
-    /// MangoWM's and Niri's own checkers (each skipped when not installed).
+    /// MangoWM's, Niri's and Umbriel's own checkers (each skipped when not
+    /// installed).
     #[test]
     fn window_animations_pass_the_compositors_checkers() {
         use crate::window_motion::{WindowMotion, WindowStyle};
@@ -4562,10 +4566,15 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
                 if let Some(errors) = niri_check(niri_user, &out.text) {
                     assert!(errors.is_empty(), "niri validate failed for {style:?}:\n{errors}\n--- drop-in ---\n{}", out.text);
                 }
+                let out = emit_umbriel(&managed(&cfg, &[]));
+                if let Some(errors) = umbriel_check("", &out.text) {
+                    assert!(errors.is_empty(), "umbriel config validate failed for {style:?}:\n{errors}\n--- drop-in ---\n{}", out.text);
+                }
                 // Animations switched off: no window animations at all.
                 cfg.look.animations = Some(false);
                 assert!(!emit_mango(&managed(&cfg, &[])).text.contains("animation_type_open="));
                 assert!(!emit_niri(&managed(&cfg, &existing)).text.contains("window-open"));
+                assert!(!emit_umbriel(&managed(&cfg, &[])).text.contains("[animation.windows_in]"));
             }
         }
     }

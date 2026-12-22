@@ -47,13 +47,13 @@ pub(super) fn locked(path: &str, cfg: &mandara_config::ShellConfig) -> Option<&'
     }
     match super::running_compositor()? {
         Target::Hyprland if !Target::hyprland_lua() => Some(tk("Needs Hyprland 0.55 or newer (its Lua config)")),
-        Target::Mango | Target::Niri | Target::Hyprland => None,
+        Target::Mango | Target::Niri | Target::Umbriel | Target::Hyprland => None,
         Target::Sway => Some(tk("Sway has no window animations")),
         Target::River => Some(tk("River has no window animations")),
         Target::Labwc => Some(tk("labwc has no window animations to set")),
         Target::Cosmic => Some(tk("COSMIC sets its own window animations")),
         Target::KWin => Some(tk("Set window animations in Plasma's System Settings")),
-        Target::Umbriel | Target::Aqueous => Some(tk("Mandara can't set window animations on this compositor yet")),
+        Target::Aqueous => Some(tk("Mandara can't set window animations on this compositor yet")),
     }
 }
 

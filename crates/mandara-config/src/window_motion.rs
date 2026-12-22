@@ -1,9 +1,10 @@
 //! Window open / close / move / workspace animations written to the
 //! compositor drop-in (`[compositor.look.windows]`). Only compositors whose
 //! own checker accepted these lines get them: MangoWM (`mango -p`), Niri
-//! (`niri validate`) and Hyprland 0.55+ in its Lua format (`Hyprland
-//! --verify-config`; the older hyprlang format could not be checked, so it
-//! gets none). Every other compositor gets nothing and Studio says why.
+//! (`niri validate`), Umbriel (`umbriel config validate`) and Hyprland 0.55+
+//! in its Lua format (`Hyprland --verify-config`; the older hyprlang format
+//! could not be checked, so it gets none). Every other compositor gets
+//! nothing and Studio says why.
 
 use crate::compositor::Target;
 use serde::{Deserialize, Serialize};
@@ -62,7 +63,7 @@ impl WindowMotion {
 /// Whether Mandara can write window animations for `target` (each
 /// compositor's checker accepted the lines below).
 pub fn supported(target: Target) -> bool {
-    matches!(target, Target::Mango | Target::Niri | Target::Hyprland)
+    matches!(target, Target::Mango | Target::Niri | Target::Umbriel | Target::Hyprland)
 }
 
 /// How a window enters or leaves, in the vocabulary all three share.
@@ -307,6 +308,39 @@ pub fn niri(m: &WindowMotion) -> String {
     s
 }
 
+/// Umbriel's `style` for a path, and the `scale` a popin uses.
+fn umbriel_style(path: Path) -> (&'static str, Option<f32>) {
+    match path {
+        Path::Fade => ("fade", None),
+        Path::Slide(_) => ("slide", None),
+        Path::Zoom(ratio) => ("popin", Some(ratio)),
+    }
+}
+
+/// Umbriel tables (`umbriel config validate` accepted) for opening, closing,
+/// moving, resizing and switching workspaces. Umbriel merges included tables
+/// by key and applies Mandara's drop-in after the user's files, so only these
+/// keys change and the rest of the user's animation config stays.
+pub fn umbriel(m: &WindowMotion) -> String {
+    let Some(f) = flavour(m.style) else { return String::new() };
+    let k = m.speed();
+    let mut s = String::from("\n# Window animations (Studio → Motion)\n");
+    for (name, leg) in [("windows_in", f.open), ("windows_out", f.close)] {
+        let (style, scale) = umbriel_style(leg.path);
+        let _ = writeln!(s, "[animation.{name}]\nenabled = true\nstyle = \"{style}\"");
+        if let Some(scale) = scale {
+            let _ = writeln!(s, "scale = {scale}");
+        }
+        let _ = writeln!(s, "curve = \"{}\"\nduration_ms = {}\n", curve(leg.curve), scaled(leg.ms, k));
+    }
+    // One timing for both, so a window never shears while it reflows.
+    for name in ["windows_move", "windows_resize"] {
+        let _ = writeln!(s, "[animation.{name}]\nenabled = true\ncurve = \"{}\"\nduration_ms = {}\n", curve(f.move_curve), scaled(f.move_ms, k));
+    }
+    let _ = writeln!(s, "[animation.workspaces]\nenabled = true\nstyle = \"slide\"\ncurve = \"{}\"\nduration_ms = {}", curve(f.workspace_curve), scaled(f.workspace_ms, k));
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,7 +348,7 @@ mod tests {
     #[test]
     fn compositor_style_writes_nothing_and_old_files_load() {
         let m = WindowMotion::default();
-        for out in [mango(&m), hyprland_lua(&m), niri(&m)] {
+        for out in [mango(&m), hyprland_lua(&m), niri(&m), umbriel(&m)] {
             assert!(out.is_empty());
         }
         let look: crate::compositor::CompositorLook = toml::from_str("rounding = 8\n").unwrap();
@@ -331,12 +365,13 @@ mod tests {
             assert!(mango(&m).contains("animation_duration_open="), "{style:?}");
             assert!(hyprland_lua(&m).contains("leaf = \"windowsIn\""), "{style:?}");
             assert!(niri(&m).contains("window-open"), "{style:?}");
+            assert!(umbriel(&m).contains("[animation.windows_in]"), "{style:?}");
             assert_ne!(mango(&m), mango(&fast));
         }
         // Out-of-range speeds are bounded.
         let wild = WindowMotion { style: WindowStyle::Fade, speed: f32::NAN };
         assert_eq!(mango(&wild), mango(&WindowMotion { style: WindowStyle::Fade, speed: 1.0 }));
-        assert!(supported(Target::Mango) && supported(Target::Niri) && supported(Target::Hyprland));
-        assert!(!supported(Target::Sway) && !supported(Target::River) && !supported(Target::Labwc) && !supported(Target::Cosmic) && !supported(Target::KWin));
+        assert!(supported(Target::Mango) && supported(Target::Niri) && supported(Target::Umbriel) && supported(Target::Hyprland));
+        assert!(!supported(Target::Sway) && !supported(Target::River) && !supported(Target::Labwc) && !supported(Target::Cosmic) && !supported(Target::KWin) && !supported(Target::Aqueous));
     }
 }
