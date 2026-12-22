@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Task, BoxShadow, Context, Entity, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent,
+    AnyElement, App, AppContext as _, Bounds, Task, BoxShadow, Context, Entity, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement, Render, ScrollEvent, StatefulInteractiveElement, Styled,
     StyledImage as _, Window, div, img, point, prelude::FluentBuilder as _, px,
 };
@@ -2918,10 +2918,11 @@ const RAYS_MIN_ALPHA: f32 = 0.45;
 const LOADING_ALPHA: f32 = 0.7;
 /// Rays: badges sit this far out along a ray's middle.
 const RAYS_BADGE_AT: f32 = 0.84;
-/// Rays: the hub badge's diameter, ring and glass.
+/// Rays: the hub badge's diameter, and the width of the ring around it.
 const RAYS_HUB_D: f32 = 58.0;
 const RAYS_HUB_RING: f32 = 2.0;
-const RAYS_HUB_GLASS: f32 = 0.96;
+/// Rays: the hub badge's shape.
+const RAYS_HUB_SHAPE: gpui_m3::ShapeName = gpui_m3::ShapeName::Cookie12;
 /// Width of the column badges are centred in.
 const BADGE_COLUMN_W: f32 = 160.0;
 /// The controls pill's height, and its distance from the output's edge
@@ -3511,6 +3512,7 @@ impl PickerView {
             self.want_jobs(self.jobs_key(1, [bw, bh, 0, 0], d.near, d.reach, 0), |this| rays_jobs(this.job_list(), this.selected, d.near, d.reach, (bw, detail_job)), cx);
             let thumbs = self.thumbs.read(cx);
             let mut marks = Vec::new();
+            let mut fillets = Vec::new();
             for slot in lo..=hi {
                 let path = &self.all[self.shown[slot]];
                 let rel = slot as f32 - offset;
@@ -3539,7 +3541,8 @@ impl PickerView {
                 let alpha = side_alpha(rel, RAYS_SIDE_ALPHA, RAYS_FADE, RAYS_MIN_ALPHA) * f.alpha;
                 if !drawn {
                     // Not drawn yet: the ray's own outline (the output cut by
-                    // the same two lines its picture is cut by), filled.
+                    // the same two lines its picture is cut by, its tip
+                    // rounded), filled.
                     let outline = rays.outline(span);
                     let fill = f.palette.surface_container_high.with_alpha(LOADING_ALPHA * alpha).hsla();
                     out.push(
@@ -3575,6 +3578,7 @@ impl PickerView {
                     out.push(fan::cut(picture, rays.cuts(span)).into_any_element());
                 }
                 marks.extend(self.marks(path, unreadable, e > 0.5, rays.anchor(span, RAYS_BADGE_AT), alpha, f.palette));
+                fillets.extend(rays.tip_fillets(span).into_iter().filter(|f| !f.is_empty()));
             }
             // The focus's and its neighbours' large pictures stay ready.
             for slot in self.by_distance(1) {
@@ -3588,34 +3592,84 @@ impl PickerView {
             // the picker.
             let ray_at = move |p: (f32, f32)| rays.slot_at(p, offset, lo, hi);
             out.push(self.click_layer("rays", ray_at, move |p| rays.in_fan(p, offset, lo, hi), false, cx));
+            // Round each corner at the ring with the backdrop.
+            let fill = frame_color(f.palette).with_alpha(RAYS_SCRIM * f.alpha).hsla();
+            out.push(
+                gpui::canvas(
+                    |_, _, _| {},
+                    move |_, _, window, _| {
+                        let mut b = gpui::PathBuilder::fill();
+                        for fillet in &fillets {
+                            for (i, &(x, y)) in fillet.iter().enumerate() {
+                                if i == 0 { b.move_to(point(px(x), px(y))) } else { b.line_to(point(px(x), px(y))) }
+                            }
+                            b.close();
+                        }
+                        if let Ok(path) = b.build() {
+                            window.paint_path(path, fill);
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0()
+                .into_any_element(),
+            );
             out.extend(marks);
         }
         // The hub: which wallpaper of how many.
         let (hx, hy) = rays.hub;
         let total = self.shown.len();
+        // The air the rays end on: the same backdrop as the seams, so the
+        // ring and the seams read as one.
+        out.push(
+            div()
+                .absolute()
+                .left(px(hx - fan::RAYS_AIR))
+                .top(px(hy - fan::RAYS_AIR))
+                .size(px(fan::RAYS_AIR * 2.0))
+                .rounded_full()
+                .bg(frame_color(f.palette).with_alpha(RAYS_SCRIM * f.alpha).hsla())
+                .into_any_element(),
+        );
+        let tonal = crate::components::tonal::Tonal::of(f.palette);
+        let (ring, fill, ink) = (f.palette.primary, tonal.primary_container, tonal.on_primary_container);
+        let inset = px(RAYS_HUB_RING);
         out.push(
             div()
                 .absolute()
                 .left(px(hx - RAYS_HUB_D / 2.0))
                 .top(px(hy - RAYS_HUB_D / 2.0))
                 .size(px(RAYS_HUB_D))
-                .rounded_full()
-                .bg(frame_color(f.palette).with_alpha(RAYS_HUB_GLASS).hsla())
-                .border(px(RAYS_HUB_RING))
-                .border_color(f.palette.primary.hsla())
-                .shadow(vec![BoxShadow { color: gpui::black().opacity(0.28), offset: point(px(0.0), px(crate::kit::tokens::XS)), blur_radius: px(crate::kit::tokens::LG), spread_radius: px(0.0), inset: false }])
                 .opacity(f.alpha)
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .font_features(crate::fonts::tabular_nums())
                 // Over the rays: the pointer is on the hub, not on the ray
                 // under it, so a release here applies nothing.
                 .block_mouse_except_scroll()
                 .keep_inside()
-                .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).line_height(px(text::TITLE)).child(format!("{}", (self.selected + 1).min(total))))
-                .child(div().text_size(px(text::CAPTION)).line_height(px(text::CAPTION)).text_color(f.palette.on_surface_variant.hsla()).child(format!("/ {total}")))
+                .child(
+                    gpui::canvas(
+                        |_, _, _| {},
+                        move |b, _, window, _| {
+                            gpui_m3::Morph::still(RAYS_HUB_SHAPE).paint(b, ring.hsla(), window);
+                            let inner = Bounds::new(point(b.origin.x + inset, b.origin.y + inset), gpui::size(b.size.width - inset - inset, b.size.height - inset - inset));
+                            gpui_m3::Morph::still(RAYS_HUB_SHAPE).paint(inner, fill.hsla(), window);
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .font_features(crate::fonts::tabular_nums())
+                        .text_color(ink.hsla())
+                        .child(div().text_size(px(text::HEADLINE)).font_weight(FontWeight::SEMIBOLD).line_height(px(text::HEADLINE)).child(format!("{}", (self.selected + 1).min(total))))
+                        .child(div().text_size(px(text::LABEL)).line_height(px(text::LABEL)).text_color(ink.with_alpha(crate::kit::alpha::SECONDARY_TEXT).hsla()).child(format!("/ {total}"))),
+                )
                 .into_any_element(),
         );
         out

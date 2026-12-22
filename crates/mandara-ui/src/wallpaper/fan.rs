@@ -17,17 +17,23 @@ use super::{slot_center, slot_width};
 /// Where the rays meet: this far below the top edge (the hub badge sits on it).
 pub(super) const RAYS_HUB_Y: f32 = 46.0;
 /// Angle the focused ray spans at picker size 1.0 (degrees).
-const RAYS_FOCUS_DEG: f32 = 30.0;
+const RAYS_FOCUS_DEG: f32 = 34.0;
 /// Angle of the rays next to it; each further one is [`RAYS_DECAY`] as wide.
-const RAYS_SIDE_DEG: f32 = 19.0;
+const RAYS_SIDE_DEG: f32 = 22.0;
 const RAYS_DECAY: f32 = 0.88;
 /// Rays starting beyond this angle from straight down are not drawn: past
 /// the horizontal they would only show as slivers along the top edge.
 const RAYS_LIMIT_DEG: f32 = 98.0;
 /// Most rays drawn on either side of the focused one.
 const RAYS_MAX_REACH: isize = 10;
-/// Width of the dark seam between two rays.
-pub(super) const RAYS_SEAM: f32 = 4.0;
+/// Width of the air between two rays.
+pub(super) const RAYS_SEAM: f32 = 2.0;
+/// Radius of the air kept around the hub badge: the rays end on this ring.
+pub(super) const RAYS_AIR: f32 = 36.0;
+/// Radius of the rounding where a ray's edge leaves the air ring.
+const RAYS_FILLET: f32 = 3.0;
+/// Points around a fillet's arc.
+const FILLET_STEPS: usize = 6;
 
 /// One ray: the angles of its two edges, `lo < hi`.
 pub(super) type Span = (f32, f32);
@@ -166,16 +172,53 @@ impl Rays {
         (self.hub.0 + (end.0 - self.hub.0) * fraction, self.hub.1 + (end.1 - self.hub.1) * fraction)
     }
 
-    /// Whether `p` is on the ray as it is painted: on the output, and on
-    /// the kept side of both [`Self::cuts`] (so not on a seam). A ray that
-    /// is not [`Self::visible`] is not painted, so holds nothing.
+    /// Whether `p` is on the ray as it is painted: on the output, on the
+    /// kept side of both [`Self::cuts`] (so not on a seam), and past the air
+    /// kept around the hub badge ([`RAYS_AIR`]). A ray that is not
+    /// [`Self::visible`] is not painted, so holds nothing.
     pub fn contains(&self, span: Span, p: (f32, f32)) -> bool {
         let (w, h) = self.screen;
-        self.visible(span) && (0.0..=w).contains(&p.0) && (0.0..=h).contains(&p.1) && self.cuts(span).iter().all(|&cut| kept(cut, p) >= 0.0)
+        let out = (p.0 - self.hub.0).powi(2) + (p.1 - self.hub.1).powi(2) >= RAYS_AIR * RAYS_AIR;
+        out && self.visible(span) && (0.0..=w).contains(&p.0) && (0.0..=h).contains(&p.1) && self.cuts(span).iter().all(|&cut| kept(cut, p) >= 0.0)
     }
 
-    /// The outline of the ray as it is painted (the output cut by both
-    /// [`Self::cuts`]), corner by corner; empty when it is not painted.
+    /// The slivers between a ray's corners at the air ring and a circle
+    /// tangent to both the cut and the ring, to be covered with the backdrop.
+    pub fn tip_fillets(&self, span: Span) -> [Outline; 2] {
+        let cuts = self.cuts(span);
+        let rr = RAYS_FILLET;
+        let m = (RAYS_AIR * RAYS_AIR - (RAYS_SEAM / 2.0).powi(2)).max(0.0).sqrt();
+        let mut out = [Outline::new(), Outline::new()];
+        for (i, &(_, n)) in cuts.iter().enumerate() {
+            let t = (n.1, -n.0);
+            let on = |s: f32| (self.hub.0 + n.0 * (RAYS_SEAM / 2.0) + t.0 * s, self.hub.1 + n.1 * (RAYS_SEAM / 2.0) + t.1 * s);
+            let p = if kept(cuts[1 - i], on(m)) >= 0.0 { on(m) } else { on(-m) };
+            let away = if (p.0 - self.hub.0) * t.0 + (p.1 - self.hub.1) * t.1 >= 0.0 { 1.0 } else { -1.0 };
+            let (tx, ty) = (t.0 * away, t.1 * away);
+            // Tangent to the ring and the cut: |O − hub| = RAYS_AIR + rr.
+            let a = -m + (m * m + 2.0 * rr * (RAYS_AIR - RAYS_SEAM / 2.0)).sqrt();
+            let (o, touch) = ((p.0 + tx * a + n.0 * rr, p.1 + ty * a + n.1 * rr), (p.0 + tx * a, p.1 + ty * a));
+            let edge = (
+                self.hub.0 + (o.0 - self.hub.0) * RAYS_AIR / (RAYS_AIR + rr),
+                self.hub.1 + (o.1 - self.hub.1) * RAYS_AIR / (RAYS_AIR + rr),
+            );
+            let a0 = (touch.1 - o.1).atan2(touch.0 - o.0);
+            let turn = (edge.1 - o.1).atan2(edge.0 - o.0) - a0;
+            let turn = (turn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            let mut shape = Outline::new();
+            shape.push(p);
+            for k in 0..=FILLET_STEPS {
+                let ang = a0 + turn * k as f32 / FILLET_STEPS as f32;
+                shape.push((o.0 + rr * ang.cos(), o.1 + rr * ang.sin()));
+            }
+            out[i] = shape;
+        }
+        out
+    }
+
+    /// The outline of the ray (the output cut by both [`Self::cuts`]),
+    /// corner by corner; empty when it is not painted. Its tip is covered
+    /// where the air around the hub badge is.
     pub fn outline(&self, span: Span) -> Outline {
         let (w, h) = self.screen;
         let mut shape: Outline = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)].into_iter().collect();
@@ -579,28 +622,29 @@ mod tests {
         let rtl = Rays::new(W, H, 1.0, 1.0, true);
         assert_eq!(rtl.slot_at(p, 5.0, 0, 10), Some(4), "in RTL the right holds the previous one");
         assert_eq!(rays.slot_at(p, 5.0, 0, 5), None, "past the last wallpaper");
-        assert!(rays.in_fan(p, 5.0, 0, 10) && !rays.in_fan((2.0, 2.0), 5.0, 0, 10), "the top corners are above the fan");
+        assert!(rays.in_fan(p, 5.0, 0, 10) && !rays.in_fan((rays.hub.0, 2.0), 5.0, 0, 10), "straight above the hub is outside the fan");
     }
 
     /// A ray is hit exactly where it is painted: the seams the cuts leave
     /// dark between rays belong to none (though they are inside the fan),
-    /// and the painted outline is the output cut by the same two lines.
+    /// and the painted outline is the output cut by the same two lines,
+    /// its tip rounded.
     #[test]
     fn rays_are_hit_where_they_are_painted_not_on_their_seams() {
         for (w, h, size) in [(W, H, 1.0), (400.0, 300.0, 1.6), (640.0, 360.0, 0.5)] {
             let rays = Rays::new(w, h, size, 1.0, false);
             let span = rays.span(0.0);
-            // One pixel inside the focused ray's right edge, halfway down:
-            // on the seam the cut leaves.
+            // Half a pixel inside the focused ray's right edge, halfway
+            // down: on the seam the cut leaves.
             let along = |theta: f32, d: f32| (rays.hub.0 + theta.sin() * d, rays.hub.1 + theta.cos() * d);
             let d = (h - RAYS_HUB_Y) / 2.0;
             let edge = along(span.1, d);
-            let seam = (edge.0 - span.1.cos() * 1.0, edge.1 + span.1.sin() * 1.0);
+            let seam = (edge.0 - span.1.cos() * 0.5, edge.1 + span.1.sin() * 0.5);
             assert!((rays.angle_of(seam) - span.1).abs() < span.1 - span.0, "inside the ray's angles");
             assert_eq!(rays.slot_at(seam, 0.0, 0, 4), None, "{w}×{h} at {size}: on the seam");
             assert!(rays.in_fan(seam, 0.0, 0, 4));
-            // Three pixels in: past the half seam, on the picture.
-            let inside = (edge.0 - span.1.cos() * 3.0, edge.1 + span.1.sin() * 3.0);
+            // Two pixels in: past the half seam, on the picture.
+            let inside = (edge.0 - span.1.cos() * 2.5, edge.1 + span.1.sin() * 2.5);
             assert_eq!(rays.slot_at(inside, 0.0, 0, 4), Some(0));
             for k in -3..=3 {
                 let span = rays.span(k as f32);
@@ -609,9 +653,10 @@ mod tests {
                     continue;
                 }
                 let (x, y, fw, fh) = rays.frame(span);
-                let n = shape.len() as f32;
-                let centroid = (shape.iter().map(|p| p.0).sum::<f32>() / n, shape.iter().map(|p| p.1).sum::<f32>() / n);
-                assert!(rays.contains(span, centroid), "{k}: its middle is on it");
+                // Just past the air ring, on the ray's middle.
+                let mid = (span.0 + span.1) / 2.0;
+                let on = (rays.hub.0 + mid.sin() * (RAYS_AIR + 5.0), rays.hub.1 + mid.cos() * (RAYS_AIR + 5.0));
+                assert!(rays.contains(span, on), "{k}: its middle is on it");
                 for &(px, py) in &shape {
                     assert!(px >= x - 0.01 && px <= x + fw + 0.01 && py >= y - 0.01 && py <= y + fh + 0.01, "{k}: the picture's box holds the outline");
                     assert!(px >= -0.01 && px <= w + 0.01 && py >= -0.01 && py <= h + 0.01, "{k}: on the output");
@@ -647,6 +692,44 @@ mod tests {
         let shut = Rays::new(W, H, 1.0, 0.0, false).span(0.0);
         let open = Rays::new(W, H, 1.0, 1.0, false).span(0.0);
         assert!(shut.1 - shut.0 < (open.1 - open.0) / 4.0);
+    }
+
+    /// The air kept around the hub badge ends every ray on one ring: none is
+    /// hit within it, each is just past it.
+    #[test]
+    fn rays_keep_air_around_the_hub() {
+        let rays = Rays::new(W, H, 1.0, 1.0, false);
+        for k in -5..=5 {
+            let span = rays.span(k as f32);
+            if !rays.visible(span) {
+                continue;
+            }
+            let mid = (span.0 + span.1) / 2.0;
+            let at = |d: f32| (rays.hub.0 + mid.sin() * d, rays.hub.1 + mid.cos() * d);
+            assert!(!rays.contains(span, at(RAYS_AIR - 1.0)), "{k}: air inside the ring");
+            assert!(rays.contains(span, at(RAYS_AIR + 5.0)), "{k}: the ray past the ring");
+        }
+    }
+
+    /// Each corner where a ray leaves the air ring is rounded: its fillet
+    /// stays in the ray, just outside the ring.
+    #[test]
+    fn ray_corners_at_the_air_ring_are_rounded() {
+        let rays = Rays::new(W, H, 1.0, 1.0, false);
+        for k in -5..=5 {
+            let span = rays.span(k as f32);
+            if !rays.visible(span) {
+                continue;
+            }
+            for (i, fillet) in rays.tip_fillets(span).iter().enumerate() {
+                assert!(fillet.len() >= 4, "{k}: a fillet");
+                for &(x, y) in fillet {
+                    let d = ((x - rays.hub.0).powi(2) + (y - rays.hub.1).powi(2)).sqrt();
+                    assert!(d >= RAYS_AIR - 0.01 && d <= RAYS_AIR + RAYS_FILLET + 0.5, "{k}.{i}: near the ring ({d})");
+                    assert!(kept(rays.cuts(span)[i], (x, y)) >= -0.01, "{k}.{i}: in the ray");
+                }
+            }
+        }
     }
 
     #[test]
