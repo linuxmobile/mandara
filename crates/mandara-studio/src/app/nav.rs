@@ -84,7 +84,7 @@ const NAV_STRONG: FontWeight = FontWeight::MEDIUM;
 /// The settings Home offers directly (config paths in the registry):
 /// switches only, drawn as Material Expressive tiles. Everything that
 /// changes a style or a layout lives in its own page.
-pub(super) const QUICK_SETTINGS: &[&str] = &["/night_light/enabled", "/motion/reduce_motion", "/theme/adjustments/high_contrast"];
+pub(super) const QUICK_SETTINGS: &[&str] = &["/night_light/enabled", "/motion/reduce_motion", "/theme/adjustments/contrast"];
 
 /// Matching settings and pages per section for a search query.
 fn search_hits(query: &str) -> HashMap<Section, usize> {
@@ -816,7 +816,7 @@ fn quick_icon(path: &str) -> &'static str {
     match path {
         "/night_light/enabled" => "sunset",
         "/motion/reduce_motion" => "waves",
-        "/theme/adjustments/high_contrast" => "eye",
+        "/theme/adjustments/contrast" => "eye",
         _ => "sliders",
     }
 }

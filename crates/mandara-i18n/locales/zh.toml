@@ -12830,3 +12830,6 @@
 "Remember brightness" = "记住亮度"
 "Put every screen's brightness back after a restart, a reboot or waking from sleep" = "在重启、重新启动或唤醒后恢复每个屏幕的亮度"
 
+"CMF" = "CMF"
+"Rainbow" = "彩虹"
+"Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)" = "Material 对比度级别：标准保留设计的层次，中等扩大区分度，高达到 WCAG AAA (7:1)"

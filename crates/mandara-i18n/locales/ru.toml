@@ -12834,3 +12834,6 @@
 "Remember brightness" = "Запоминать яркость"
 "Put every screen's brightness back after a restart, a reboot or waking from sleep" = "Возвращает яркость каждого экрана после перезапуска оболочки, перезагрузки или пробуждения"
 
+"CMF" = "CMF"
+"Rainbow" = "Радуга"
+"Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)" = "Уровень контраста Material: «Стандартный» сохраняет задуманную иерархию, «Средний» увеличивает разницу, «Высокий» достигает WCAG AAA (7:1)"

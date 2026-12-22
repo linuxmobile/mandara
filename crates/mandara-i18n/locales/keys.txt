@@ -1103,6 +1103,7 @@ C copy · R refresh · S save screenshot
 CCD {n}
 CI status
 CITIES
+CMF
 CONNECTING
 CONTAINER
 CONTRAST · WCAG 2
@@ -2481,6 +2482,7 @@ Exporting app themes
 Exports
 Exposure
 Expressive
+Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)
 Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock.
 Extend
 External brightness
@@ -4187,6 +4189,7 @@ Material You
 Material You seed colors extracted from an image (default: the wallpaper)
 Material You variant used for wallpaper themes
 Material You: a full tonal palette generated from the wallpaper, re-derived whenever it changes
+Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)
 Max cities
 Maximize
 Maximize or restore a window
@@ -4333,6 +4336,7 @@ Most viewed
 Motherboard
 Motion
 Motion intensity
+Motion scheme
 Mount
 Mount a volume (polkit may ask for a password)
 Mountain ridges fading into haze under a glowing sun
@@ -5717,7 +5721,6 @@ Pulse the battery while charging
 Purge agent from RAM now
 Purple
 Push
-Pushes text and surfaces apart to WCAG AAA (7:1)
 Put a device in pairing mode, then search
 Put a plugin's card on a tab (turns the plugin on)
 Put back what a Boot look apply changed (default: the latest), with your approval; --dry-run lists the files
@@ -5780,6 +5783,7 @@ Rail height
 Rain
 Rain chance
 Rain today. Don't forget an umbrella.
+Rainbow
 Raindrop
 Rainy study
 Raise the screen brightness (percent step, default 5)

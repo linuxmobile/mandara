@@ -570,7 +570,18 @@ const DUX_SHAPES: &[(&str, &str)] = &[
 const DUX_APP_STYLES: &[(&str, &str)] = &[("color", tk("App colors")), ("tinted", tk("Tinted")), ("themed", tk("Themed")), ("monochrome", tk("Monochrome")), ("glass", tk("Glass"))];
 const DUX_FILES_STYLES: &[(&str, &str)] = &[("standard", tk("On the tile")), ("color", tk("Full color"))];
 const DUX_SCHEMES: &[(&str, &str)] = &[("system", tk("System")), ("light", tk("Light")), ("dark", tk("Dark"))];
-const BOOL_SCHEMES: &[(&str, &str)] = &[("tonal-spot", tk("Tonal spot")), ("vibrant", tk("Vibrant")), ("expressive", tk("Expressive")), ("fidelity", tk("Fidelity")), ("fruit-salad", tk("Fruit salad")), ("monochrome", tk("Monochrome"))];
+const BOOL_SCHEMES: &[(&str, &str)] = &[
+    ("tonal-spot", tk("Tonal spot")),
+    ("vibrant", tk("Vibrant")),
+    ("expressive", tk("Expressive")),
+    ("fidelity", tk("Fidelity")),
+    ("fruit-salad", tk("Fruit salad")),
+    ("monochrome", tk("Monochrome")),
+    ("neutral", tk("Neutral")),
+    ("content", tk("Content")),
+    ("rainbow", tk("Rainbow")),
+    ("cmf", tk("CMF")),
+];
 
 /// The AUR helper choices (program names are proper nouns).
 const AUR_HELPERS: &[(&str, &str)] = &[(mandara_ui::plugins::updates::AUR_HELPER_AUTO, tk("Automatic")), ("paru", "paru"), ("yay", "yay"), ("pikaur", "pikaur"), ("aura", "Aura"), ("trizen", "trizen"), ("shelly", "Shelly")];

@@ -100,9 +100,70 @@ macro_rules! palette_tokens {
     };
 }
 
+/// The three Material contrast levels a color scheme supports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ContrastLevel {
+    /// The design as specified: hierarchy through mixed contrast.
+    #[default]
+    Standard,
+    /// At least 3:1 between paired roles, for people who need more separation.
+    Medium,
+    /// Essential content pushed toward 7:1 (WCAG AAA).
+    High,
+}
+
+impl ContrastLevel {
+    pub const ALL: [ContrastLevel; 3] = [ContrastLevel::Standard, ContrastLevel::Medium, ContrastLevel::High];
+
+    /// The Material algorithm's contrast value, `-1..=1` with 0 as standard.
+    pub fn material(self) -> f64 {
+        match self {
+            ContrastLevel::Standard => 0.0,
+            ContrastLevel::Medium => 0.5,
+            ContrastLevel::High => 1.0,
+        }
+    }
+
+    /// The name used in config files and choices.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ContrastLevel::Standard => "standard",
+            ContrastLevel::Medium => "medium",
+            ContrastLevel::High => "high",
+        }
+    }
+}
+
+impl Serialize for ContrastLevel {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ContrastLevel {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        /// The old setting was a boolean named `high_contrast`.
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Bool(bool),
+            Text(String),
+        }
+        match Raw::deserialize(deserializer)? {
+            Raw::Bool(true) => Ok(ContrastLevel::High),
+            Raw::Bool(false) => Ok(ContrastLevel::Standard),
+            Raw::Text(text) => match text.as_str() {
+                "standard" => Ok(ContrastLevel::Standard),
+                "medium" => Ok(ContrastLevel::Medium),
+                "high" => Ok(ContrastLevel::High),
+                other => Err(serde::de::Error::custom(format!("unknown contrast level {other:?}"))),
+            },
+        }
+    }
+}
+
 /// User-facing tuning applied on top of any palette source (Studio sliders).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PaletteAdjustments {
     /// Multiplies every accent's chroma (`1.0` = unchanged).
     pub chroma_scale: f32,
@@ -114,9 +175,9 @@ pub struct PaletteAdjustments {
     pub glass_opacity: Option<f32>,
     /// Scales the specular rim alpha (`1.0` = unchanged).
     pub rim_intensity: f32,
-    /// Accessibility: push surfaces and text apart until body text meets
-    /// WCAG AAA (7:1) and outlines stay clearly visible.
-    pub high_contrast: bool,
+    /// Accessibility: the Material contrast level. The old `high_contrast`
+    /// boolean is read as `high`.
+    pub contrast: ContrastLevel,
 }
 
 impl Default for PaletteAdjustments {
@@ -127,8 +188,53 @@ impl Default for PaletteAdjustments {
             hue_shift: 0.0,
             glass_opacity: None,
             rim_intensity: 1.0,
-            high_contrast: false,
+            contrast: ContrastLevel::Standard,
         }
+    }
+}
+
+/// Reads both the current `contrast` key and the legacy `high_contrast`
+/// boolean. They are separate fields here so a config that still carries both
+/// parses (the explicit `contrast` wins) instead of failing as a duplicate.
+impl<'de> Deserialize<'de> for PaletteAdjustments {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(default)]
+        struct Raw {
+            chroma_scale: f32,
+            lightness_shift: f32,
+            hue_shift: f32,
+            glass_opacity: Option<f32>,
+            rim_intensity: f32,
+            high_contrast: Option<bool>,
+            contrast: Option<ContrastLevel>,
+        }
+
+        impl Default for Raw {
+            fn default() -> Self {
+                let d = PaletteAdjustments::default();
+                Self {
+                    chroma_scale: d.chroma_scale,
+                    lightness_shift: d.lightness_shift,
+                    hue_shift: d.hue_shift,
+                    glass_opacity: d.glass_opacity,
+                    rim_intensity: d.rim_intensity,
+                    high_contrast: None,
+                    contrast: None,
+                }
+            }
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        let legacy = raw.high_contrast.map(|on| if on { ContrastLevel::High } else { ContrastLevel::Standard });
+        Ok(Self {
+            chroma_scale: raw.chroma_scale,
+            lightness_shift: raw.lightness_shift,
+            hue_shift: raw.hue_shift,
+            glass_opacity: raw.glass_opacity,
+            rim_intensity: raw.rim_intensity,
+            contrast: raw.contrast.or(legacy).unwrap_or_default(),
+        })
     }
 }
 
@@ -150,6 +256,9 @@ const HC_TEXT_LIGHT: f32 = 0.08;
 const HC_TEXT_VARIANT_LIGHT: f32 = 0.2;
 const HC_OUTLINE_LIGHT: f32 = 0.35;
 pub const HC_MIN_CONTRAST: f32 = 7.0;
+/// Medium contrast: text stays at AA and accents at the 3:1 of large text.
+pub const MEDIUM_TEXT_CONTRAST: f32 = 4.5;
+pub const MEDIUM_ACCENT_CONTRAST: f32 = 3.0;
 /// Accents (icons, large text) reach WCAG AA on the base surface.
 const HC_ACCENT_CONTRAST: f32 = 4.5;
 /// Lightness step used when nudging a token toward the contrast target.
@@ -256,10 +365,38 @@ impl MandaraPalette {
         out.specular_rim_shadow = out
             .specular_rim_shadow
             .with_alpha((self.specular_rim_shadow.alpha() * adj.rim_intensity).clamp(0.0, 1.0));
-        if adj.high_contrast {
-            out.apply_high_contrast();
-        }
+        out.apply_contrast(adj.contrast);
         out
+    }
+
+    /// Applies a Material contrast level. Standard leaves the scheme as it is;
+    /// medium widens text and accent separation; high also pushes surfaces
+    /// apart and reaches WCAG AAA.
+    fn apply_contrast(&mut self, level: ContrastLevel) {
+        match level {
+            ContrastLevel::Standard => {}
+            ContrastLevel::Medium => self.separate(MEDIUM_TEXT_CONTRAST, MEDIUM_ACCENT_CONTRAST),
+            ContrastLevel::High => self.apply_high_contrast(),
+        }
+    }
+
+    /// Pushes text and the primary accent away from the surfaces until they
+    /// reach `text` and `accent` contrast.
+    fn separate(&mut self, text: f32, accent: f32) {
+        let surfaces = [self.surface_dim, self.surface_base, self.surface_container_low, self.surface_container, self.surface_container_high];
+        let worst = |c: Color| surfaces.iter().map(|s| c.contrast_ratio(*s)).fold(f32::INFINITY, f32::min);
+        let step = if self.is_dark { HC_STEP } else { -HC_STEP };
+        for token in [&mut self.on_surface, &mut self.on_surface_variant] {
+            while worst(*token) < text && (0.0..=1.0).contains(&(token.lightness() + step)) {
+                *token = Color::oklcha(token.lightness() + step, token.chroma(), token.hue(), token.alpha()).gamut_mapped();
+            }
+        }
+        let mut primary = self.primary;
+        while primary.contrast_ratio(self.surface_base) < accent && (0.0..=1.0).contains(&(primary.lightness() + step)) {
+            primary = Color::oklcha(primary.lightness() + step, primary.chroma(), primary.hue(), primary.alpha()).gamut_mapped();
+        }
+        self.primary = primary;
+        self.rederive_accents();
     }
 
     /// Separates surfaces and content until every text token reaches
@@ -280,21 +417,7 @@ impl MandaraPalette {
         self.on_surface = set_l(self.on_surface, text);
         self.on_surface_variant = set_l(self.on_surface_variant, variant);
         self.outline = set_l(self.outline, outline);
-        let surfaces = [self.surface_dim, self.surface_base, self.surface_container_low, self.surface_container, self.surface_container_high];
-        let worst = |c: Color| surfaces.iter().map(|s| c.contrast_ratio(*s)).fold(f32::INFINITY, f32::min);
-        let step = if dark { HC_STEP } else { -HC_STEP };
-        for token in [&mut self.on_surface, &mut self.on_surface_variant] {
-            while worst(*token) < HC_MIN_CONTRAST && (0.0..=1.0).contains(&(token.lightness() + step)) {
-                *token = Color::oklcha(token.lightness() + step, token.chroma(), token.hue(), token.alpha()).gamut_mapped();
-            }
-        }
-        // Accents must stay readable as text / icons on the base surface.
-        let mut primary = self.primary;
-        while primary.contrast_ratio(self.surface_base) < HC_ACCENT_CONTRAST && (0.0..=1.0).contains(&(primary.lightness() + step)) {
-            primary = Color::oklcha(primary.lightness() + step, primary.chroma(), primary.hue(), primary.alpha()).gamut_mapped();
-        }
-        self.primary = primary;
-        self.rederive_accents();
+        self.separate(HC_MIN_CONTRAST, HC_ACCENT_CONTRAST);
     }
 
     /// `(token_name, color)` pairs in declaration order.
@@ -402,10 +525,38 @@ mod tests {
     fn high_contrast_reaches_aaa_on_every_surface() {
         for t in catalog::builtin() {
             for dark in [true, false] {
-                let p = t.palette(dark).adjusted(&PaletteAdjustments { high_contrast: true, ..Default::default() });
+                let p = t.palette(dark).adjusted(&PaletteAdjustments { contrast: ContrastLevel::High, ..Default::default() });
                 for s in [p.surface_dim, p.surface_base, p.surface_container_low, p.surface_container, p.surface_container_high] {
                     assert!(p.on_surface.contrast_ratio(s) >= HC_MIN_CONTRAST, "{} dark={dark}: on_surface {}", p.name, p.on_surface.contrast_ratio(s));
                     assert!(p.on_surface_variant.contrast_ratio(s) >= HC_MIN_CONTRAST - 0.05, "{} dark={dark}: variant {}", p.name, p.on_surface_variant.contrast_ratio(s));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn contrast_accepts_the_old_boolean_and_the_new_levels() {
+        let old: PaletteAdjustments = toml::from_str("high_contrast = true").unwrap();
+        assert_eq!(old.contrast, ContrastLevel::High);
+        let off: PaletteAdjustments = toml::from_str("high_contrast = false").unwrap();
+        assert_eq!(off.contrast, ContrastLevel::Standard);
+        // A config written before the migration can carry both keys.
+        let both: PaletteAdjustments = toml::from_str("high_contrast = true\ncontrast = \"medium\"").unwrap();
+        assert_eq!(both.contrast, ContrastLevel::Medium, "the explicit level wins");
+        for level in ContrastLevel::ALL {
+            let text = format!("contrast = {:?}", level.as_str());
+            let parsed: PaletteAdjustments = toml::from_str(&text).unwrap();
+            assert_eq!(parsed.contrast, level);
+        }
+    }
+
+    #[test]
+    fn medium_contrast_keeps_aa_on_every_surface() {
+        for t in catalog::builtin() {
+            for dark in [true, false] {
+                let p = t.palette(dark).adjusted(&PaletteAdjustments { contrast: ContrastLevel::Medium, ..Default::default() });
+                for s in [p.surface_dim, p.surface_base, p.surface_container_low, p.surface_container, p.surface_container_high] {
+                    assert!(p.on_surface.contrast_ratio(s) >= MEDIUM_TEXT_CONTRAST, "{} dark={dark}: on_surface {}", p.name, p.on_surface.contrast_ratio(s));
                 }
             }
         }

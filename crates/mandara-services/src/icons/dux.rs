@@ -8,7 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use mandara_dux::build::{MARKER_TEXT, Options, run};
-use mandara_theme::{Color, MandaraPalette};
+use mandara_theme::roles::{MaterialRoles, Role};
+use mandara_theme::{Color, ContrastLevel, MandaraPalette};
 
 /// The name of the generated theme.
 pub const THEME_NAME: &str = "dux-icons";
@@ -33,6 +34,8 @@ pub struct DuxSettings {
     pub folder_colors: bool,
     /// Draws an app with no icon as its initial.
     pub monograms: bool,
+    /// The Material contrast level the tile and glyph are generated at.
+    pub contrast: ContrastLevel,
 }
 
 impl Default for DuxSettings {
@@ -49,6 +52,7 @@ impl Default for DuxSettings {
             symbolic: true,
             folder_colors: false,
             monograms: true,
+            contrast: ContrastLevel::Standard,
         }
     }
 }
@@ -62,12 +66,21 @@ fn hex(c: Color) -> String {
     format!("#{}", c.to_hex_rgb_bare())
 }
 
+/// The tile and glyph colors of `palette`, from the same Material role
+/// generator the shell draws with: a container and its guaranteed-readable
+/// content color.
+fn icon_colors(palette: &MandaraPalette, settings: &DuxSettings) -> (Color, Color) {
+    let roles = MaterialRoles::for_palette(palette, settings.contrast);
+    (roles.get(Role::PrimaryContainer), roles.get(Role::OnPrimaryContainer))
+}
+
 /// The generator options for `palette` written to `out`, reading `env`.
 pub fn options_with_env(palette: &MandaraPalette, settings: &DuxSettings, out: &Path, env: Vec<String>) -> Options {
+    let (tile, glyph) = icon_colors(palette, settings);
     Options {
         out: out.display().to_string(),
-        tile: hex(palette.primary_container),
-        glyph: hex(palette.primary),
+        tile: hex(tile),
+        glyph: hex(glyph),
         shape: settings.shape.clone(),
         app_style: settings.app_style.clone(),
         files_style: settings.files_style.clone(),
@@ -120,7 +133,8 @@ const STAMP_FILE: &str = "dux-build.txt";
 
 /// The stamp of a build: the two colours it paints and its settings.
 fn stamp_of(palette: &MandaraPalette, settings: &DuxSettings) -> String {
-    format!("{}|{}|{settings:?}", hex(palette.primary_container), hex(palette.primary))
+    let (tile, glyph) = icon_colors(palette, settings);
+    format!("{}|{}|{settings:?}", hex(tile), hex(glyph))
 }
 
 /// Whether `dir` already holds a theme built from `palette` and `settings`.
@@ -162,12 +176,27 @@ mod tests {
     #[test]
     fn options_follow_the_palette() {
         let palette = mandara_theme::engine::default_palette(true);
-        let opts = options(&palette, &DuxSettings::default(), Path::new("/tmp/dux"));
-        assert_eq!(opts.tile, hex(palette.primary_container));
-        assert_eq!(opts.glyph, hex(palette.primary));
+        let settings = DuxSettings::default();
+        let opts = options(&palette, &settings, Path::new("/tmp/dux"));
+        let (tile, glyph) = icon_colors(&palette, &settings);
+        assert_eq!(opts.tile, hex(tile));
+        assert_eq!(opts.glyph, hex(glyph));
         assert_eq!(opts.shape, "squircle");
         assert!(opts.auto_cutout);
         assert_eq!(opts.finish_strength, Some(50.0));
+    }
+
+    #[test]
+    fn the_tile_and_glyph_stay_readable_at_every_contrast() {
+        for dark in [true, false] {
+            let palette = mandara_theme::engine::default_palette(dark);
+            for contrast in ContrastLevel::ALL {
+                let settings = DuxSettings { contrast, ..Default::default() };
+                let (tile, glyph) = icon_colors(&palette, &settings);
+                let ratio = glyph.contrast_ratio(tile);
+                assert!(ratio >= 4.5, "dark={dark} {contrast:?}: glyph on tile is {ratio:.2}");
+            }
+        }
     }
 
     #[test]

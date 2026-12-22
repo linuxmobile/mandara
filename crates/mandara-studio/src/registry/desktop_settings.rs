@@ -113,6 +113,7 @@ pub(super) fn slideshow_locked(path: &str, cfg: &mandara_config::ShellConfig) ->
     }
 }
 const VIDEO_PAUSE: &[(&str, &str)] = &[("covered", tk("When windows cover it")), ("fullscreen", tk("Fullscreen only")), ("never", tk("Never"))];
+const CONTRASTS: &[(&str, &str)] = &[("standard", tk("Standard")), ("medium", tk("Medium")), ("high", tk("High contrast"))];
 const LOCATION_MODE: &[(&str, &str)] = &[("manual", tk("Manual")), ("geoclue", tk("Location service (GeoClue)")), ("ip", tk("IP address lookup"))];
 const WIND: &[(&str, &str)] = &[("auto", tk("Follow units")), ("meters-per-second", "m/s"), ("knots", tk("Knots"))];
 const LOCK_CLOCK: &[(&str, &str)] = &[("classic", tk("Classic")), ("stacked", tk("Stacked")), ("compact", tk("Compact"))];
@@ -234,7 +235,7 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Themes, COMPONENTS, "/style/surface_corners", tk("Card corners"), tk("The corner family of cards; Corner roundness still sets their size"), Choice(SURFACE_CORNERS)),
         s(Themes, COMPONENTS, "/style/card_style", tk("Card style"), tk("How cards stand off their panel: tonal, raised on a shadow or outlined"), Choice(CARD_STYLE)),
         s(Themes, COMPONENTS, "/looks/keep_components", tk("Keep my component designs when changing looks"), tk("Off: picking a look also brings its component designs, which you can change afterwards"), Toggle),
-        s(Themes, tk("Accessibility"), "/theme/adjustments/high_contrast", tk("High contrast"), tk("Pushes text and surfaces apart to WCAG AAA (7:1)"), Toggle),
+        s(Themes, tk("Accessibility"), "/theme/adjustments/contrast", tk("Contrast"), tk("Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)"), Choice(CONTRASTS)),
         s(Typography, tk("Size"), "/typography/weight", tk("Text weight"), tk("Weight of body text across the shell"), Choice(WEIGHTS)),
         s(Typography, tk("Shape"), "/typography/roundness", tk("Roundness"), tk("Rounds the letters of variable fonts like Google Sans Flex"), slider(0.0, 100.0, 5.0, "")),
         s(Motion, tk("Springs"), "/motion/speed", tk("Animation speed"), tk("Plays every animation faster or slower with the same feel"), slider(0.25, 3.0, 0.05, "×")),

@@ -4,7 +4,7 @@ Mandara builds its palettes with the Material You colour engine (HCT, based on C
 
 ## Palettes from your wallpaper
 
-Material You schemes come in six styles: Tonal Spot, Vibrant, Expressive, Fidelity, Fruit Salad, and Monochrome. Mandara takes a seed colour from your wallpaper and re-ranks it before building the palette, so vivid colours lead. A grey sky does not flatten your whole desktop into grey.
+Material You schemes come in ten styles: Tonal Spot, Vibrant, Expressive, Fidelity, Fruit Salad, Monochrome, Neutral, Content, Rainbow and CMF. Mandara takes a seed colour from your wallpaper and re-ranks it before building the palette, so vivid colours lead. A grey sky does not flatten your whole desktop into grey. The scheme also comes at three contrast levels (Standard, Medium and High), which you can pick in Studio.
 
 ## Presets
 

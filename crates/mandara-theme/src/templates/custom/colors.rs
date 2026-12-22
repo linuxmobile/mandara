@@ -7,7 +7,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use material_colors::{
     color::Rgb,
-    dynamic_color::{DynamicScheme, Variant},
+    dynamic_color::{DynamicScheme, Platform, Variant},
     palette::TonalPalette,
     scheme::Scheme,
 };
@@ -336,7 +336,7 @@ fn color(c: Rgb) -> Color {
     Color::from_rgba8(c.red, c.green, c.blue, u8::MAX)
 }
 fn dynamic(p: &MandaraPalette) -> DynamicScheme {
-    DynamicScheme::by_variant(rgb(p.primary), &Variant::TonalSpot, p.is_dark, None)
+    DynamicScheme::from_spec(rgb(p.primary).into(), Variant::TonalSpot, p.is_dark, None, Platform::Phone, crate::roles::SPEC_VERSION)
 }
 
 fn tokens(p: &MandaraPalette) -> BTreeMap<String, Color> {
@@ -437,11 +437,13 @@ pub(super) fn context(
             } else {
                 source
             };
-            let scheme = Scheme::from(DynamicScheme::by_variant(
-                rgb(seed),
-                &Variant::TonalSpot,
+            let scheme = Scheme::from(DynamicScheme::from_spec(
+                rgb(seed).into(),
+                Variant::TonalSpot,
                 p.is_dark,
                 None,
+                Platform::Phone,
+                crate::roles::SPEC_VERSION,
             ));
             for (suffix, c) in [
                 ("", color(scheme.primary)),

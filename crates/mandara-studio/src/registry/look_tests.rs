@@ -126,9 +126,14 @@ fn appearance_controls_reshape_the_palette() {
     let no_rim = palette_of(&apply(&base, "/theme/adjustments/rim_intensity", Value::from(0.0)));
     assert_eq!(no_rim.specular_rim_light.alpha(), 0.0);
 
-    let hc = palette_of(&apply(&base, "/theme/adjustments/high_contrast", Value::from(true)));
+    let hc = palette_of(&apply(&base, "/theme/adjustments/contrast", Value::from("high")));
     for surface in [hc.surface_base, hc.surface_container, hc.surface_container_high] {
         assert!(hc.on_surface.contrast_ratio(surface) >= HC_MIN_CONTRAST, "high contrast reaches AAA");
+    }
+
+    let mc = palette_of(&apply(&base, "/theme/adjustments/contrast", Value::from("medium")));
+    for surface in [mc.surface_base, mc.surface_container, mc.surface_container_high] {
+        assert!(mc.on_surface.contrast_ratio(surface) >= 4.5, "medium contrast keeps AA");
     }
 
     let day = apply(&base, "/theme/mode", Value::from("light"));

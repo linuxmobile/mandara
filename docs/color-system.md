@@ -190,7 +190,9 @@ Mandara generates a complete Material scheme in HCT with the Material Color Util
 - **Content** comes from `on_surface`, `on_surface_variant` and `outline`.
 - **Accents** come from `primary`, `on_primary`, `primary_container`, `secondary` and `tertiary`.
 - **Status colors** come from the error family, with Mandara's coral, emerald and amber signature hues harmonized toward the primary so they stay legible and keep their meaning.
-- **The gpui-m3 widgets** receive the exact Material roles, including the container and inverse pairs, rather than approximations derived from the shell palette.
+- **The gpui-m3 widgets** receive a complete Material role set generated from the same colors, including the container and inverse pairs, rather than approximating each role from a handful of tokens.
+
+Mandara offers the nine classic Material scheme styles plus CMF, which pairs the wallpaper's lead color with a second source color.
 
 A few tokens are Mandara's own and have no Material role: the glass tint, the two specular rim colors, the primary glow and the accent gradient's end stop. They are the chromatic-glass material, not part of the Material scheme.
 

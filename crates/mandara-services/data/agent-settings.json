@@ -320,7 +320,11 @@
       "expressive",
       "fidelity",
       "fruit-salad",
-      "monochrome"
+      "monochrome",
+      "neutral",
+      "content",
+      "rainbow",
+      "cmf"
     ]
   },
   {
@@ -5208,15 +5212,19 @@
     "values": []
   },
   {
-    "path": "/theme/adjustments/high_contrast",
+    "path": "/theme/adjustments/contrast",
     "section": "Themes",
     "group": "Accessibility",
-    "label": "High contrast",
-    "help": "Pushes text and surfaces apart to WCAG AAA (7:1)",
-    "kind": "bool",
+    "label": "Contrast",
+    "help": "Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)",
+    "kind": "value-enum",
     "minimum": null,
     "maximum": null,
-    "values": []
+    "values": [
+      "standard",
+      "medium",
+      "high"
+    ]
   },
   {
     "path": "/typography/weight",
@@ -13123,7 +13131,11 @@
       "expressive",
       "fidelity",
       "fruit-salad",
-      "monochrome"
+      "monochrome",
+      "neutral",
+      "content",
+      "rainbow",
+      "cmf"
     ]
   },
   {

@@ -12836,3 +12836,6 @@
 "Remember brightness" = "明るさを記憶"
 "Put every screen's brightness back after a restart, a reboot or waking from sleep" = "シェルの再起動、再起動（リブート）、スリープ復帰後に各画面の明るさを戻します"
 
+"CMF" = "CMF"
+"Rainbow" = "レインボー"
+"Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)" = "マテリアルのコントラストレベル: 標準は設計された階層を保ち、中は分離を広げ、高は WCAG AAA (7:1) に達します"

@@ -24,7 +24,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::color::Color;
-use crate::palette::{MandaraPalette, accent_gradient_end_for, comment_safe_name, glow_for};
+use crate::palette::{MandaraPalette, comment_safe_name};
 
 /// Seed colors for one appearance. Only `surface`, `on_surface` and
 /// `primary` are required; everything else is derived when absent.
@@ -297,55 +297,57 @@ impl ThemeDef {
 pub fn expand(s: &Seeds, dark: bool, name: &str, oled: bool) -> MandaraPalette {
     let surface = s.surface;
     let step = if dark { 1.0 } else { -1.0 };
-    let surface_dim = s.surface_dim.unwrap_or(if oled { surface } else { surface.lighten(-0.025 * step) });
     let variant = s.surface_variant.unwrap_or(surface.lighten(0.06 * step));
-    let container_low = surface.mix(variant, 0.5);
-    let container_high = variant.lighten(0.035 * step);
-    let on_surface = ensure_contrast(s.on_surface, surface, 7.0);
-    let on_surface_variant = ensure_contrast(s.on_surface_variant.unwrap_or(on_surface.mix(surface, 0.3)), variant, 4.5);
-    let outline = ensure_contrast(s.outline.unwrap_or(on_surface.mix(surface, 0.6)), surface, 3.0);
-    let primary = ensure_contrast(s.primary, surface, 3.0);
-    let on_primary = ensure_contrast(
-        s.on_primary.unwrap_or_else(|| primary.best_on(Color::oklch(0.99, 0.01, primary.hue()), Color::oklch(0.17, 0.03, primary.hue()))),
+    let primary = s.primary;
+    let secondary = s.secondary.unwrap_or_else(|| primary.rotate_hue(-40.0));
+    let tertiary = s.tertiary.unwrap_or_else(|| primary.rotate_hue(60.0));
+    let error = s.error.unwrap_or_else(|| Color::oklch(if dark { 0.72 } else { 0.52 }, 0.16, 28.0));
+    let roles = crate::roles::MaterialRoles::from_palettes(
         primary,
-        4.5,
-    );
-    let secondary = ensure_contrast(s.secondary.unwrap_or(primary.rotate_hue(-40.0)), surface, 3.0);
-    let tertiary = ensure_contrast(s.tertiary.unwrap_or(primary.rotate_hue(60.0)), surface, 3.0);
-    let harmonized = |c: Color| ensure_contrast(c.harmonize_toward(primary).gamut_mapped(), surface, 3.0);
-    let status = |l: f32, c: f32, h: f32| harmonized(Color::oklch(if dark { l } else { l - 0.2 }, c, h));
-    let glass_alpha = s.glass_alpha.unwrap_or(if dark { 0.66 } else { 0.74 });
-    MandaraPalette {
-        // User theme files choose this text; it is printed into app themes.
-        name: comment_safe_name(name).into(),
-        is_dark: dark,
-        surface_dim,
-        surface_base: surface,
-        surface_container_low: container_low,
-        surface_container: variant,
-        surface_container_high: container_high,
-        surface_glass_tint: surface.with_alpha(glass_alpha),
-        specular_rim_light: if dark {
-            Color::oklcha(0.97, (primary.chroma() * 0.12).min(0.02), primary.hue(), 0.34)
-        } else {
-            Color::oklcha(1.0, 0.0, 0.0, 0.85)
-        },
-        specular_rim_shadow: if dark { Color::oklcha(0.04, surface.chroma() * 0.5, surface.hue(), 0.5) } else { outline.with_alpha(0.18) },
-        on_surface,
-        on_surface_variant,
-        outline,
-        primary,
-        on_primary,
-        primary_container: surface.mix(primary, if dark { 0.3 } else { 0.18 }),
-        primary_glow: glow_for(primary, dark),
         secondary,
         tertiary,
-        accent_gradient_start: primary,
-        accent_gradient_end: accent_gradient_end_for(primary),
-        urgent_coral: s.error.map(harmonized).unwrap_or_else(|| status(0.72, 0.16, 28.0)),
-        success_emerald: s.success.map(harmonized).unwrap_or_else(|| status(0.76, 0.15, 158.0)),
-        warning_amber: s.warning.map(harmonized).unwrap_or_else(|| status(0.83, 0.15, 78.0)),
+        surface,
+        variant,
+        error,
+        material_colors::dynamic_color::Variant::TonalSpot,
+        dark,
+        crate::palette::ContrastLevel::Standard,
+    );
+    let mut p = crate::material::palette_from_roles(&roles, dark, comment_safe_name(name));
+
+    if oled {
+        p.surface_base = Color::oklch(0.0, 0.0, surface.hue());
+        p.surface_dim = p.surface_base;
+    } else if let Some(dim) = s.surface_dim {
+        p.surface_dim = dim;
     }
+
+    // Authored seeds win over the algorithm's assignment, still with contrast
+    // guarantees: user themes say exactly which text color they want.
+    p.on_surface = ensure_contrast(s.on_surface, p.surface_base, 7.0);
+    if let Some(variant_text) = s.on_surface_variant {
+        p.on_surface_variant = ensure_contrast(variant_text, p.surface_container, 4.5);
+    }
+    if let Some(outline) = s.outline {
+        p.outline = ensure_contrast(outline, p.surface_base, 3.0);
+    }
+    if let Some(on_primary) = s.on_primary {
+        p.on_primary = ensure_contrast(on_primary, p.primary, 4.5);
+    }
+    let harmonized = |c: Color| ensure_contrast(c.harmonize_toward(p.primary).gamut_mapped(), p.surface_base, 3.0);
+    if let Some(error) = s.error {
+        p.urgent_coral = harmonized(error);
+    }
+    if let Some(success) = s.success {
+        p.success_emerald = harmonized(success);
+    }
+    if let Some(warning) = s.warning {
+        p.warning_amber = harmonized(warning);
+    }
+    if let Some(alpha) = s.glass_alpha {
+        p.surface_glass_tint = p.surface_base.with_alpha(alpha);
+    }
+    p
 }
 
 /// WCAG contrast report for a palette (DMS-style `wcag.json` equivalent).

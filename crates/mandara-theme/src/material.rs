@@ -7,16 +7,16 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::SystemTime;
 
 use material_colors::color::Rgb;
-use material_colors::dynamic_color::dynamic_scheme::DynamicScheme;
 use material_colors::dynamic_color::variant::Variant;
+use material_colors::dynamic_color::Role;
 use material_colors::hct::Hct;
 use material_colors::quantize::{Quantizer, QuantizerCelebi};
-use material_colors::scheme::Scheme;
 use material_colors::score::Score;
 use serde::{Deserialize, Serialize};
 
 use crate::color::Color;
-use crate::palette::{MandaraPalette, accent_gradient_end_for, glow_for};
+use crate::palette::{ContrastLevel, MandaraPalette, accent_gradient_end_for, glow_for};
+use crate::roles::MaterialRoles;
 
 /// Material 3 dynamic scheme flavours exposed in the Studio.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -29,16 +29,25 @@ pub enum SchemeVariant {
     Fidelity,
     FruitSalad,
     Monochrome,
+    Neutral,
+    Content,
+    Rainbow,
+    /// Material's two-source scheme, from a wallpaper and a content color.
+    Cmf,
 }
 
 impl SchemeVariant {
-    pub const ALL: [SchemeVariant; 6] = [
+    pub const ALL: [SchemeVariant; 10] = [
         SchemeVariant::TonalSpot,
         SchemeVariant::Vibrant,
         SchemeVariant::Expressive,
         SchemeVariant::Fidelity,
         SchemeVariant::FruitSalad,
         SchemeVariant::Monochrome,
+        SchemeVariant::Neutral,
+        SchemeVariant::Content,
+        SchemeVariant::Rainbow,
+        SchemeVariant::Cmf,
     ];
 
     pub fn display_name(self) -> &'static str {
@@ -49,10 +58,14 @@ impl SchemeVariant {
             SchemeVariant::Fidelity => "Fidelity",
             SchemeVariant::FruitSalad => "Fruit Salad",
             SchemeVariant::Monochrome => "Monochrome",
+            SchemeVariant::Neutral => "Neutral",
+            SchemeVariant::Content => "Content",
+            SchemeVariant::Rainbow => "Rainbow",
+            SchemeVariant::Cmf => "CMF",
         }
     }
 
-    fn to_material(self) -> Variant {
+    pub(crate) fn to_material(self) -> Variant {
         match self {
             SchemeVariant::TonalSpot => Variant::TonalSpot,
             SchemeVariant::Vibrant => Variant::Vibrant,
@@ -60,6 +73,10 @@ impl SchemeVariant {
             SchemeVariant::Fidelity => Variant::Fidelity,
             SchemeVariant::FruitSalad => Variant::FruitSalad,
             SchemeVariant::Monochrome => Variant::Monochrome,
+            SchemeVariant::Neutral => Variant::Neutral,
+            SchemeVariant::Content => Variant::Content,
+            SchemeVariant::Rainbow => Variant::Rainbow,
+            SchemeVariant::Cmf => Variant::Cmf,
         }
     }
 }
@@ -96,11 +113,6 @@ pub enum ExtractError {
 const SAMPLE_EDGE: u32 = 128;
 /// Celebi (Wu + WSMeans) cluster budget, as used by Android's wallpaper picker.
 const QUANTIZE_CLUSTERS: usize = 128;
-
-fn to_rgb(c: Color) -> Rgb {
-    let [r, g, b, _] = c.to_rgba8();
-    Rgb::new(r, g, b)
-}
 
 fn from_rgb(rgb: Rgb) -> Color {
     Color::from_rgba8(rgb.red, rgb.green, rgb.blue, 255)
@@ -267,9 +279,14 @@ pub fn extract_seeds(path: &Path, count: usize) -> Result<Vec<SeedColor>, Extrac
 
 /// Builds a Material 3 scheme from a seed and maps it onto Mandara tokens.
 pub fn palette_from_seed(seed: Color, variant: SchemeVariant, is_dark: bool) -> MandaraPalette {
-    let dynamic = DynamicScheme::by_variant(to_rgb(seed), &variant.to_material(), is_dark, None);
-    let scheme = Scheme::from(dynamic);
-    palette_from_scheme(&scheme, is_dark, format!("Dynamic · {}", variant.display_name()))
+    palette_from_seed_pair(seed, None, variant, is_dark, ContrastLevel::Standard)
+}
+
+/// Like [`palette_from_seed`], with the optional second source color (CMF and
+/// the 2026 tertiary roles) and an explicit contrast level.
+pub fn palette_from_seed_pair(seed: Color, secondary: Option<Color>, variant: SchemeVariant, is_dark: bool, contrast: ContrastLevel) -> MandaraPalette {
+    let roles = MaterialRoles::from_source(seed, secondary, variant.to_material(), is_dark, contrast);
+    palette_from_roles(&roles, is_dark, format!("Dynamic · {}", variant.display_name()))
 }
 
 /// Specular rim light: OKLCH lightness and alpha on dark / light themes,
@@ -298,11 +315,11 @@ fn pick((dark, light): (f32, f32), is_dark: bool) -> f32 {
     if is_dark { dark } else { light }
 }
 
-/// Maps a resolved Material scheme onto the Mandara semantic tokens.
-pub fn palette_from_scheme(scheme: &Scheme, is_dark: bool, name: String) -> MandaraPalette {
-    let c = |rgb: Rgb| from_rgb(rgb);
-    let primary = c(scheme.primary);
-    let surface_base = c(scheme.surface);
+/// Maps a complete Material role set onto the Mandara semantic tokens.
+pub fn palette_from_roles(roles: &MaterialRoles, is_dark: bool, name: String) -> MandaraPalette {
+    let c = |role: Role| roles.get(role);
+    let primary = c(Role::Primary);
+    let surface_base = c(Role::Surface);
     let rim_light = Color::oklcha(
         pick(RIM_LIGHT_L, is_dark),
         (primary.chroma() * RIM_LIGHT_CHROMA_SHARE).min(RIM_LIGHT_CHROMA_MAX),
@@ -318,26 +335,26 @@ pub fn palette_from_scheme(scheme: &Scheme, is_dark: bool, name: String) -> Mand
     MandaraPalette {
         name: name.into(),
         is_dark,
-        surface_dim: c(scheme.surface_dim),
+        surface_dim: c(Role::SurfaceDim),
         surface_base,
-        surface_container_low: c(scheme.surface_container_low),
-        surface_container: c(scheme.surface_container),
-        surface_container_high: c(scheme.surface_container_high),
+        surface_container_low: c(Role::SurfaceContainerLow),
+        surface_container: c(Role::SurfaceContainer),
+        surface_container_high: c(Role::SurfaceContainerHigh),
         surface_glass_tint: surface_base.with_alpha(GLASS_TINT_ALPHA),
         specular_rim_light: rim_light,
         specular_rim_shadow: rim_shadow,
-        on_surface: c(scheme.on_surface),
-        on_surface_variant: c(scheme.on_surface_variant),
-        outline: c(scheme.outline),
+        on_surface: c(Role::OnSurface),
+        on_surface_variant: c(Role::OnSurfaceVariant),
+        outline: c(Role::Outline),
         primary,
-        on_primary: c(scheme.on_primary),
-        primary_container: c(scheme.primary_container),
+        on_primary: c(Role::OnPrimary),
+        primary_container: c(Role::PrimaryContainer),
         primary_glow: glow_for(primary, is_dark),
-        secondary: c(scheme.secondary),
-        tertiary: c(scheme.tertiary),
+        secondary: c(Role::Secondary),
+        tertiary: c(Role::Tertiary),
         accent_gradient_start: primary,
         accent_gradient_end: accent_gradient_end_for(primary),
-        urgent_coral: c(scheme.error).mix(status(STATUS_CORAL), CORAL_MIX),
+        urgent_coral: c(Role::Error).mix(status(STATUS_CORAL), CORAL_MIX),
         success_emerald: status(STATUS_EMERALD),
         warning_amber: status(STATUS_AMBER),
     }
@@ -496,12 +513,17 @@ mod tests {
     #[test]
     fn every_variant_builds_accessible_palettes() {
         let seed = Color::hex("#1f8a9e");
+        let second = Color::hex("#c98b4a");
         for variant in SchemeVariant::ALL {
-            for dark in [true, false] {
-                let p = palette_from_seed(seed, variant, dark);
-                let ratio = p.on_surface.contrast_ratio(p.surface_base);
-                assert!(ratio >= 4.5, "{variant:?} dark={dark}: contrast {ratio:.2}");
-                assert_eq!(p.is_dark, dark);
+            for contrast in crate::palette::ContrastLevel::ALL {
+                for dark in [true, false] {
+                    let p = palette_from_seed_pair(seed, Some(second), variant, dark, contrast);
+                    let ratio = p.on_surface.contrast_ratio(p.surface_base);
+                    assert!(ratio >= 4.5, "{variant:?} {contrast:?} dark={dark}: surface contrast {ratio:.2}");
+                    let accent = p.on_primary.contrast_ratio(p.primary);
+                    assert!(accent >= 4.5, "{variant:?} {contrast:?} dark={dark}: on primary {accent:.2}");
+                    assert_eq!(p.is_dark, dark);
+                }
             }
         }
     }

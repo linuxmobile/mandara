@@ -12523,3 +12523,6 @@
 "Remember brightness" = "Ricorda la luminosità"
 "Put every screen's brightness back after a restart, a reboot or waking from sleep" = "Ripristina la luminosità di ogni schermo dopo un riavvio della shell, un reboot o il risveglio"
 
+"CMF" = "CMF"
+"Rainbow" = "Arcobaleno"
+"Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)" = "Livello di contrasto Material: Standard mantiene la gerarchia progettata, Medio amplia la separazione, Alto raggiunge WCAG AAA (7:1)"

@@ -30,6 +30,7 @@ pub fn settings(cfg: &ShellConfig) -> DuxSettings {
         symbolic: dux.symbolic,
         folder_colors: dux.folder_colors,
         monograms: dux.monograms,
+        contrast: cfg.theme.adjustments.contrast,
     }
 }
 

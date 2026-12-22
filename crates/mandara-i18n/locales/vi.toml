@@ -12522,3 +12522,6 @@
 "Remember brightness" = "Ghi nhớ độ sáng"
 "Put every screen's brightness back after a restart, a reboot or waking from sleep" = "Khôi phục độ sáng của từng màn hình sau khi khởi động lại shell, khởi động lại máy hoặc thức dậy"
 
+"CMF" = "CMF"
+"Rainbow" = "Cầu vồng"
+"Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)" = "Mức tương phản Material: Tiêu chuẩn giữ nguyên thứ bậc thiết kế, Trung bình mở rộng khoảng cách, Cao đạt WCAG AAA (7:1)"

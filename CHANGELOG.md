@@ -11,6 +11,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **Material 3 Expressive color.** The palette generator now follows the full Material color system: all ten scheme styles, the complete role set (including the 2026 dim accents) for the Material widgets, and three contrast levels (Standard, Medium and High) in Studio. A theme's old high-contrast toggle is read as High.
 - **Dux Icons, built in.** Your icon theme is now generated from your
   palette inside Mandara: apps sit on Material tiles, folders and file types
   take your colors, and the launcher and dock follow your theme live. The

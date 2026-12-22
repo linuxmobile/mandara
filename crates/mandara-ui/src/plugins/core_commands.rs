@@ -468,7 +468,7 @@ pub fn register(r: &mut PluginRegistry) {
             });
             Ok(json!({ "variant": variant, "seed": seed }))
         })
-        .arg(ArgSpec::optional("style", ArgKind::Enum, mandara_i18n::tk("scheme style")).choices(&["tonal-spot", "vibrant", "expressive", "fidelity", "fruit-salad", "monochrome"]))
+        .arg(ArgSpec::optional("style", ArgKind::Enum, mandara_i18n::tk("scheme style")).choices(&["tonal-spot", "vibrant", "expressive", "fidelity", "fruit-salad", "monochrome", "neutral", "content", "rainbow", "cmf"]))
         .arg(ArgSpec::optional("seed", ArgKind::Integer, mandara_i18n::tk("which extracted color leads, 0-3 (see `theme seeds`)")))
         .example("theme wallpaper vibrant 1"),
     );

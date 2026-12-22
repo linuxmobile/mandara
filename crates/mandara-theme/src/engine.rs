@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::color::Color;
-use crate::material::{SchemeVariant, SeedColor, extract_seeds, palette_from_seed};
+use crate::material::{SchemeVariant, SeedColor, extract_seeds, palette_from_seed_pair};
 use crate::palette::{MandaraPalette, PaletteAdjustments, comment_safe_name};
 use crate::catalog::{self, DEFAULT_THEME};
 
@@ -58,12 +58,15 @@ impl ThemeSource {
                 ResolvedTheme { palette: def.palette(dark), seeds: Vec::new() }
             }
             ThemeSource::Seed { color, variant } => {
-                ResolvedTheme { palette: palette_from_seed(*color, *variant, dark), seeds: Vec::new() }
+                ResolvedTheme { palette: palette_from_seed_pair(*color, None, *variant, dark, crate::palette::ContrastLevel::Standard), seeds: Vec::new() }
             }
             ThemeSource::Wallpaper { path, variant, seed } => {
                 let seeds = extract_seeds(path, 4)?;
                 let lead = seeds.get(*seed).or(seeds.first()).map(|s| s.color).unwrap_or(Color::hex("#4285f4"));
-                let mut palette = palette_from_seed(lead, *variant, dark);
+                // CMF and the 2026 tertiary roles pair the lead with a second
+                // source; the next ranked seed is the wallpaper's other voice.
+                let second = seeds.iter().map(|s| s.color).find(|c| *c != lead);
+                let mut palette = palette_from_seed_pair(lead, second, *variant, dark, crate::palette::ContrastLevel::Standard);
                 // A wallpaper file name is untrusted text that ends up in the
                 // header of every generated app theme.
                 palette.name = comment_safe_name(&format!(
