@@ -107,7 +107,7 @@ const UNDO_DEPTH: usize = 32;
 /// original.
 const DUPLICATE_OFFSET: f32 = 0.02;
 /// Fade of the edit chrome in.
-const APPEAR_SPRING: SpringConfig = SpringConfig::new(420.0, 36.0, 1.0);
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Shell IPC request sent by a process without the desktop (Studio).
 const IPC_REQUEST: &str = "desktop edit\n";
 
@@ -758,7 +758,7 @@ pub fn enter_on(output: Option<&str>, cx: &mut App) {
                     focus.focus(window, cx);
                 }
                 let sub = cx.observe(&m, |_, _, cx| cx.notify());
-                EditView { output: name, model: m, focus, appear: SpringValue::new(0.0, APPEAR_SPRING), clock: FrameClock::new(), pop_h: SpringValue::new(0.0, menu::OPEN_SPRING), pop_h_clock: FrameClock::new(), pop_fade: SpringValue::new(1.0, menu::SUB_SPRING), pop_fade_clock: FrameClock::new(), pop_seen: None, _sub: sub }
+                EditView { output: name, model: m, focus, appear: SpringValue::new(0.0, appear_spring()), clock: FrameClock::new(), pop_h: SpringValue::new(0.0, menu::open_spring()), pop_h_clock: FrameClock::new(), pop_fade: SpringValue::new(1.0, menu::sub_spring()), pop_fade_clock: FrameClock::new(), pop_seen: None, _sub: sub }
             })
         });
         match opened {
@@ -1184,7 +1184,7 @@ impl Render for EditView {
                 }
             } else {
                 let entries = popup_entries(&pp.kind, &pp.output, &cfg, cx);
-                (menu::card("edit-popup-row", &entries, pp.hover, menu::MENU_W, 1.0, &palette, cx, pick, hover), menu::MENU_W, menu::height(&entries))
+                (menu::card("edit-popup-row", &entries, pp.hover, menu::MENU_W, 1.0, None, &palette, cx, pick, hover), menu::MENU_W, menu::height(&entries))
             };
             let at = if pp.up { (pp.at.0 - w / 2.0, pp.at.1) } else { pp.at };
             let ((x, y), down) = menu::place(at, (w, h), size, crate::bidi::rtl() && !pp.up, pp.up);

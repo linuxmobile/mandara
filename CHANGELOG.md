@@ -761,6 +761,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Improved
 
+- **Menus grow out of where you click.** The desktop context menu now blooms
+  from the click point instead of fading in place, and its rows arrive one
+  after another.
 - **Motion follows Material 3 Expressive.** A new *Motion scheme* setting
   (Studio → Motion) picks Expressive, whose springs may overshoot, or
   Standard, which stays calm with no visible bounce; colour and fades are the

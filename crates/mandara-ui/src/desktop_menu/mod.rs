@@ -86,11 +86,28 @@ const HOVER_TINT: f32 = 0.16;
 /// The glass: opacity and the sheen's lightness lift / drop.
 const GLASS_ALPHA: f32 = 0.96;
 const SHEEN: (f32, f32) = (0.022, -0.006);
-/// Opening choreography: the card slides this far from the pointer as it
-/// springs open; the flyout rises from this opacity.
+/// Opening choreography: the card grows out of the pointer as it springs
+/// open; the flyout rises from this opacity.
 pub(crate) const OPEN_SLIDE: f32 = 8.0;
-pub(crate) const OPEN_SPRING: SpringConfig = SpringConfig::new(520.0, 34.0, 1.0);
-pub(crate) const SUB_SPRING: SpringConfig = SpringConfig::new(640.0, 40.0, 1.0);
+/// The card's container transform uses the M3 spatial default spring and
+/// the flyout the faster one (smaller surface).
+pub(crate) fn open_spring() -> SpringConfig {
+    mandara_core::spring::MotionToken::SpatialDefault.spring()
+}
+pub(crate) fn sub_spring() -> SpringConfig {
+    mandara_core::spring::MotionToken::SpatialFast.spring()
+}
+/// The card's content fades in on the M3 effects spring while the container
+/// is still growing (at once with reduced motion).
+pub(crate) fn content_fade(age: f32, reduce: bool) -> f32 {
+    if reduce {
+        return 1.0;
+    }
+    let spring = mandara_core::spring::MotionToken::EffectsDefault.spring();
+    (1.0 + spring.solve(-1.0, 0.0, age.max(0.0)).0).clamp(0.0, 1.0)
+}
+/// A menu blooms out of a dot at the pointer: the radius it starts with.
+const BLOOM_RADIUS: f32 = 6.0;
 /// The snipping tool captures the screen as it opens: the menu's surface
 /// must be gone by then.
 const SCREENSHOT_SETTLE: Duration = Duration::from_millis(160);
@@ -633,11 +650,53 @@ pub fn glass(palette: &MandaraPalette) -> Color {
     crate::shell::frame_color(palette).with_alpha(GLASS_ALPHA)
 }
 
+/// The card's container transform: it is laid out at its final size and
+/// clipped to a rounded rectangle blooming out of the click point, so the
+/// menu grows out of where it was opened instead of fading in place.
+fn bloom<E: IntoElement + Styled + 'static>(rect: (f32, f32, f32, f32), at: (f32, f32), p: f32, radius: f32, fade: f32, card: E) -> gpui::AnyElement {
+    use crate::style::ClipRounded as _;
+    let s = p.clamp(0.0, 1.0);
+    if s >= 1.0 {
+        return card.opacity(fade.clamp(0.0, 1.0)).into_any_element();
+    }
+    let (x, y, _, _) = rect;
+    let (bx, by, bw, bh) = crate::plugins::dock::sheet::grow_from((at.0, at.1, 0.0, 0.0), rect, s);
+    let r = crate::style::radius(radius) * s + BLOOM_RADIUS * (1.0 - s);
+    div()
+        .absolute()
+        .left(px(bx))
+        .top(px(by))
+        .w(px(bw.max(1.0)))
+        .h(px(bh.max(1.0)))
+        .rounded(px(r))
+        .clip_rounded()
+        .child(div().absolute().left(px(x - bx)).top(px(y - by)).child(card))
+        .into_any_element()
+}
+
+/// M3 stagger: rows entering a menu start this far apart, capped at six so a
+/// long menu does not take long, and rise this far while fading in.
+const ROW_STAGGER_S: f32 = 0.04;
+const ROW_STAGGER_MAX: usize = 6;
+const ROW_RISE_PX: f32 = 4.0;
+
+/// Row `i`'s entrance (0–1) `age` seconds after its menu opened; 1 when the
+/// menu does not animate (no age) or the row is past its stagger.
+fn row_reveal(age: Option<f32>, i: usize) -> f32 {
+    let Some(age) = age else { return 1.0 };
+    let t = age - i.min(ROW_STAGGER_MAX) as f32 * ROW_STAGGER_S;
+    if t <= 0.0 {
+        return 0.0;
+    }
+    let spring = mandara_core::spring::MotionToken::EffectsDefault.spring();
+    (1.0 + spring.solve(-1.0, 0.0, t).0).clamp(0.0, 1.0)
+}
+
 /// A menu card (glass, sheen, specular rim, elevation at openness `p`)
 /// with its rows; the caller positions it. `key` keeps element ids apart
 /// when two cards are shown (a flyout).
 #[allow(clippy::too_many_arguments)]
-pub fn card<V: 'static>(key: &'static str, entries: &[Entry], hover: Option<usize>, width: f32, p: f32, palette: &MandaraPalette, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> Div {
+pub fn card<V: 'static>(key: &'static str, entries: &[Entry], hover: Option<usize>, width: f32, p: f32, reveal: Option<f32>, palette: &MandaraPalette, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> Div {
     let base = glass(palette);
     let (lift, drop) = SHEEN;
     let mut shadow = elevation(palette, p);
@@ -647,7 +706,8 @@ pub fn card<V: 'static>(key: &'static str, entries: &[Entry], hover: Option<usiz
         if i > 0 && entries[i - 1].group != e.group {
             list = list.child(div().h(px(SEP_H)).flex().items_center().px(px(ROW_PAD)).child(div().w_full().h(px(1.0)).bg(palette.on_surface.with_alpha(DIVIDER_ALPHA).hsla())));
         }
-        list = list.child(row(key, i, e, hover == Some(i), palette, cx, on_pick.clone(), on_hover.clone()));
+        let entrance = row_reveal(reveal, i);
+        list = list.child(row(key, i, e, hover == Some(i), palette, cx, on_pick.clone(), on_hover.clone()).opacity(entrance).relative().top(px((1.0 - entrance) * ROW_RISE_PX)));
     }
     div()
         .w(px(width))
@@ -661,7 +721,7 @@ pub fn card<V: 'static>(key: &'static str, entries: &[Entry], hover: Option<usiz
 }
 
 #[allow(clippy::too_many_arguments)]
-fn row<V: 'static>(key: &'static str, i: usize, e: &Entry, hovered: bool, palette: &MandaraPalette, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> impl IntoElement {
+fn row<V: 'static>(key: &'static str, i: usize, e: &Entry, hovered: bool, palette: &MandaraPalette, cx: &mut Context<V>, on_pick: OnRow<V>, on_hover: OnHover<V>) -> impl IntoElement + Styled {
     let accent = readable(palette.primary, palette);
     let fg = if e.danger { palette.urgent_coral } else { palette.on_surface };
     let glyph = if e.danger {
@@ -1404,18 +1464,20 @@ impl Render for DesktopMenu {
         } else {
             height(&self.entries)
         };
-        let ((x, y), down) = place(self.at, (if poster { POSTER_W } else { MENU_W }, h), screen, rtl, false);
-        let slide = (1.0 - p.clamp(0.0, 1.0)) * OPEN_SLIDE * if down { -1.0 } else { 1.0 };
+        let ((x, y), _down) = place(self.at, (if poster { POSTER_W } else { MENU_W }, h), screen, rtl, false);
+        let reduce = mandara_core::spring::motion_profile().reduce;
+        let fade = content_fade(self.sheet.age(), reduce);
+        let card_w = if poster { POSTER_W } else { MENU_W };
         let on_pick: OnRow<Self> = Rc::new(|this, i, window, cx| this.pick(i, window, cx));
         let on_hover: OnHover<Self> = Rc::new(|this, i, cx| this.hover_main(i, cx));
+        let reveal = (!reduce).then(|| self.sheet.age());
         let main = if poster {
             self.poster_card(&palette, &f.mono, h, p, window, cx)
         } else {
-            card("desktop-menu-row", &self.entries, self.hover, MENU_W, p, &palette, cx, on_pick, on_hover)
+            card("desktop-menu-row", &self.entries, self.hover, MENU_W, p, reveal, &palette, cx, on_pick, on_hover)
         };
 
         // The flyout follows its own (quicker) spring.
-        let reduce = mandara_core::spring::motion_profile().reduce;
         self.sub_open.set_instant(reduce);
         self.sub_open.set_target(if self.sub && !self.sheet.closing() { 1.0 } else { 0.0 });
         let moving = self.sub_open.step(self.sub_clock.tick(std::time::Instant::now()));
@@ -1438,7 +1500,7 @@ impl Render for DesktopMenu {
                     cx.notify();
                 }
             });
-            card("desktop-menu-sub", &rows, self.sub_hover, SUB_W, q, &palette, cx, pick, hover)
+            card("desktop-menu-sub", &rows, self.sub_hover, SUB_W, q, None, &palette, cx, pick, hover)
                 .id("desktop-menu-sub")
                 .occlude()
                 .absolute()
@@ -1487,7 +1549,7 @@ impl Render for DesktopMenu {
                         cx.notify();
                     })),
             )
-            .child(main.id("desktop-menu-card").occlude().absolute().left(px(x)).top(px(y + slide)).opacity(p.clamp(0.0, 1.0)))
+            .child(bloom((x, y, card_w, h), self.at, p, if poster { POSTER_CARD_R } else { RADIUS }, fade, main.id("desktop-menu-card").occlude()))
             .children(sub)
             .into_any_element()
     }
@@ -1568,17 +1630,17 @@ fn open_with(output: &str, at: (f32, f32), known: Option<(f32, f32)>, held: bool
                     style,
                     page: PosterPage::Home,
                     configured,
-                    h_anim: SpringValue::new(home_h, OPEN_SPRING),
+                    h_anim: SpringValue::new(home_h, open_spring()),
                     h_clock: FrameClock::new(),
-                    fade: SpringValue::new(1.0, SUB_SPRING),
+                    fade: SpringValue::new(1.0, sub_spring()),
                     fade_clock: FrameClock::new(),
                     hover: None,
                     sub: false,
                     sub_hover: None,
-                    sub_open: SpringValue::new(0.0, SUB_SPRING),
+                    sub_open: SpringValue::new(0.0, sub_spring()),
                     sub_clock: FrameClock::new(),
                     focus,
-                    sheet: Sheet::new(OPEN_SPRING),
+                    sheet: Sheet::new(open_spring()),
                 }
             })
         })
@@ -1643,6 +1705,15 @@ mod tests {
 
     fn actions(e: &[Entry]) -> Vec<Action> {
         e.iter().map(|e| e.action.clone()).collect()
+    }
+
+    #[test]
+    fn menu_rows_stagger_in_and_rest() {
+        assert_eq!(row_reveal(None, 3), 1.0, "a menu that does not animate shows its rows");
+        assert_eq!(row_reveal(Some(0.0), 0), 0.0);
+        assert!(row_reveal(Some(0.02), 0) > row_reveal(Some(0.02), 2), "later rows wait longer");
+        assert_eq!(row_reveal(Some(5.0), 0), 1.0, "settled");
+        assert_eq!(row_reveal(Some(0.1), 20), row_reveal(Some(0.1), 6), "the stagger is capped");
     }
 
     #[test]
