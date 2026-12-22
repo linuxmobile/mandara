@@ -87,13 +87,16 @@ pub struct Choreography {
 
 impl Default for Choreography {
     fn default() -> Self {
-        Self::CLASSIC
+        Self::MATERIAL
     }
 }
 
 impl Choreography {
     /// No choreography: each surface's own motion, unchanged.
     pub const CLASSIC: Self = Self { entrance: Entrance::Anchor, stagger: 0.0, stretch: 0.0, parallax: 0.0 };
+    /// Material 3 Expressive's list entrance: the 40 ms stagger, no stretch
+    /// or parallax.
+    pub const MATERIAL: Self = Self { entrance: Entrance::Anchor, stagger: 1.0, stretch: 0.0, parallax: 0.0 };
 }
 
 /// Bound a persisted choreography amount, treating invalid values as off.
@@ -177,7 +180,7 @@ impl Default for MotionConfig {
             follow_system: false,
             intensity: 1.0,
             surfaces: SurfaceMotion::default(),
-            choreography: Choreography::CLASSIC,
+            choreography: Choreography::MATERIAL,
             preset_desktop: true,
             preset_windows: false,
         }
@@ -214,7 +217,7 @@ pub struct PresetValues {
 
 impl PresetValues {
     const fn spring(stiffness: f32, damping: f32, mass: f32, speed: f32) -> Self {
-        Self { stiffness, damping, mass, speed, choreography: Choreography::CLASSIC }
+        Self { stiffness, damping, mass, speed, choreography: Choreography::MATERIAL }
     }
 
     const fn with(self, entrance: Entrance, stagger: f32, stretch: f32, parallax: f32) -> Self {
@@ -436,15 +439,15 @@ mod tests {
     }
 
     #[test]
-    fn configs_without_choreography_load_as_classic() {
+    fn configs_without_choreography_load_as_material() {
         // A file from before choreography existed, on a preset's numbers.
         let m: MotionConfig = toml::from_str("stiffness = 420.0\ndamping = 36.0\nmass = 1.0\nspeed = 1.3\n").unwrap();
-        assert_eq!(m.choreography, Choreography::CLASSIC);
+        assert_eq!(m.choreography, Choreography::MATERIAL);
         assert_eq!(m.preset(), Some(Preset::Snappy));
         assert_eq!(MotionConfig::default().preset(), Some(Preset::Default));
         // A partial table fills the rest from the defaults.
         let m: MotionConfig = toml::from_str("[choreography]\nentrance = \"drop\"\n").unwrap();
-        assert_eq!(m.choreography, Choreography { entrance: Entrance::Drop, ..Choreography::CLASSIC });
+        assert_eq!(m.choreography, Choreography { entrance: Entrance::Drop, ..Choreography::MATERIAL });
         assert_eq!(m.preset(), None);
         // Round trip.
         let mut m = MotionConfig::default();
@@ -475,9 +478,10 @@ mod tests {
             }
         }
         assert_eq!(Preset::from_id("nope"), None);
-        // The new presets each carry a choreography; the classic ones don't.
+        // Every preset carries M3E's list stagger; the six choreographed ones
+        // shape it further.
         for p in [Preset::Default, Preset::Snappy, Preset::Smooth, Preset::Bouncy, Preset::Subtle] {
-            assert_eq!(p.values().choreography, Choreography::CLASSIC);
+            assert_eq!(p.values().choreography, Choreography::MATERIAL);
         }
         for p in [Preset::Tide, Preset::Lighthouse, Preset::Felucca, Preset::Magnetic, Preset::Mercury, Preset::Raindrop] {
             assert_ne!(p.values().choreography, Choreography::CLASSIC, "{p:?}");
@@ -514,7 +518,7 @@ mod tests {
         m.choreography.stagger = 0.3;
         assert_eq!(m.preset(), None);
         Preset::Snappy.apply(&mut m);
-        assert_eq!(m.choreography, Choreography::CLASSIC);
+        assert_eq!(m.choreography, Choreography::MATERIAL);
         assert_eq!(m.preset(), Some(Preset::Snappy));
         assert_eq!(choreography_amount(f32::NAN), 0.0);
         assert_eq!(choreography_amount(4.0), 1.0);

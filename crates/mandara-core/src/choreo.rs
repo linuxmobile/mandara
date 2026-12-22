@@ -41,9 +41,9 @@ impl Entrance {
 
 /// Share of a spring's progress the last item of a full cascade waits for.
 const MAX_CASCADE_SPREAD: f32 = 0.6;
-/// Items after this many share the last delay, so a long list still settles
-/// with the spring.
-const CASCADE_ITEMS: usize = 8;
+/// Items after this many share the last delay (M3E's stagger caps at six),
+/// so a long list still settles with the spring.
+const CASCADE_ITEMS: usize = 6;
 /// Largest overshoot (as a share of the travel) an entrance passes its rest
 /// by: a Drop's landing bounce, bounded however loose the spring.
 pub const MAX_OVERSHOOT: f32 = 0.25;
@@ -57,7 +57,7 @@ const DRIFT: (f32, f32) = (0.866_025_4, 0.5);
 
 /// The shell-wide choreography (`[motion.choreography]`, scaled by motion
 /// intensity).
-#[derive(Copy, Clone, Debug, PartialEq, Default)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Choreography {
     pub entrance: Entrance,
     /// 0–1: how far a cascade spreads its items over the opening.
@@ -72,9 +72,21 @@ fn amount(v: f32) -> f32 {
     if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 }
 }
 
+impl Default for Choreography {
+    fn default() -> Self {
+        Self::MATERIAL
+    }
+}
+
 impl Choreography {
     /// No choreography (also what reduced motion uses).
     pub const NEUTRAL: Self = Self { entrance: Entrance::Anchor, stagger: 0.0, stretch: 0.0, parallax: 0.0 };
+    /// Material 3 Expressive's list entrance: the 40 ms stagger (capped at
+    /// six rows), no extra entrance direction, stretch or parallax. With the
+    /// surface's spring this spreads a six-row list over about half of it.
+    pub const MATERIAL: Self = Self { entrance: Entrance::Anchor, stagger: 1.0, stretch: 0.0, parallax: 0.0 };
+    /// No choreography, for presets that want the classic motion.
+    pub const CLASSIC: Self = Self::NEUTRAL;
 
     /// Amounts bounded to 0–1 (invalid values count as off), each scaled by
     /// `intensity` (0–1): lower intensity is gentler, zero is none.
@@ -270,11 +282,22 @@ mod tests {
         // Later items wait longer, up to the cap.
         assert!(c.cascade(0.3, 0) > c.cascade(0.3, 1));
         assert!(c.cascade(0.3, 1) > c.cascade(0.3, 4));
-        assert_eq!(c.cascade(0.5, 8), c.cascade(0.5, 200));
+        assert_eq!(c.cascade(0.5, 6), c.cascade(0.5, 200));
         assert_eq!(c.cascade(f32::NAN, 3), 1.0);
         assert_eq!(cascade_opacity(0.0), 0.0);
         assert_eq!(cascade_opacity(0.7), 1.0);
         assert_eq!(cascade_opacity(1.3), 1.0);
+    }
+
+    #[test]
+    fn material_is_the_default_and_caps_its_stagger_at_six() {
+        assert_eq!(Choreography::default(), Choreography::MATERIAL);
+        let c = Choreography::MATERIAL;
+        assert_eq!(c.cascade(1.0, 0), 1.0);
+        assert!(c.cascade(0.3, 0) > c.cascade(0.3, 5), "rows wait their turn");
+        assert_eq!(c.cascade(0.3, 5), c.cascade(0.3, 60), "capped at six");
+        // The six-row spread is half the opening: 40 ms each on a ~480 ms spring.
+        assert!((c.cascade(0.5, 5) - 0.0).abs() < 1e-6);
     }
 
     #[test]

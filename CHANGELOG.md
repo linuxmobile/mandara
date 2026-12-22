@@ -769,6 +769,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
   Standard, which stays calm with no visible bounce; colour and fades are the
   same in both. Panels, menus, dialogs, the OSD, notifications and Studio now
   move on Material's own springs.
+- **Lists cascade in.** Rows, tiles and cards enter with Material's 40 ms
+  stagger by default, capped at six; set Cascade to 0 to bring them in all at
+  once.
 - **Material progress and bar shapes come from the Material 3 library.**
   Every meter and progress ring is Material 3 Expressive now, drawn by
   gpui-m3 in Mandara's own colours and typeface, and the Progress design

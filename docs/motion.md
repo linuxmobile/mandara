@@ -6,7 +6,7 @@ anything, click it to use it.
 
 | Preset               | How it feels                                                                    | What it sets                                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Default**          | Mandara's balanced spring with a soft landing                                   | The shipped spring                                                                                                     |
+| **Default**          | Mandara's balanced spring with a soft landing                                   | The shipped spring, with Material's 40 ms list stagger                                                                  |
 | **Snappy**           | Quick and firm, settling almost at once                                         | Stiff, well damped, played 1.3× faster                                                                                 |
 | **Smooth**           | Slow and silky, with no bounce                                                  | Soft and fully damped                                                                                                  |
 | **Bouncy**           | Playful springs that swing past and back                                        | Lightly damped                                                                                                         |
@@ -95,7 +95,9 @@ in right-to-left languages.
 
 With Cascade, lists, tiles, and cards arrive one after another instead of all
 at once. That covers the blocks of every panel, sidebar cards, launcher rows and grid
-tiles, and notifications arriving together. The last one still lands as
+tiles, and notifications arriving together. It ships at the Material 3 Expressive
+default (a 40 ms step between rows, capped at six), and lowering it tightens the
+cascade; at 0 everything arrives together. The last one still lands as
 its surface finishes opening.
 
 Liquid stretch stretches moving shapes along their travel and rounds them off
@@ -105,9 +107,10 @@ selection stretches and thins as it hops between rows.
 Parallax makes content trail its surface and settle a beat later, inside
 drop-down panels, the launcher, and notification popups.
 
-All three amounts run from `0` (off, the default) to `1`. Motion intensity
-scales them too, and with reduced motion they are off entirely: transitions
-are instant.
+All three amounts run from `0` (off) to `1`. Cascade starts at `1` (the
+Material 3 Expressive stagger); liquid stretch and parallax start at `0`.
+Motion intensity scales them too, and with reduced motion they are off
+entirely: transitions are instant.
 
 ## Accessibility and surfaces
 
@@ -137,7 +140,8 @@ The config lives under `[motion]`, with `follow_system = false`,
 `intensity = 1.0` and `scheme = "expressive"` by default. The seven `[motion.surfaces]` speeds default to
 `1.0` and accept `0.0` through `3.0`. `[motion.choreography]` holds
 `entrance` (`anchor`, `rise`, `drop`, `sweep` or `drift`; default `anchor`)
-and `stagger`, `stretch` and `parallax` (`0.0` to `1.0`; default `0.0`).
+and `stagger` (default `1.0`, Material's stagger), `stretch` and `parallax`
+(`0.0` to `1.0`; default `0.0`).
 Files without it load as before. For example:
 
 ```toml
