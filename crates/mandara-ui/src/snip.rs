@@ -18,7 +18,9 @@ mod session;
 
 pub(crate) use session::{Job, begin};
 
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -162,6 +164,29 @@ impl Rect {
     fn contains(&self, p: (f32, f32)) -> bool {
         p.0 >= self.x && p.0 <= self.x + self.w && p.1 >= self.y && p.1 <= self.y + self.h
     }
+
+    fn overlaps(&self, other: &Rect) -> bool {
+        self.x < other.x + other.w && other.x < self.x + self.w && self.y < other.y + other.h && other.y < self.y + self.h
+    }
+}
+
+/// Records the toolbar's drawn size into `size`, so a selection can tell
+/// when it covers it.
+fn toolbar_probe(size: Rc<Cell<(f32, f32)>>) -> impl gpui::IntoElement {
+    gpui::canvas(
+        move |bounds, window, _| {
+            let now = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+            if size.get() != now {
+                size.set(now);
+                window.refresh();
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
 }
 
 /// What to do with the chosen area.
@@ -229,6 +254,9 @@ pub struct SnipView {
     fade: SpringValue<f32>,
     clock: FrameClock,
     closing: bool,
+    /// The toolbar's drawn size, measured each frame: the selection hides it
+    /// while it covers it.
+    toolbar_size: Rc<Cell<(f32, f32)>>,
 }
 
 /// One finished capture: the human summary line, and the saved file
@@ -326,6 +354,7 @@ impl SnipView {
             fade: SpringValue::new(0.0, SpringConfig::new(300.0, 30.0, 1.0)),
             clock: FrameClock::new(),
             closing: false,
+            toolbar_size: Rc::new(Cell::new((0.0, 0.0))),
         }
     }
 
@@ -1252,7 +1281,23 @@ impl Render for SnipView {
         // The hint strip sits on the screen side of the toolbar.
         let hint_inset = z(bar::MARGIN + bar::H + bar::HINT_GAP);
         let hint_w = bar::HINT_W * ts;
-        let toolbar_row = div().absolute().left_0().right_0().flex().justify_center().child(toolbar);
+        // Hide the toolbar while a drag covers it: the selection under it must
+        // stay visible (it comes back on release).
+        let (tw, th) = self.toolbar_size.get();
+        let toolbar_under = self.drag.is_some()
+            && tw > 0.0
+            && candidate.is_some_and(|r| {
+                let margin = bar::MARGIN * ts;
+                let y = if bottom { sh - margin - th } else { margin };
+                r.overlaps(&Rect { x: sw / 2.0 - tw / 2.0, y, w: tw, h: th })
+            });
+        let toolbar_row = div().absolute().left_0().right_0().flex().justify_center().child(
+            div()
+                .relative()
+                .opacity(if toolbar_under { 0.0 } else { 1.0 })
+                .child(toolbar)
+                .child(toolbar_probe(self.toolbar_size.clone())),
+        );
         let toolbar_row = if bottom { toolbar_row.bottom(z(bar::MARGIN)) } else { toolbar_row.top(z(bar::MARGIN)) };
         root.child(toolbar_row).when(show_hint, |root| root.child(
             div()
@@ -1357,6 +1402,18 @@ mod tests {
         assert_eq!(r, Rect { x: 10.0, y: 40.0, w: 40.0, h: 60.0 });
         assert!(r.contains((20.0, 50.0)));
         assert!(!r.contains((5.0, 50.0)));
+    }
+
+    /// The toolbar hides only while the selection really covers it: touching
+    /// its edge from outside does not count.
+    #[test]
+    fn rect_overlap_is_strict() {
+        let toolbar = Rect { x: 100.0, y: 10.0, w: 200.0, h: 50.0 };
+        assert!(Rect { x: 0.0, y: 0.0, w: 150.0, h: 40.0 }.overlaps(&toolbar));
+        assert!(Rect { x: 120.0, y: 20.0, w: 10.0, h: 10.0 }.overlaps(&toolbar));
+        // Flush against an edge, or clear of it: no overlap.
+        assert!(!Rect { x: 0.0, y: 0.0, w: 100.0, h: 9.0 }.overlaps(&toolbar));
+        assert!(!Rect { x: 300.0, y: 10.0, w: 20.0, h: 20.0 }.overlaps(&toolbar));
     }
 
     #[test]

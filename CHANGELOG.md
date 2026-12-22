@@ -577,6 +577,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **The screenshot toolbar steps aside while you select over it.** While a drag's selection covers the toolbar, it hides so the area you're choosing stays visible, and it comes back when you let go.
 - **Picking a colour works with a panel open.** The eyedropper closes the panel at once (as the screenshot tool does) instead of waiting a fixed moment on its closing animation, so neither the frozen frame nor the picker sits under a panel that is still there.
 - **The dock menu matches the other context menus.** Its rows are grouped into the same tonal cards as the desktop menu, on the same glass surface instead of a flat fill.
 - **The poster launcher groups its results.** Each section on it (apps, actions, commands…) is one grouped card with its heading above and its rows nearly flush inside; the selected row keeps its accent fill, and the flat list keeps its separated pills.
