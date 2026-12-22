@@ -39,7 +39,7 @@ use serde_json::json;
 use super::fn_view;
 use super::panel_fx::{
     BADGE_APP, BADGE_CPU, BADGE_GPU, BADGE_MEMORY, BadgeFit, History, LINK_H_PX, LINK_HOVER_ALPHA, LINK_PAD_X_PX, PERCENT_STEP,
-    PanelShape, SECTION_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_GPU, TURN_MEMORY, ViewSet, line_chart, meter, named_id, on_pastel, partner, pastel,
+    PanelShape, SECTION_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_GPU, TURN_MEMORY, ViewSet, line_chart, meter_flow, named_id, on_pastel, partner, pastel,
     percent_text, readable, redraw_in, rim, section, shape_badge,
 };
 use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
@@ -1174,7 +1174,7 @@ fn disk_rows(disks: &[DiskLabels], tuning: Tuning, palette: &MandaraPalette) -> 
                             .child(d.percent.clone()),
                     ),
             )
-            .child(meter(named_id("res-disk", &d.label), d.frac, DISK_METER_H_PX, a, b, palette))
+            .child(meter_flow(named_id("res-disk", &d.label), d.frac, DISK_METER_H_PX, a, b, palette))
     }))
 }
 
@@ -1296,7 +1296,7 @@ fn gpu_card(g: &Gpu, l: &GpuLabels, history: Option<&History>, compact: bool, he
                     .child(div().flex_1())
                     .child(div().min_w(px(0.0)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).truncate().child(usage)),
             )
-            .child(div().mt(px(GPU_VRAM_METER_TOP_PX)).child(meter("res-vram", frac, GPU_VRAM_METER_H_PX, accent.with_alpha(GPU_VRAM_ALPHA), partner(accent), palette)))
+            .child(div().mt(px(GPU_VRAM_METER_TOP_PX)).child(meter_flow("res-vram", frac, GPU_VRAM_METER_H_PX, accent.with_alpha(GPU_VRAM_ALPHA), partner(accent), palette)))
         })
         .when_some(g.shared_total.zip(g.shared_used).zip(l.shared.clone()), |el, ((total, used), usage)| {
             let frac = used as f32 / total.max(1) as f32;
@@ -1313,7 +1313,7 @@ fn gpu_card(g: &Gpu, l: &GpuLabels, history: Option<&History>, compact: bool, he
                     .child(div().flex_1())
                     .child(div().min_w(px(0.0)).font_features(tabular_nums()).text_color(palette.on_surface_variant.hsla()).truncate().child(usage)),
             )
-            .child(div().mt(px(GPU_VRAM_METER_TOP_PX)).child(meter("res-shared", frac, GPU_VRAM_METER_H_PX, accent.with_alpha(GPU_VRAM_ALPHA), partner(accent), palette)))
+            .child(div().mt(px(GPU_VRAM_METER_TOP_PX)).child(meter_flow("res-shared", frac, GPU_VRAM_METER_H_PX, accent.with_alpha(GPU_VRAM_ALPHA), partner(accent), palette)))
         })
 }
 
@@ -1398,7 +1398,7 @@ fn processes(snap: &Snapshot, labels: &[TopLabels], top_apps: usize, palette: &M
                                 )
                             }),
                     )
-                    .child(div().w(px(PROC_METER_W_PX)).flex_none().child(meter(named_id("res-proc", &l.name), (a.cpu / max).min(1.0), PROC_METER_H_PX, from.with_alpha(PROC_METER_ALPHA), to, palette)))
+                    .child(div().w(px(PROC_METER_W_PX)).flex_none().child(meter_flow(named_id("res-proc", &l.name), (a.cpu / max).min(1.0), PROC_METER_H_PX, from.with_alpha(PROC_METER_ALPHA), to, palette)))
                     .child(
                         div()
                             .w(px(PROC_CPU_W_PX))

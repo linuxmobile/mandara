@@ -35,7 +35,7 @@ use serde_json::json;
 use super::fn_view;
 use super::panel_fx::{
     ANGLE_DOWN_DEG, BADGE_APP, BADGE_CPU, BADGE_MEMORY, BadgeFit, EXPIRY_MARGIN, History, PILL_H_PX, SMALL_ICON_PX, TURN_CPU, TURN_MEMORY,
-    ViewSet, alpha, empty_state, glow, line_chart, meter, on_pastel, partner, pastel, percent_text, readable, redraw_in, rim, shape_badge,
+    ViewSet, alpha, empty_state, glow, line_chart, meter_flow, on_pastel, partner, pastel, percent_text, readable, redraw_in, rim, shape_badge,
 };
 use super::resources::demo;
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -728,7 +728,7 @@ fn cpu_cell(id: ElementId, cpu: f32, scale: CpuScale, primed: bool, palette: &Ma
                 .text_color(if hot { readable(palette.urgent_coral, palette).hsla() } else { palette.on_surface.hsla() })
                 .child(if primed { SharedString::from(ltr_isolate(&format!("{cpu:.1}%"))) } else { SharedString::new_static("–") }),
         )
-        .child(div().w(px(CPU_METER_W_PX)).child(meter(id, frac, CPU_METER_H_PX, from, to, palette)))
+        .child(div().w(px(CPU_METER_W_PX)).child(meter_flow(id, frac, CPU_METER_H_PX, from, to, palette)))
         .into_any_element()
 }
 
@@ -751,7 +751,7 @@ fn mem_cell(id: ElementId, rss: u64, total: u64, palette: &MandaraPalette) -> An
                 .text_color(palette.on_surface_variant.hsla())
                 .child(ltr_isolate(&format_bytes(rss))),
         )
-        .child(div().w(px(CPU_METER_W_PX)).child(meter(id, frac, CPU_METER_H_PX, from, to, palette)))
+        .child(div().w(px(CPU_METER_W_PX)).child(meter_flow(id, frac, CPU_METER_H_PX, from, to, palette)))
         .into_any_element()
 }
 
