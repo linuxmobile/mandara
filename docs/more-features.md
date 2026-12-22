@@ -416,7 +416,10 @@ sun-and-percentage chip if you add _Quick settings_ to your bar items;
 scroll over the chip to change the brightness). The
 laptop brightness keys work out of the box (`mandara msg brightness up|down`
 through logind, no root needed; a key your compositor config already binds is
-left alone). External monitors follow over DDC/CI.
+left alone). External monitors follow over DDC/CI. Each screen's brightness is
+remembered, and put back when the shell restarts, after a reboot or on waking
+from sleep (many panels reset when they lose power); _Remember brightness_ in
+Studio → Displays turns that off.
 
 With software dimming on, the slider tints the software range and marks where
 it ends. The label beside it says how much of the dimming is overlay-based, and

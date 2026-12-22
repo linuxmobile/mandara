@@ -908,6 +908,7 @@ fn build() -> Vec<Setting> {
         s(Displays, tk("External brightness"), "/displays/brightness/ddc", tk("Control external monitors"), tk("Brightness over DDC/CI through /dev/i2c-* (needs the i2c group and DDC/CI on in the monitor's menu)"), Toggle),
         s(Displays, tk("External brightness"), "/displays/brightness/sync_all", tk("Brightness keys change every screen"), tk("The laptop panel and external monitors move together"), Toggle),
         s(Displays, tk("External brightness"), "/displays/brightness/min_percent", tk("Minimum brightness"), tk("Never dim a screen below this"), slider(1.0, 50.0, 1.0, "%")),
+        s(Displays, tk("External brightness"), "/displays/brightness/remember", tk("Remember brightness"), tk("Put every screen's brightness back after a restart, a reboot or waking from sleep"), Toggle),
         s(Displays, tk("Software dimming"), "/displays/soft_brightness/enabled", tk("Software dimming"), tk("Below the hardware floor, dimming is software-based"), Toggle),
         // Motion
         s(Motion, tk("Springs"), "/motion/stiffness", tk("Stiffness"), tk("Higher is snappier"), slider(60.0, 900.0, 5.0, "")),

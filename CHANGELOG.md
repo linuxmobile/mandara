@@ -573,6 +573,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Brightness comes back.** Each screen's brightness is remembered, and put
+  back when the shell restarts, after a reboot or on waking from sleep, for
+  the laptop panel and DDC/CI monitors alike. _Remember brightness_ in
+  Studio → Displays turns it off.
 - **Tab finishes more command lines.** In the launcher, `record screen` now
   completes the connected displays (as `display brightness` already did),
   `record start` completes screen, region and window, and `record mic`

@@ -238,6 +238,7 @@ pub fn sync_external(level: f32, has_backlight: bool, cx: &mut App) -> Option<Ou
             for m in ddc::monitors() {
                 match ddc::set_percent(&m.connector, percent, b.floor_percent()) {
                     Ok(value) => {
+                        crate::brightness_memory::note_monitor(&m.connector, level);
                         set.insert(m.connector.clone(), json!(value));
                     }
                     Err(err) => last_err = Some(err),

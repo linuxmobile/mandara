@@ -535,6 +535,7 @@ pub fn init(cx: &mut App) {
             cx.update(|cx| {
                 crate::plugins::system_admin::after_resume(cx);
                 crate::night_light::after_resume(cx);
+                crate::brightness_memory::restore(cx);
             });
         }
     })
@@ -548,6 +549,9 @@ pub fn init(cx: &mut App) {
         }
     });
     startup_lock(&cfg);
+    // The last brightness of every screen survives a shell restart, a
+    // reboot and waking (hardware often resets when it loses power).
+    crate::brightness_memory::restore(cx);
 }
 
 pub fn register(r: &mut PluginRegistry) {

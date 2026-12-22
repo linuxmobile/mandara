@@ -541,11 +541,14 @@ pub struct ExternalBrightness {
     pub sync_all: bool,
     /// Never dim below this percentage.
     pub min_percent: u32,
+    /// Put every screen's last brightness back after a shell restart, a
+    /// reboot or waking from sleep (many panels reset when they lose power).
+    pub remember: bool,
 }
 
 impl Default for ExternalBrightness {
     fn default() -> Self {
-        Self { ddc: true, sync_all: false, min_percent: defaults::MIN_BRIGHTNESS_PERCENT }
+        Self { ddc: true, sync_all: false, min_percent: defaults::MIN_BRIGHTNESS_PERCENT, remember: true }
     }
 }
 

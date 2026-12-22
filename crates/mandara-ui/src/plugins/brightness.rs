@@ -366,6 +366,7 @@ fn write_builtin(level: f32, cx: &mut App) -> crate::slider_model::Write {
     }
     // The OSD, the brightness keys and this panel read one remembered level.
     crate::osd::note_backlight(raw as f32 / max as f32);
+    crate::brightness_memory::note_builtin(raw as f32 / max as f32);
     l.borrow().views.notify(cx);
     Some(backlight::set_brightness(&name, raw))
 }
@@ -398,6 +399,9 @@ fn write_external(connector: String, level: f32, cx: &mut App) -> crate::slider_
         }
         if applied.is_some() {
             cx.update(|cx| crate::plugins::displays::note_external_level(percent as f32 / PERCENT, cx));
+        }
+        if let Some(pct) = applied {
+            crate::brightness_memory::note_monitor(&connector, pct as f32 / PERCENT);
         }
         live().borrow().views.notify_async(cx);
     })
@@ -999,7 +1003,9 @@ fn display_set(target: String, percent: f64, cx: &App) -> async_channel::Receive
 fn built_in_set(percent: f64) -> Result<String, String> {
     let b = backlight::primary().ok_or_else(|| t("This machine has no backlight").to_string())?;
     let raw = b.raw_for((percent / PERCENT as f64) as f32);
-    backlight::set_brightness(&b.name, raw).recv_blocking().map_err(|_| t("logind didn't answer").to_string())?
+    let reply = backlight::set_brightness(&b.name, raw).recv_blocking().map_err(|_| t("logind didn't answer").to_string())??;
+    crate::brightness_memory::note_builtin(raw as f32 / b.max.max(1) as f32);
+    Ok(reply)
 }
 
 /// Writes one connector, or every monitor that answers DDC/CI for `all`.
@@ -1017,6 +1023,7 @@ fn external_set(target: &str, percent: f64, min: u32) -> Result<String, String> 
     for connector in connectors {
         match ddc::set_percent(&connector, percent, min) {
             Ok(value) => {
+                crate::brightness_memory::note_monitor(&connector, (percent / f64::from(PERCENT)) as f32);
                 set.insert(connector, json!(value));
             }
             Err(err) => last = Some(err),

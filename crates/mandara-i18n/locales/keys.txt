@@ -2745,6 +2745,7 @@ Follow the desktop's light/dark preference, or switch at set times every day
 Follow the player that starts playing
 Follow the pointer
 Follow the shell
+Follow the shell, or always draw the light or dark icons
 Follow theme
 Follow units
 Follow your desktop
@@ -4731,6 +4732,7 @@ No plugins match
 No port matches “{query}”
 No posts here yet
 No preset of yours named "{name}"
+No preview
 No previous version of {plugin} to roll back to
 No previous version to roll back to ({path} is missing)
 No process matches “{query}”
@@ -5720,6 +5722,7 @@ Put a device in pairing mode, then search
 Put a plugin's card on a tab (turns the plugin on)
 Put back what a Boot look apply changed (default: the latest), with your approval; --dry-run lists the files
 Put before every app's command, e.g. uwsm app -- or app2unit --
+Put every screen's brightness back after a restart, a reboot or waking from sleep
 Put one settings section back to its defaults
 Put the bar away and free its space until bar show (touching its edge peeks it out)
 Put the bar away or bring it back
@@ -5972,6 +5975,7 @@ Reload config
 Reload languages
 Reload the config
 Remaining
+Remember brightness
 Remember floating panels
 Remember the last search
 Remember the layout per window
@@ -6391,7 +6395,7 @@ Scanning…
 SceneFX blur
 Schedule
 Schedule & colour
-Schedule, tuning, style and icons
+Schedule, tuning and style
 Scheduled
 Scheduled: switch to dark at this time
 Scheduled: switch to light at this time
@@ -6733,6 +6737,7 @@ Show code
 Show completed
 Show desktop widgets
 Show events
+Show fewer
 Show file
 Show file names
 Show folder
@@ -6749,7 +6754,6 @@ Show indicators for open applications
 Show it now
 Show log
 Show minimized shelves (id, last or all)
-Show fewer
 Show more
 Show names
 Show names on hover

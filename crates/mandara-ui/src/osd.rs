@@ -1456,6 +1456,7 @@ fn set_level(level: f32, cx: &mut App) -> Result<Output, String> {
     let written = raw as f32 / b.max.max(1) as f32;
     crate::soft_brightness::note_own_write(written);
     remember_backlight(written);
+    crate::brightness_memory::note_builtin(written);
     show(brightness_event(shown, cx), cx);
     let backlight = backlight::set_brightness(&b.name, raw);
     Ok(Output::Pending(match external {
