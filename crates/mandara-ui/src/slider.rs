@@ -54,7 +54,7 @@ use std::time::Instant;
 
 use gpui::{App, Bounds, Corners, Div, ElementId, FontWeight, InteractiveElement as _, ParentElement, Pixels, SharedString, Stateful, Styled, Window, canvas, div, point, prelude::FluentBuilder as _, px};
 pub use mandara_config::desktop::SliderDesign;
-use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, oklab_gradient};
+use mandara_core::{FrameClock, SpringValue, ToGpui, oklab_gradient};
 use mandara_theme::{Color, MandaraPalette};
 
 use crate::bidi::Bidi as _;
@@ -113,8 +113,7 @@ impl Size {
 
 /// The pressed handle is this much narrower (Material's pressed handle).
 const PRESS_NARROW: f32 = 0.5;
-/// Springs a little past the pressed width before it settles.
-const PRESS_SPRING: SpringConfig = SpringConfig::new(700.0, 22.0, 1.0);
+/// The pressed handle springs on M3's fast spatial token.
 /// Below this the press has faded out.
 const PRESS_VISIBLE: f32 = 0.01;
 /// The stop dot hides once the handle comes this close to the end.
@@ -228,7 +227,7 @@ fn press_state_in(key: &ElementId, held: bool, now: Instant, profile: &mandara_c
         if !held && !m.contains_key(key) {
             return Press::REST;
         }
-        let entry = m.entry(key.clone()).or_insert_with(|| Pressing { spring: SpringValue::new(0.0, PRESS_SPRING), clock: FrameClock::new() });
+        let entry = m.entry(key.clone()).or_insert_with(|| Pressing { spring: SpringValue::new(0.0, mandara_core::spring::spatial_fast()), clock: FrameClock::new() });
         entry.spring.set_target(if held { 1.0 } else { 0.0 });
         let dt = entry.clock.tick(now);
         let springing = entry.spring.step_in(dt, profile);

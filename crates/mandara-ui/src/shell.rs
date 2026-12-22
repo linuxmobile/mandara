@@ -390,7 +390,7 @@ const TAB_BUTTON_PX: f32 = 22.0;
 const TAB_PAD_PX: f32 = 3.0;
 const TAB_GAP_PX: f32 = 2.0;
 const TAB_FLARE_PX: f32 = 6.0;
-const TAB_SPRING: SpringConfig = SpringConfig::SNAPPY;
+fn tab_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 /// The tab's buttons fade in over the last part of its slide.
 const TAB_CONTENT_FROM: f32 = 0.55;
 const PANEL_SPRING: SpringConfig = SpringConfig::new(surface_defaults::PANEL_SPRING_STIFFNESS, surface_defaults::PANEL_SPRING_DAMPING, 1.0);
@@ -593,7 +593,7 @@ impl ShellView {
             panel_shadow: Default::default(),
             panel_hovered: false,
             tab_hovered: false,
-            tab: SpringValue::new(0.0, TAB_SPRING),
+            tab: SpringValue::new(0.0, tab_spring()),
             landed: None,
             sidebar: SpringValue::new(0.0, SIDEBAR_SPRING),
             leave_task: None,

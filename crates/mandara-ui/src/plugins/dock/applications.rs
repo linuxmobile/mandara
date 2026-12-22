@@ -32,7 +32,7 @@ use gpui::{
 };
 use mandara_config::dock::{AppsOrder, AppsView};
 use mandara_config::workflow::DockPosition;
-use mandara_core::{SpringConfig, ToGpui};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_theme::MandaraPalette;
 
@@ -99,7 +99,6 @@ const USAGE_ROWS: usize = 400;
 const HOVER_ALPHA: f32 = 0.07;
 const DROP_GLOW: (f32, f32) = (0.6, 26.0);
 const DROP_SCRIM_ALPHA: f32 = 0.92;
-const OPEN_SPRING: SpringConfig = SpringConfig::new(380.0, 30.0, 1.0);
 /// The panel's content fades in from this openness.
 const CONTENT_FROM: f32 = 0.3;
 /// Folder tile drawing, fractions of the icon size: the back sheet with
@@ -249,7 +248,7 @@ impl AppsGrid {
             cols: MIN_COLUMNS,
             search,
             focus: cx.focus_handle(),
-            sheet: Sheet::new(OPEN_SPRING),
+            sheet: Sheet::new(mandara_core::spring::spatial_default()),
             scroll: UniformListScrollHandle::new(),
             selected: None,
             menu: None,

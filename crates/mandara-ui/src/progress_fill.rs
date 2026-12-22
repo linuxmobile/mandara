@@ -31,7 +31,6 @@ pub const SUCCESS_HOLD: Duration = Duration::from_millis(1100);
 /// Stiffness of the fill's (critically damped) glide between progress updates.
 const FILL_STIFFNESS: f32 = 140.0;
 /// The check mark's pop: a little under-damped, so it overshoots once.
-const CHECK_SPRING: SpringConfig = SpringConfig { stiffness: 420.0, damping: 18.0, mass: 1.0 };
 /// Tint of the fill while working (primary).
 pub const PROGRESS_ALPHA: f32 = 0.18;
 /// Tint of a failed card (the palette's error colour).
@@ -114,7 +113,7 @@ pub struct ProgressFill {
 
 impl Default for ProgressFill {
     fn default() -> Self {
-        Self { phase: Phase::Idle, fill: SpringValue::new(0.0, SpringConfig::critical(FILL_STIFFNESS)), check: SpringValue::new(0.0, CHECK_SPRING), clock: FrameClock::new(), wake_pending: false }
+        Self { phase: Phase::Idle, fill: SpringValue::new(0.0, SpringConfig::critical(FILL_STIFFNESS)), check: SpringValue::new(0.0, mandara_core::spring::spatial_fast()), clock: FrameClock::new(), wake_pending: false }
     }
 }
 

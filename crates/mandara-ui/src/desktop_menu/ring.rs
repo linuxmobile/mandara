@@ -43,18 +43,15 @@ use super::{Action, Entry};
 use crate::kit::text;
 use crate::plugins::panel_fx::{ANGLE_DOWN_DEG, elevation, elevation_scaled, readable, rim};
 
-/// The glass opening (a little overshoot) and closing (none).
-const OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
-const CLOSE_SPRING: SpringConfig = SpringConfig::new(640.0, 52.0, 1.0);
-/// Each item's flight out of the click, solved in closed form from its
-/// own start time.
-const ITEM_SPRING: SpringConfig = SpringConfig::new(460.0, 27.0, 1.0);
-/// The highlight arc chasing the pointer, and the menu's centre moving to
-/// make room for an outer ring.
-const ARC_SPRING: SpringConfig = SpringConfig::new(540.0, 40.0, 1.0);
-const CENTER_SPRING: SpringConfig = SpringConfig::new(320.0, 34.0, 1.0);
-/// The outer ring appearing / folding back.
-const OUTER_SPRING: SpringConfig = SpringConfig::new(520.0, 36.0, 1.0);
+/// M3 springs for the ring: the glass opens on the spatial default, items fly
+/// on the fast one, the arc chasing the pointer and the centre/outer rings on
+/// the default. Closing is an exit (critically damped, never swinging back).
+fn open_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
+fn close_spring() -> SpringConfig { SpringConfig::critical(640.0) }
+fn item_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
+fn arc_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
+fn center_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
+fn outer_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Delay between neighbouring items' flights, seconds.
 const STAGGER_S: f32 = 0.016;
 const OUTER_STAGGER_S: f32 = 0.011;
@@ -345,7 +342,7 @@ fn flight(t: f32) -> f32 {
     if !t.is_finite() {
         return 1.0;
     }
-    1.0 + motion_profile().tune(ITEM_SPRING).solve(-1.0, 0.0, t).0
+    1.0 + motion_profile().tune(item_spring()).solve(-1.0, 0.0, t).0
 }
 
 /// The glass's shadows, made again only when the theme changes.
@@ -789,7 +786,7 @@ impl RingMenu {
             ring,
             rtl,
             home,
-            center: SpringValue::new(point(px(home.0), px(home.1)), CENTER_SPRING),
+            center: SpringValue::new(point(px(home.0), px(home.1)), center_spring()),
             levels: Vec::with_capacity(MAX_LEVELS),
             sel: Sel::None,
             keyboard: false,
@@ -800,17 +797,17 @@ impl RingMenu {
             speed,
             held,
             radius_setting: m.radius(),
-            open: SpringValue::new(0.0, OPEN_SPRING),
+            open: SpringValue::new(0.0, open_spring()),
             t: 0.0,
             fade: 0.0,
             closing: false,
             released: false,
             gone: false,
             clock: FrameClock::new(),
-            arc_angle: SpringValue::new(geom::TOP, ARC_SPRING),
-            arc_radius: SpringValue::new(ring.radius, ARC_SPRING),
-            arc_span: SpringValue::new(ring.step.abs() * ARC_SPAN, ARC_SPRING),
-            arc_thick: SpringValue::new(ring.item + ARC_PAD, ARC_SPRING),
+            arc_angle: SpringValue::new(geom::TOP, arc_spring()),
+            arc_radius: SpringValue::new(ring.radius, arc_spring()),
+            arc_span: SpringValue::new(ring.step.abs() * ARC_SPAN, arc_spring()),
+            arc_thick: SpringValue::new(ring.item + ARC_PAD, arc_spring()),
             arc_on: SpringValue::new(0.0, SpringConfig::SNAPPY),
             shade: None,
             focus,
@@ -1008,7 +1005,7 @@ impl RingMenu {
         for o in self.levels.iter_mut() {
             o.center = center;
         }
-        let mut presence = SpringValue::new(0.0, OUTER_SPRING);
+        let mut presence = SpringValue::new(0.0, outer_spring());
         presence.set_target(1.0);
         self.levels.push(Outer { arc, center, parent, node, t: 0.0, presence, shown: true });
         self.center.set_target(point(px(center.0), px(center.1)));
@@ -1196,7 +1193,7 @@ impl RingMenu {
     fn close(&mut self, cx: &mut Context<Self>) {
         if !self.closing {
             self.closing = true;
-            self.open.set_config(CLOSE_SPRING);
+            self.open.set_config(close_spring());
             self.open.set_exit_target(0.0);
             self.arc_on.set_target(0.0);
             cx.notify();
@@ -1532,7 +1529,7 @@ impl Preview {
                 outers[1] = Some(OuterScene { arc: b, parent: g, parent_angle: a.angle(g), from_radius: a.radius, t: delay(2.0), presence: 1.0 });
             }
         }
-        let p = if t.is_finite() { 1.0 + motion_profile().tune(OPEN_SPRING).solve(-1.0, 0.0, t.max(0.0)).0 } else { 1.0 };
+        let p = if t.is_finite() { 1.0 + motion_profile().tune(open_spring()).solve(-1.0, 0.0, t.max(0.0)).0 } else { 1.0 };
         let scene = Scene { ring: self.ring, center: self.center, p, alpha: 1.0, t, closing: false, sel, arc, outers, depth: depth as u8, labels: self.labels, opacity: self.opacity };
         let font = crate::fonts::fonts(cx).ui.clone();
         let shelf_items = self.shelf.map_or(&[][..], |g| self.tree.items(Some(g)));

@@ -98,8 +98,6 @@ const MAX_LEAVING: usize = 8;
 const LEAVE_MAX: Duration = Duration::from_millis(900);
 /// Longest wait for the next attention burst (a guard on the clock).
 const ATTENTION_WAKE_MAX_S: f32 = 10.0;
-const HIDE_STIFFNESS: f32 = 380.0;
-const HIDE_DAMPING: f32 = 28.0;
 /// Pointer travel (logical px) before a press on an icon drags it.
 const DRAG_THRESHOLD: f32 = 6.0;
 /// An icon dragged this far past the dock's inner edge is removed on release.
@@ -787,7 +785,7 @@ impl DockView {
             frames: Vec::with_capacity(MAX_DOCK_ITEMS),
             centres: Vec::with_capacity(MAX_DOCK_ITEMS),
             attention_wake: None,
-            hide: SpringValue::new(1.0, SpringConfig::new(HIDE_STIFFNESS, HIDE_DAMPING, 1.0)),
+            hide: SpringValue::new(1.0, mandara_core::spring::spatial_default()),
             clock: FrameClock::new(),
             pointer: None,
             hovered: None,

@@ -34,7 +34,7 @@ use std::time::{Duration, Instant};
 use gpui::layer_shell::KeyboardInteractivity;
 use gpui::{AnyElement, App, AppContext as _, Context, FocusHandle, FontWeight, Global, ImageSource, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ObjectFit, ParentElement, Render, RenderImage, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, Window, WindowHandle, div, img, prelude::FluentBuilder as _, px};
 use mandara_config::workflow::{DockPosition, DockStack, StackSort, StackView};
-use mandara_core::{SpringConfig, ToGpui};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use mandara_theme::MandaraPalette;
 
@@ -91,7 +91,6 @@ const SCROLLBAR_ALPHA: f32 = 0.22;
 /// A growing panel's content fades in from this openness.
 const CONTENT_FROM: f32 = 0.35;
 /// Opening spring of the grid / list panel.
-const OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
 /// Previews are decoded this much sharper than shown (crisp at the
 /// pill's rim), and the dock tile's at up to this output scale.
 const PREVIEW_OVERSAMPLE: f32 = 1.0;
@@ -1023,7 +1022,7 @@ pub fn open_popover(index: usize, monitor: &str, anchor: (f32, f32, f32, f32), c
         cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
-            StackPopover { stack, files, more, view, anchor, position, names, focus, sheet: Sheet::new(OPEN_SPRING), thumbs: Thumbs::default(), scroll: ScrollHandle::new(), selected: None, filter: String::new(), menu: None }
+            StackPopover { stack, files, more, view, anchor, position, names, focus, sheet: Sheet::new(mandara_core::spring::spatial_default()), thumbs: Thumbs::default(), scroll: ScrollHandle::new(), selected: None, filter: String::new(), menu: None }
         })
     });
     match handle {

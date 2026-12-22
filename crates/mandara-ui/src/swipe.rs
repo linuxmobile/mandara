@@ -1,11 +1,10 @@
 //! Pointer tracking shared by notification popups and history cards.
 
-use mandara_core::{SpringConfig, SpringValue};
+use mandara_core::SpringValue;
 
 /// Match the existing popup gesture's tolerance for pointer jitter.
 pub const SLOP_PX: f32 = 6.0;
 /// A short return settles promptly without bouncing the card past its origin.
-const RETURN_SPRING: SpringConfig = SpringConfig::new(420.0, 34.0, 1.0);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Axis {
@@ -28,7 +27,7 @@ pub struct Swipe {
 impl Default for Swipe {
     fn default() -> Self {
         Self {
-            motion: SpringValue::new(0.0, RETURN_SPRING),
+            motion: SpringValue::new(0.0, mandara_core::spring::spatial_fast()),
             press: None,
         }
     }

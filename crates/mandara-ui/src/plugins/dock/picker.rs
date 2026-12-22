@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use gpui::layer_shell::KeyboardInteractivity;
 use gpui::{App, AppContext as _, Context, Entity, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseDownEvent, ParentElement, Render, ScrollHandle, StatefulInteractiveElement, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px};
-use mandara_core::{SpringConfig, ToGpui};
+use mandara_core::ToGpui;
 use mandara_i18n::{t, tf};
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config as MatcherConfig, Matcher};
@@ -52,7 +52,6 @@ const HOVER_ALPHA: f32 = 0.07;
 const NAME_CHARS: usize = 16;
 /// Results drawn at once (the list is filtered as you type).
 pub const MAX_RESULTS: usize = 120;
-const OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 34.0, 1.0);
 /// Dim behind the picker card.
 const SCRIM_ALPHA: f32 = 0.28;
 
@@ -137,7 +136,7 @@ impl DockPicker {
         });
         search.update(cx, |f, cx| f.focus(window, cx));
         let results = rank_apps(&apps, "");
-        Self { apps, query: String::new(), results, selected, search, focus: cx.focus_handle(), scroll: ScrollHandle::new(), sheet: super::sheet::Sheet::new(OPEN_SPRING) }
+        Self { apps, query: String::new(), results, selected, search, focus: cx.focus_handle(), scroll: ScrollHandle::new(), sheet: super::sheet::Sheet::new(mandara_core::spring::spatial_default()) }
     }
 
     fn toggle(&mut self, id: &str, cx: &mut Context<Self>) {

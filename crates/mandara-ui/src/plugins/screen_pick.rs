@@ -14,7 +14,7 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement, Render, RenderImage, ScrollEvent, Styled, StyledImage as _, Window, canvas, div,
     fill, img, point, px, size,
 };
-use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
+use mandara_core::{FrameClock, SpringValue, ToGpui};
 use mandara_i18n::t;
 use mandara_services::color_picker as cp;
 use mandara_services::screencopy::Capture;
@@ -42,7 +42,6 @@ const DEMO_ORBIT: f32 = 140.0;
 const DEMO_SPEED: f32 = 1.6;
 const DEMO_ORBIT_SQUASH: f32 = 0.6;
 /// Fade spring of the overlay.
-const FADE_SPRING: SpringConfig = SpringConfig::new(300.0, 30.0, 1.0);
 /// Arrow-key nudge with Shift held, in physical pixels.
 const SHIFT_NUDGE: i64 = 10;
 /// Pixels per scroll line when converting wheel deltas.
@@ -165,7 +164,7 @@ impl PickView {
             drag_start: None,
             selection: None,
             focus,
-            fade: SpringValue::new(0.0, FADE_SPRING),
+            fade: SpringValue::new(0.0, mandara_core::spring::effects_fast()),
             clock: FrameClock::new(),
             closing: false,
             demo: demo.then(Instant::now),

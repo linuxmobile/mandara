@@ -31,7 +31,7 @@ use crate::text_field::TextField;
 use crate::tokens::*;
 
 /// A card's lift on hover: quick, one soft overshoot.
-const LIFT_SPRING: SpringConfig = SpringConfig::new(420.0, 24.0, 1.0);
+fn lift_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// How far a hovered card rises.
 const LIFT_PX: f32 = 3.0;
 /// The card material: how much its accent tints the surface.
@@ -152,7 +152,7 @@ pub(super) fn lift(id: &str, cx: &mut App) -> f32 {
 
 /// Records whether card `id` is hovered (its spring then follows).
 pub(super) fn set_hover(id: SharedString, hovered: bool, cx: &mut App) {
-    let entry = st(cx).lifts.entry(id).or_insert_with(|| (false, SpringValue::new(0.0, LIFT_SPRING)));
+    let entry = st(cx).lifts.entry(id).or_insert_with(|| (false, SpringValue::new(0.0, lift_spring())));
     entry.0 = hovered;
 }
 
@@ -578,7 +578,7 @@ mod tests {
     #[test]
     fn hover_lifts_settle_and_leave_nothing_behind() {
         let mut lifts: HashMap<SharedString, (bool, SpringValue<f32>)> = HashMap::new();
-        lifts.insert("a".into(), (true, SpringValue::new(0.0, LIFT_SPRING)));
+        lifts.insert("a".into(), (true, SpringValue::new(0.0, lift_spring())));
         let profile = MotionProfile::default();
         let dt = 1.0 / 60.0;
         for _ in 0..300 {

@@ -63,7 +63,6 @@ const PROGRESS_TICK: Duration = Duration::from_secs(1);
 /// and the one-second progress tick resumes when the glide settles.
 const WAVE_FRAME: Duration = Duration::from_millis(50);
 /// Fade in / out.
-const FADE: SpringConfig = SpringConfig::new(170.0, 26.0, 1.0);
 const FADE_GONE: f32 = 0.02;
 /// The fade-out's length before the surface goes.
 const FADE_OUT: Duration = Duration::from_millis(360);
@@ -101,7 +100,7 @@ impl NowPlayingView {
         cx.observe(&crate::hub::hub(cx), |_, _, cx| cx.notify()).detach();
         cx.observe(&crate::state::config(cx), |_, _, cx| cx.notify()).detach();
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
-        let mut fade = SpringValue::new(0.0, FADE);
+        let mut fade = SpringValue::new(0.0, mandara_core::spring::effects_default());
         fade.set_target(1.0);
         Self { widget, cover: Rc::new(RefCell::new(CoverSlot::default())), lyrics: LyricsPane::new(), fade, clock: FrameClock::new(), glide: SpringValue::new(0.0, SpringConfig::critical(crate::components::progress::GLIDE_STIFFNESS)), glide_clock: FrameClock::new(), glide_seen: false, leaving: false, input: None, last: (NowPlayingOptions::default(), 1.0) }
     }

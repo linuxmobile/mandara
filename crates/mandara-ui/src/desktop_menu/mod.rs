@@ -1492,7 +1492,8 @@ impl Render for DesktopMenu {
             let sh = height(&rows);
             let row_y = y + self.add_row().map_or(0.0, |i| row_top(&self.entries, i));
             let (sx, sy) = place_sub(x, row_y, (SUB_W, sh), screen, rtl);
-            let toward = if sx < x { 1.0 } else { -1.0 };
+            // The flyout grows out of the row that opened it, on the side it sits.
+            let origin = (if sx < x { x } else { x + MENU_W }, row_y);
             let pick: OnRow<Self> = Rc::new(|this, i, window, cx| this.pick_sub(i, window, cx));
             let hover: OnHover<Self> = Rc::new(|this, i, cx| {
                 if this.sub_hover != Some(i) {
@@ -1500,13 +1501,7 @@ impl Render for DesktopMenu {
                     cx.notify();
                 }
             });
-            card("desktop-menu-sub", &rows, self.sub_hover, SUB_W, q, None, &palette, cx, pick, hover)
-                .id("desktop-menu-sub")
-                .occlude()
-                .absolute()
-                .left(px(sx + (1.0 - q) * OPEN_SLIDE * toward))
-                .top(px(sy))
-                .opacity(q * p.clamp(0.0, 1.0))
+            bloom((sx, sy, SUB_W, sh), origin, q, RADIUS, (q * p).clamp(0.0, 1.0), card("desktop-menu-sub", &rows, self.sub_hover, SUB_W, q, None, &palette, cx, pick, hover).id("desktop-menu-sub").occlude())
         });
 
         div()

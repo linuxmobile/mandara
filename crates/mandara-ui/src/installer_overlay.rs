@@ -161,15 +161,16 @@ const GLOW_BLUR_PX: f32 = 14.0;
 const DISABLED_ALPHA: f32 = 0.5;
 const HOVER_ALPHA: f32 = 0.08;
 const GRADIENT_DEG: f32 = 135.0;
-// Motion.
-const APPEAR: SpringConfig = SpringConfig::new(320.0, 26.0, 1.0);
-const MORPH: SpringConfig = SpringConfig::new(260.0, 24.0, 1.0);
+// Motion: M3 spatial springs for the card, its morph and the ring; the
+// finished icon keeps its celebratory bounce.
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
+fn morph_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Underdamped: the finished icon overshoots and settles.
 const BOUNCE: SpringConfig = SpringConfig::new(420.0, 11.0, 1.0);
 const BOUNCE_FROM: f32 = 1.32;
 /// The ring follows progress smoothly; the check badge pops in.
-const RING_SPRING: SpringConfig = SpringConfig::new(200.0, 26.0, 1.0);
-const CHECK_SPRING: SpringConfig = SpringConfig::new(380.0, 16.0, 1.0);
+fn ring_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
+fn check_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 const DISAPPEAR_STIFFNESS: f32 = 420.0;
 const RISE_PX: f32 = 18.0;
 const GONE: f32 = 0.01;
@@ -384,18 +385,18 @@ impl InstallerOverlay {
         cx.observe(&q, |_, _, cx| cx.notify()).detach();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        let mut appear = SpringValue::new(0.0, APPEAR);
+        let mut appear = SpringValue::new(0.0, appear_spring());
         appear.set_target(1.0);
         Self {
             focus,
             clock: FrameClock::new(),
             appear,
-            morph: SpringValue::new(1.0, MORPH),
+            morph: SpringValue::new(1.0, morph_spring()),
             bounce: SpringValue::new(1.0, BOUNCE),
-            ring: SpringValue::new(0.0, RING_SPRING),
-            check: SpringValue::new(0.0, CHECK_SPRING),
-            pill_h: SpringValue::new(PILL_RUN_H_PX, MORPH),
-            card_h_anim: SpringValue::new(CARD_GUESS_H_PX, MORPH),
+            ring: SpringValue::new(0.0, ring_spring()),
+            check: SpringValue::new(0.0, check_spring()),
+            pill_h: SpringValue::new(PILL_RUN_H_PX, morph_spring()),
+            card_h_anim: SpringValue::new(CARD_GUESS_H_PX, morph_spring()),
             card_h: Rc::new(Cell::new(CARD_GUESS_H_PX)),
             mask: InputMaskRegistry::new(),
             seen: HashMap::new(),
@@ -495,7 +496,7 @@ impl Render for InstallerOverlay {
         }
         // While closing, keep drawing what was shown last.
         let drawn = if showing { sheet } else { self.last_sheet };
-        self.appear.set_config(if showing { APPEAR } else { SpringConfig::critical(DISAPPEAR_STIFFNESS) });
+        self.appear.set_config(if showing { appear_spring() } else { SpringConfig::critical(DISAPPEAR_STIFFNESS) });
         self.appear.set_target(if showing { 1.0 } else { 0.0 });
         self.morph.set_target(if matches!(drawn, Sheet::Pill(_)) { 1.0 } else { 0.0 });
         let pill_job = match drawn {

@@ -17,7 +17,7 @@ use crate::tokens::*;
 
 pub(super) const DISCORD_URL: &str = "https://discord.gg/kPBaS2reQ3";
 /// A gentle rock with one small overshoot, using the global spring feel.
-const LINK_SPRING: SpringConfig = SpringConfig::new(360.0, 19.0, 1.0);
+fn link_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 /// The glyph tilts by eight degrees and lifts two pixels inside its button.
 const TILT_RAD: f32 = 8.0 * std::f32::consts::PI / 180.0;
 const LIFT_PX: f32 = 2.0;
@@ -34,7 +34,7 @@ pub(super) struct Links {
 
 impl Default for Links {
     fn default() -> Self {
-        Self { hovered: [false; 2], values: std::array::from_fn(|_| SpringValue::new(0.0, LINK_SPRING)), clock: FrameClock::new() }
+        Self { hovered: [false; 2], values: std::array::from_fn(|_| SpringValue::new(0.0, link_spring())), clock: FrameClock::new() }
     }
 }
 

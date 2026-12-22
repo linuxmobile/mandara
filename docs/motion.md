@@ -66,6 +66,18 @@ effects spring.
 | Effects default | 1.0 / 1600                     | 1.0 / 1600                   | A container changing tone, content cross-fading        |
 | Effects slow    | 1.0 / 800                      | 1.0 / 800                    | Scrims, whole-screen fades                             |
 
+A few springs are deliberately not tokens, because their job is not a
+transition:
+
+- Indicator dots and a fading dock icon stay critically damped: an overshoot
+  would draw a stray fourth dot or a flicker.
+- Closes and exits are critically damped (or use `set_exit_target`), so a
+  closing surface never swings back into view.
+- The wrong-password shake and the installer's finished bounce are
+  underdamped on purpose: they are the feedback.
+- Gauges, lyric scrolling and media scrubbing smooth incoming data rather
+  than animate a transition.
+
 ## Choreography
 
 Under **Choreography**, four controls shape how content enters on top of the

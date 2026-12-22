@@ -96,13 +96,13 @@ const MOVE_SLOP_PX: f32 = 3.0;
 /// Hovering still on a tile this long shows its big preview.
 const HOLD_FOR_PREVIEW: Duration = Duration::from_millis(1100);
 /// Landing spring (items fly into place) and its length.
-const LAND_SPRING: mandara_core::SpringConfig = mandara_core::SpringConfig::new(260.0, 19.0, 1.0);
+fn land_spring() -> mandara_core::SpringConfig { mandara_core::spring::spatial_default() }
 const LAND_FOR: Duration = Duration::from_millis(900);
 /// Farthest an item flies in from, px.
 const LAND_REACH: f32 = 220.0;
 const POOF_FOR: Duration = Duration::from_millis(480);
 const POOF_SPARKS: usize = 8;
-const OPEN_SPRING: mandara_core::SpringConfig = mandara_core::SpringConfig::new(320.0, 22.0, 1.0);
+fn open_spring() -> mandara_core::SpringConfig { mandara_core::spring::spatial_default() }
 const OPEN_FOR: Duration = Duration::from_millis(650);
 const SNAP_FOR: Duration = Duration::from_millis(260);
 /// An edge-born shelf whose drag left without dropping retracts after this.
@@ -820,7 +820,7 @@ impl Render for ShelfWindow {
         // Entrance: a spring from below (or from the edge it sprang from).
         let (enter_dx, enter_dy, enter_alpha) = match opened.filter(|_| !reduce) {
             Some(at) => {
-                let (d, _) = OPEN_SPRING.solve(1.0, 0.0, now.duration_since(at).as_secs_f32());
+                let (d, _) = open_spring().solve(1.0, 0.0, now.duration_since(at).as_secs_f32());
                 let (ux, uy) = match origin {
                     Some(Origin::Edge(cfg_stash::ScreenEdge::Left)) => (-1.0, 0.0),
                     Some(Origin::Edge(cfg_stash::ScreenEdge::Right)) => (1.0, 0.0),
@@ -1158,7 +1158,7 @@ impl ShelfWindow {
                     ItemKind::Data { .. } => (Look::Icon(s.icons.get(&item.id).cloned().flatten(), "box"), false),
                 };
                 let landing = ui.and_then(|u| u.landing.get(&item.id)).map(|(at, from)| {
-                    let (d, _) = LAND_SPRING.solve(1.0, 0.0, now.duration_since(*at).as_secs_f32());
+                    let (d, _) = land_spring().solve(1.0, 0.0, now.duration_since(*at).as_secs_f32());
                     (d, from.map_or((0.0, 40.0), |p| (f32::from(p.x), f32::from(p.y))))
                 });
                 out.push(TileData {
