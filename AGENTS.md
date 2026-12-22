@@ -1,19 +1,25 @@
 # Contributing to Mandara Shell
 
-Welcome! This is the guide for everyone who works on Mandara's code: people
-and AI coding agents alike. It explains what Mandara is, how the repository
-is laid out, how to build and check your work, the rules every change
-follows, and how to add the common kinds of features. If you only want to
-write a third-party plugin, [PLUGINS.md](PLUGINS.md) is all you need.
+This guide is for everyone who works on Mandara's code, people and AI coding
+agents alike. It covers what Mandara is, how the repository is laid out, how
+to build and check your work, the rules every change follows, and how to add
+the common kinds of features. If you only want to write a third-party
+plugin, [PLUGINS.md](PLUGINS.md) is all you need.
 
-## If you are a person first, start here
+## If you are a person first
 
 Most readers do not need the rest of this file.
 
-- To use Mandara, read [Install](docs/install.md), then [Usage](docs/usage.md). Short answers are in the [FAQ](docs/faq.md), and [Mandara Studio](docs/studio.md) explains every setting page.
-- To contribute code, read [CONTRIBUTING.md](CONTRIBUTING.md) first. It is the short version. Then work through Build, test and check and Hard rules below before your first pull request.
-- To write a plugin for other people to install, [PLUGINS.md](PLUGINS.md) is the whole guide.
-- If you are an AI coding agent, keep reading. The hard rules below apply to you in full, and several are enforced by tests.
+- **Use Mandara:** [Install](docs/install.md), then [Usage](docs/usage.md).
+  Short answers are in the [FAQ](docs/faq.md), and
+  [Mandara Studio](docs/studio.md) explains every settings page.
+- **Contribute code:** [CONTRIBUTING.md](CONTRIBUTING.md) is the short
+  version. Then work through Build, test and check and Hard rules before
+  your first pull request.
+- **Write a plugin** for other people to install: [PLUGINS.md](PLUGINS.md)
+  is the whole guide.
+- **An AI coding agent:** keep reading. The hard rules apply in full, and
+  several are enforced by tests.
 
 ## Contents
 
@@ -61,35 +67,35 @@ Zed's GPU-accelerated UI framework.
 
 ## Repository map
 
-| Path                        | What lives there                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crates/mandara-app`        | The `mandara` binary: CLI (`msg`, `commands`, `studio`, `setup`, `update`, `install`, …), the restart supervisor, IPC and app bootstrap.                                                                                                                                                                                                                                                                                                                                                                                          |
-| `crates/mandara-core`       | GPUI layer-shell surface specs, the analytical spring solver, OKLCH tweening, frame-synced input-region masking, the chromatic-glass material, output geometry and the software (`wl_shm`) canvas.                                                                                                                                                                                                                                                                                                                                |
-| `crates/mandara-config`     | The TOML schema and defaults, the reactive `ConfigStore` with its file watcher, XDG paths, and the non-destructive MangoWM / Niri / Hyprland / Umbriel / Sway / River emitters and conflict scanner.                                                                                                                                                                                                                                                                                                                              |
-| `crates/mandara-theme`      | The color engine: `Color` (OKLCH, gamut mapping, WCAG contrast), `MandaraPalette` tokens, HCT wallpaper quantization, the theme catalog (`themes/*.toml`) and app theme templates.                                                                                                                                                                                                                                                                                                                                                |
-| `crates/mandara-compositor` | The `CompositorBackend` trait, the navigation model, and the drivers for all ten compositors: MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC (`ext_workspace/` serves labwc and COSMIC; River's, KWin's (Plasma virtual desktops) and COSMIC's protocols are generated from `protocols/*.xml`).                                                                                                                                                                                                   |
-| `crates/mandara-services`   | D-Bus and system service actors (MPRIS, notifications, tray, UPower, NetworkManager, polkit, audio, keyrings, …), the marketplace client and the self-updater.                                                                                                                                                                                                                                                                                                                                                                    |
-| `crates/mandara-plugins`    | The plugin runtime: manifests, the registry, `CommandSpec` and the command catalog, plugin lifecycle, the wasmtime host and the WIT contract (`wit/plugin.wit`).                                                                                                                                                                                                                                                                                                                                                                  |
-| `crates/mandara-ui`         | The shell's views: bar, panels, sidebar, launcher, OSDs, lock screen, desktop and backdrop, the UI kit and every first-party plugin (`src/plugins/`).                                                                                                                                                                                                                                                                                                                                                                             |
-| `crates/mandara-studio`     | Mandara Studio: pages, the declarative settings registry, design tokens and the plugin store.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `crates/mandara-greeter`    | Mandara Login, the greetd greeter (see [docs/login-manager.md](docs/login-manager.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `crates/mandara-media`      | The pure-Rust video pipeline: WebM / IVF demuxing, AV1 decoding (rav1d), YUV conversion straight into caller buffers, the greeter's player, the desktop's frame stream and first / representative frames. No GUI types.                                                                                                                                                                                                                                                                                                           |
-| `crates/mandara-wallgen`    | The procedural wallpaper engine: twelve resolution-independent styles with generic parameter specs, OKLab palettes, recipes (TOML sidecars), deterministic row-parallel rendering, lossless WebP output through `mandara-webp` and seamless AV1 video loops through the recorder's `VideoSink`. No GUI types. The `wallpaper-generator` plugin (`crates/mandara-ui/src/plugins/wallpaper_generator.rs` and its folder: jobs, schedule, CLI) and Studio's generator (`crates/mandara-studio/src/app/wallgen_page.rs`) build on it. |
-| `crates/mandara-webp`       | A pure-Rust lossless WebP (VP8L) encoder with no dependencies: generated wallpapers (searching their dither period for back references) and the plugin icons embedded in the shell.                                                                                                                                                                                                                                                                                                                                               |
-| `crates/mandara-i18n`       | Localization: English-keyed catalogs for eighteen languages (`locales/*.toml`), compiled into language packs (`.mlang`, `src/pack.rs`) that ship beside the binary and download on demand (`src/packs.rs`), and the coverage tests.                                                                                                                                                                                                                                                                                             |
-| `crates/mandara-install`    | `mandara install` / `uninstall`: per-distribution package tables and the package-manager abstraction.                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `crates/mandara-version`    | Build identity: component versions, content hashes, git revision, source fingerprint.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `vendor/gpui_wgpu`          | GPUI's wgpu renderer, vendored with Mandara's patches (GPU memory, fonts, colour emoji, Vulkan first, rounded clipping). Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_wgpu/MANDARA-PATCHES.md) and marked `Mandara patch` in the source.                                                                                                                                                                                                                                                                          |
-| `vendor/gpui_linux`         | GPUI's Linux platform (Wayland client), vendored with Mandara's touchscreen patch: the seat's `wl_touch` feeds GPUI's own touch events. Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_linux/MANDARA-PATCHES.md) and marked `Mandara patch` in the source.                                                                                                                                                                                                                                                          |
-| `vendor/gpui`               | GPUI core, vendored for rounded content masks (a rounded element whose overflow is hidden or clipped clips its children to its rounded shape) and for `.hover()` on elements without an `.id()`, which upstream only repaints when something else re-renders the view, and with only the image decoders its `ImageFormat` names ([`MANDARA-PATCHES.md`](vendor/gpui/MANDARA-PATCHES.md)).                                                                                                                                         |
-| `vendor/pure-onnx-ocr`      | The PaddleOCR engine behind text recognition, vendored with an unchanged `src/` and a manifest that stops it turning on every codec of the `image` crate ([`MANDARA-PATCHES.md`](vendor/pure-onnx-ocr/MANDARA-PATCHES.md)).                                                                                                                                                                                                                                                                                                       |
-| `xtask`                     | `cargo xtask`: versioning, fingerprinted builds, packaging, artwork, delta updates, the resource budget and the demo sandbox.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `tools/mandara-delta`       | The delta-update format and CLI, outside the workspace so plugin authors can `cargo install` it alone.                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `plugins/examples`          | Example third-party plugins (`moon-phase`), built on their own for `wasm32-wasip2`.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `docs`                      | Guides: [Studio](docs/studio.md), [commands](docs/commands.md), [configuration](docs/configuration.md), [login manager](docs/login-manager.md), [releasing](docs/releasing.md), [development](docs/development.md), `screenshots/`, and the internals: [architecture](docs/architecture/workspace-inventory.md) (workspace inventory, process boundaries, dependency graph) and [performance](docs/performance/build-workflow.md) (build workflow and baselines).                                                                 |
-| `assets`                    | Brand marks, plugin icons and covers, `catalog.json` and the artwork index ([`assets/README.md`](assets/README.md)).                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `packaging`                 | The desktop entry and icon, the PAM file, the Arch `PKGBUILD` template and AUR recipes.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `.github/workflows`         | CI (`ci.yml`) and the release pipeline (`release.yml`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Path | What lives there |
+| --- | --- |
+| `crates/mandara-app` | The `mandara` binary: CLI (`msg`, `commands`, `studio`, `setup`, `update`, `install`, …), the restart supervisor, IPC and app bootstrap. |
+| `crates/mandara-core` | GPUI layer-shell surface specs, the analytical spring solver, OKLCH tweening, frame-synced input-region masking, the chromatic-glass material, output geometry and the software (`wl_shm`) canvas. |
+| `crates/mandara-config` | The TOML schema and defaults, the reactive `ConfigStore` with its file watcher, XDG paths, and the non-destructive MangoWM / Niri / Hyprland / Umbriel / Sway / River emitters and conflict scanner. |
+| `crates/mandara-theme` | The color engine: `Color` (OKLCH, gamut mapping, WCAG contrast), `MandaraPalette` tokens, HCT wallpaper quantization, the theme catalog (`themes/*.toml`) and app theme templates. |
+| `crates/mandara-compositor` | The `CompositorBackend` trait, the navigation model, and the drivers for all ten compositors: MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC (`ext_workspace/` serves labwc and COSMIC; River's, KWin's (Plasma virtual desktops) and COSMIC's protocols are generated from `protocols/*.xml`). |
+| `crates/mandara-services` | D-Bus and system service actors (MPRIS, notifications, tray, UPower, NetworkManager, polkit, audio, keyrings, …), the marketplace client and the self-updater. |
+| `crates/mandara-plugins` | The plugin runtime: manifests, the registry, `CommandSpec` and the command catalog, plugin lifecycle, the wasmtime host and the WIT contract (`wit/plugin.wit`). |
+| `crates/mandara-ui` | The shell's views: bar, panels, sidebar, launcher, OSDs, lock screen, desktop and backdrop, the UI kit and every first-party plugin (`src/plugins/`). |
+| `crates/mandara-studio` | Mandara Studio: pages, the declarative settings registry, design tokens and the plugin store. |
+| `crates/mandara-greeter` | Mandara Login, the greetd greeter (see [docs/login-manager.md](docs/login-manager.md)). |
+| `crates/mandara-media` | The pure-Rust video pipeline: WebM / IVF demuxing, AV1 decoding (rav1d), YUV conversion straight into caller buffers, the greeter's player, the desktop's frame stream and first / representative frames. No GUI types. |
+| `crates/mandara-wallgen` | The procedural wallpaper engine: twelve resolution-independent styles with generic parameter specs, OKLab palettes, recipes (TOML sidecars), deterministic row-parallel rendering, lossless WebP through `mandara-webp` and seamless AV1 video loops through the recorder's `VideoSink`. No GUI types. The `wallpaper-generator` plugin (`crates/mandara-ui/src/plugins/wallpaper_generator.rs` and its folder: jobs, schedule, CLI) and Studio's generator (`crates/mandara-studio/src/app/wallgen_page.rs`) build on it. |
+| `crates/mandara-webp` | A pure-Rust lossless WebP (VP8L) encoder with no dependencies: generated wallpapers (searching their dither period for back references) and the plugin icons embedded in the shell. |
+| `crates/mandara-i18n` | Localization: English-keyed catalogs for eighteen languages (`locales/*.toml`), compiled into language packs (`.mlang`, `src/pack.rs`) that ship beside the binary and download on demand (`src/packs.rs`), and the coverage tests. |
+| `crates/mandara-install` | `mandara install` / `uninstall`: per-distribution package tables and the package-manager abstraction. |
+| `crates/mandara-version` | Build identity: component versions, content hashes, git revision, source fingerprint. |
+| `vendor/gpui_wgpu` | GPUI's wgpu renderer, vendored with Mandara's patches (GPU memory, fonts, colour emoji, Vulkan first, rounded clipping). Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_wgpu/MANDARA-PATCHES.md) and marked `Mandara patch` in the source. |
+| `vendor/gpui_linux` | GPUI's Linux platform (Wayland client), vendored with Mandara's touchscreen patch: the seat's `wl_touch` feeds GPUI's own touch events. Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_linux/MANDARA-PATCHES.md) and marked `Mandara patch` in the source. |
+| `vendor/gpui` | GPUI core, vendored for rounded content masks (a rounded element whose overflow is hidden or clipped clips its children to its rounded shape), for `.hover()` on elements without an `.id()` (upstream only repaints when something else re-renders the view), and with only the image decoders its `ImageFormat` names ([`MANDARA-PATCHES.md`](vendor/gpui/MANDARA-PATCHES.md)). |
+| `vendor/pure-onnx-ocr` | The PaddleOCR engine behind text recognition, vendored with an unchanged `src/` and a manifest that stops it turning on every codec of the `image` crate ([`MANDARA-PATCHES.md`](vendor/pure-onnx-ocr/MANDARA-PATCHES.md)). |
+| `xtask` | `cargo xtask`: versioning, fingerprinted builds, packaging, artwork, delta updates, the resource budget and the demo sandbox. |
+| `tools/mandara-delta` | The delta-update format and CLI, outside the workspace so plugin authors can `cargo install` it alone. |
+| `plugins/examples` | Example third-party plugins (`moon-phase`), built on their own for `wasm32-wasip2`. |
+| `docs` | Guides: [Studio](docs/studio.md), [commands](docs/commands.md), [configuration](docs/configuration.md), [login manager](docs/login-manager.md), [releasing](docs/releasing.md), [development](docs/development.md), `screenshots/`, and the internals: [architecture](docs/architecture/workspace-inventory.md) (workspace inventory, process boundaries, dependency graph) and [performance](docs/performance/build-workflow.md) (build workflow and baselines). |
+| `assets` | Brand marks, plugin icons and covers, `catalog.json` and the artwork index ([`assets/README.md`](assets/README.md)). |
+| `packaging` | The desktop entry and icon, the PAM file, the Arch `PKGBUILD` template and AUR recipes. |
+| `.github/workflows` | CI (`ci.yml`) and the release pipeline (`release.yml`). |
 
 ## Build, test and check
 
@@ -111,12 +117,11 @@ cargo build --release -p mandara-app         # the shipped binary → target/rel
 
 Make every edit for the task before you run anything: code, tests, docs
 and translations. Read the surrounding code and check types and names
-yourself while you edit. Do not run `cargo check`, `cargo clippy` or
-`cargo test` between edits. Each run recompiles the workspace, and
-repeating it after every file turns one change into many long waits.
+yourself while you edit. Never run `cargo check`, `cargo clippy` or
+`cargo test` between edits: each run recompiles the workspace, and a run
+after every file turns one change into many long waits.
 
-When all edits are done, run one verification pass, scoped to what
-changed:
+Then run one verification pass, scoped to what changed:
 
 - `cargo check -p <crate>` for each crate you touched, then clippy and
   tests for the same crates.
@@ -124,55 +129,55 @@ changed:
   a public API or shared infrastructure, or is the pre-pull-request gate
   in [Commits and pull requests](#commits-and-pull-requests).
 
-If that pass fails, fix every failure it printed, then rerun only the
-command that failed, at the same scope. Do not rerun a command that
-already passed, and do not start a second full pass because one fix
-changed a line.
+If the pass fails, fix everything it printed and rerun only the command
+that failed, at the same scope. Do not rerun a command that passed, and
+do not start a second full pass because one fix changed a line.
 
-Subagents never run cargo. They return their edits to the agent that
-assigned them, and that agent integrates them and runs the single
-verification pass. Parallel cargo runs queue on the same build lock and
-repeat the same compile.
+Subagents never run cargo: they return their edits to the agent that
+assigned them, which integrates them and runs the single verification
+pass. Parallel cargo runs queue on the same build lock and repeat the
+same compile.
 
-Docs-only changes run no cargo command at all. The one exception to the
-edit-first rule is a task that is itself a build or test failure, or a
-direct request from the user for an incremental check. In that case run
-one targeted command for the failure under investigation, then go back
-to editing without repeating it.
+Docs-only changes run no cargo command. The one exception to edit-first
+is a task that is itself a build or test failure, or a direct request
+from the user for an incremental check: run one targeted command for the
+failure under investigation, then go back to editing without repeating
+it.
 
 Generation runs that produce files you then edit are editing steps, not
-verification. The translation dump (`MANDARA_I18N_DUMP=1 cargo test -p
-mandara-i18n`) is one: run it once per batch of new strings, write the
-translations, and let the verification pass cover the result.
+verification. The translation dump
+(`MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n`) is one: run it once
+per batch of new strings, write the translations, and let the verification
+pass cover the result.
 
 Which command fits which pass, with measured build times, is
-[docs/performance/build-workflow.md](docs/performance/build-workflow.md). Never
-run a release build to look at a change.
+[docs/performance/build-workflow.md](docs/performance/build-workflow.md).
+Never run a release build to look at a change.
 
 Release builds use fat LTO and one codegen unit (`[profile.release]` in
 `Cargo.toml`), so they take a while. Aliases in `.cargo/config.toml`:
 `cargo dist` (the same release build), `cargo native` (tuned for your CPU),
 `cargo profiling` (release code with symbols, for `perf` or `samply`), and
-`cargo linkfast` (thin LTO: a release-like binary in 21 minutes instead of 48,
-at +17 MiB of disk and +22 MiB resident — for verifying a change, never for
-shipping; see [build-workflow](docs/performance/build-workflow.md)).
+`cargo linkfast` (thin LTO: a release-like binary in 21 minutes instead of
+48, at +17 MiB of disk and +22 MiB resident; for verifying a change, never
+for shipping; see [build-workflow](docs/performance/build-workflow.md)).
 Release builds **unwind** on panic: the plugin guard and the PAM
 conversation rely on `catch_unwind`, so never switch them to `abort`.
 
 `cargo xtask` runs the project's tooling (all Rust, no scripts):
 
-| Command                                                       | What it does                                                                                                                                                                                                    |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cargo xtask status`                                          | Every component's version and whether its content changed since.                                                                                                                                                |
-| `cargo xtask bump --dry-run`                                  | What a release would bump (CI does the real bump).                                                                                                                                                              |
-| `cargo xtask verify`                                          | Fails if a component changed without a bump.                                                                                                                                                                    |
-| `cargo xtask build`                                           | A fingerprinted release build, its manifest and the build-fingerprint table in `docs/building.md`.                                                                                                              |
-| `cargo xtask plugins`                                         | Builds the example plugins and packages them in marketplace format.                                                                                                                                             |
-| `cargo xtask langpacks --bin PATH --dir DIR`                  | Compiles every language pack for a binary's version (`--out DIR`: the release assets and their part of `update.json`).                                                                                          |
-| `cargo xtask art [--check]`                                   | Regenerates (or validates) the plugin artwork embedded in the binary.                                                                                                                                           |
-| `cargo xtask resource-check target/release/mandara`           | Runs a release binary in a throw-away headless session and checks its idle memory, threads and CPU against the budget.                                                                                          |
-| `cargo xtask timings [--top N] [--json]`                      | Ranks the newest `--timings` report: slowest units and per-crate totals summed across versions (three `syn` builds are one cost). See [docs/performance/build-workflow.md](docs/performance/build-workflow.md). |
-| `cargo xtask sandbox up` / `shot` / `msg` / `studio` / `down` | A private headless demo desktop for screenshots and end-to-end tests ([docs/development.md](docs/development.md)).                                                                                              |
+| Command | What it does |
+| --- | --- |
+| `cargo xtask status` | Every component's version and whether its content changed since. |
+| `cargo xtask bump --dry-run` | What a release would bump (CI does the real bump). |
+| `cargo xtask verify` | Fails if a component changed without a bump. |
+| `cargo xtask build` | A fingerprinted release build, its manifest and the build-fingerprint table in `docs/building.md`. |
+| `cargo xtask plugins` | Builds the example plugins and packages them in marketplace format. |
+| `cargo xtask langpacks --bin PATH --dir DIR` | Compiles every language pack for a binary's version (`--out DIR`: the release assets and their part of `update.json`). |
+| `cargo xtask art [--check]` | Regenerates (or validates) the plugin artwork embedded in the binary. |
+| `cargo xtask resource-check target/release/mandara` | Runs a release binary in a throw-away headless session and checks its idle memory, threads and CPU against the budget. |
+| `cargo xtask timings [--top N] [--json]` | Ranks the newest `--timings` report: slowest units and per-crate totals summed across versions (three `syn` builds are one cost). See [docs/performance/build-workflow.md](docs/performance/build-workflow.md). |
+| `cargo xtask sandbox up` / `shot` / `msg` / `studio` / `down` | A private headless demo desktop for screenshots and end-to-end tests ([docs/development.md](docs/development.md)). |
 
 Checks that guard the codebase and fail `cargo test` when you break a rule:
 
@@ -180,14 +185,14 @@ Checks that guard the codebase and fail `cargo test` when you break a rule:
   code asks for is missing in any language. After adding strings, run
   `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n` to refresh
   `crates/mandara-i18n/locales/keys.txt`, then translate the new keys.
-- **No hard-coded values:** `crates/mandara-ui/tests/no_hardcoded.rs` scans
-  the shell, Studio, greeter and service sources for bare `px(<number>)`,
-  `Duration::from_millis(<number>)` and `Duration::from_secs(<number>)`.
-  The few remaining sites are listed per file with a reason in
-  `crates/mandara-ui/tests/literal_allowlist.tsv`, and the counts must
-  match exactly: it is a ratchet. A new literal fails; a removed one asks
-  you to lower the count (`MANDARA_LITERALS_DUMP=1` rewrites the counts and
-  keeps the reasons).
+- **No hard-coded values:** `crates/mandara-ui/tests/no_hardcoded.rs`
+  scans the shell, Studio, greeter and service sources for bare
+  `px(<number>)`, `Duration::from_millis(<number>)` and
+  `Duration::from_secs(<number>)`. The few remaining sites are listed per
+  file with a reason in `crates/mandara-ui/tests/literal_allowlist.tsv`,
+  and the counts must match exactly: it is a ratchet. A new literal fails;
+  a removed one asks you to lower the count (`MANDARA_LITERALS_DUMP=1`
+  rewrites the counts and keeps the reasons).
 - **Startup budget:** `crates/mandara-ui/tests/startup_budget.rs` keeps
   registering every built-in plugin a cheap table of commands and views.
 - **Plugin guide:** `mandara-plugins`' `authoring` tests check that
@@ -278,30 +283,30 @@ by tests.
    gains one include line. Any edit to a user file takes a timestamped
    backup first, is validated with the compositor's own checker
    (`mango -p`, `niri validate`, `Hyprland --verify-config`,
-   `umbriel config validate`, `sway --validate`) and rolls
-   back on failure. River is the exception: its config is an executable
-   `init` program Mandara never edits; its settings are River commands
-   sent over `river-control` (`river_commands`), and its tests run every
-   one through a headless River. Binds that collide with the user's are skipped and
+   `umbriel config validate`, `sway --validate`) and rolls back on failure.
+   River is the exception: its config is an executable `init` program
+   Mandara never edits; its settings are River commands sent over
+   `river-control` (`river_commands`), and its tests run every one through
+   a headless River. Binds that collide with the user's are skipped and
    reported, never overridden, and "collide" means what the compositor
    means: MangoWM's plain `bind` compares keycodes (Play and Pause are one
    key), every compositor compares keysyms, not their spellings
-   (`crates/mandara-config/src/mango_keys.rs`).
-   Every option or syntax an emitter writes comes from the compositor's
-   documentation and must pass its own checker in a test before it ships
-   (`mango_itself_accepts_the_drop_in` runs `mango -p` on the drop-in
-   where MangoWM is installed); never guess one.
-   Every write to a compositor config (the drop-in, the include line, a
-   retire, a fix) goes through the **Config doctor**
-   (`crates/mandara-config/src/doctor/`): it runs the compositor's own
-   checker read-only (private runtime dir, no display, a timeout), compares
-   the result with the check before the write and rolls back when it is
-   worse (`doctor::fix::guarded_write`, `fix::apply`, `fix::is_worse`).
-   Options a compositor version rejects in Mandara's drop-in go on the
-   per-version unsupported list instead of being emitted again. A change to
-   a checker's output format needs its parser updated with captured output
-   in `crates/mandara-config/tests/fixtures/doctor/` (the golden tests and
-   `real_checkers_match_the_golden_files`, which runs installed checkers).
+   (`crates/mandara-config/src/mango_keys.rs`). Every option or syntax an
+   emitter writes comes from the compositor's documentation and must pass
+   its own checker in a test before it ships
+   (`mango_itself_accepts_the_drop_in` runs `mango -p` on the drop-in where
+   MangoWM is installed); never guess one. Every write to a compositor
+   config (the drop-in, the include line, a retire, a fix) goes through the
+   **Config doctor** (`crates/mandara-config/src/doctor/`): it runs the
+   compositor's own checker read-only (private runtime dir, no display, a
+   timeout), compares the result with the check before the write and rolls
+   back when it is worse (`doctor::fix::guarded_write`, `fix::apply`,
+   `fix::is_worse`). Options a compositor version rejects in Mandara's
+   drop-in go on the per-version unsupported list instead of being emitted
+   again. A change to a checker's output format needs its parser updated
+   with captured output in `crates/mandara-config/tests/fixtures/doctor/`
+   (the golden tests and `real_checkers_match_the_golden_files`, which runs
+   installed checkers).
 5. **Never change a user's config unless they asked.** Defaults apply to
    new installs; existing settings, files and enabled plugins stay as the
    user left them.
@@ -326,12 +331,12 @@ by tests.
    synthetic clicks and keys to a user's real session, and never send
    commands to their real media player, network or power controls. Tools
    that act on a sandbox check its runtime dir and marker first.
-10. **Finish editing before you verify.** Complete every edit for a task,
-    then run one verification pass scoped to the crates touched (see
-    [Build, test and check](#build-test-and-check) and "Finish editing
-    first, then verify once"). Never run `cargo check`, `cargo clippy` or
-    `cargo test` between edits, and subagents never run cargo at all: the
-    coordinating agent integrates their edits and verifies once.
+10. **Finish editing before you verify.** Complete every edit, then run one
+    verification pass scoped to the crates touched (see
+    [Build, test and check](#build-test-and-check)). Never run `cargo
+    check`, `cargo clippy` or `cargo test` between edits, and subagents
+    never run cargo at all: the coordinating agent integrates their edits
+    and verifies once.
 11. **No narrative comments.** A comment carries why, an invariant, a
     unit or limit, or a safety contract. It never retells the code: no
     step narration, no section banners (`// ── …`), no labels repeating
@@ -353,8 +358,8 @@ Mandara is design-first: it should never look like an unstyled toolkit.
   extraction or a theme's seeds) with guaranteed contrast; every runtime
   blend, gradient and transition is interpolated in **OKLCH** so it never
   passes through muddy greys. Surfaces use the semantic tokens of
-  `MandaraPalette` (`surface_*`, `primary`, `on_surface`,
-  `urgent_coral`, `success_emerald`, `warning_amber`, …).
+  `MandaraPalette` (`surface_*`, `primary`, `on_surface`, `urgent_coral`,
+  `success_emerald`, `warning_amber`, …).
 - **Themes and Looks.** Themes are token files in
   `crates/mandara-theme/themes/`, expanded with contrast guarantees. A
   Look sets the bar style, desktop cards, palette, typography and shape
@@ -367,12 +372,12 @@ Mandara is design-first: it should never look like an unstyled toolkit.
   speed settings.
 - **Typography.** Tabular numerals (`fonts::tabular_nums`) on clocks,
   percentages and counters so widths never jitter. Google Sans Flex is
-  the bundled interface face and Unbounded the bundled display face;
-  code uses the desktop's monospace and other scripts its own fonts
+  the bundled interface face and Unbounded the bundled display face; code
+  uses the desktop's monospace and other scripts their own fonts
   (fontconfig), so nothing has to be installed.
-- **Right to left text.** The interface is left to right in every language
-  (the Arabic-script languages were removed in this fork), but right-to-left
-  *content* still shapes and wraps correctly. Use the `Bidi`
+- **Right to left text.** The interface is left to right in every
+  language (the Arabic-script languages were removed in this fork), but
+  right-to-left *content* still shapes and wraps correctly. Use the `Bidi`
   helpers (`crates/mandara-ui/src/bidi.rs`): `row` for reading order,
   `ltr_row` for things that stay left to right (times, key chords, media
   transport, charts), and `*_start` / `*_end` instead of left and right.
@@ -383,7 +388,7 @@ Mandara is design-first: it should never look like an unstyled toolkit.
   wrong compositor, a feature another setting overrides) is shown locked
   with a sentence saying why, through `registry::locked`, never silently
   ignored or hidden.
-- **Settings live in Studio.** Bar dropdowns and panels show real value
+- **Settings live in Studio.** Bar dropdowns and panels show real values
   (media, calendar, toggles); configuration belongs in Studio.
 - **Real data only.** Never show made-up values as real, such as fake
   visualizer bars or placeholder stats.
@@ -405,13 +410,13 @@ Things that cost real debugging time:
   a layer surface with width or height 0: it triggers a viewport protocol
   error. Set `inactive_frame_interval: None` on layer surfaces, or GPUI
   throttles them to 30 fps.
-- **The desktop background isn't a GPUI window.** `crates/mandara-ui/src/backdrop`
-  paints it in software into `wl_shm` subsurface planes
-  (`mandara_core::shm_canvas`) on its own Wayland connection and thread.
-  Subsurface positions are whole logical pixels, so snap plane rectangles
-  to `shm_canvas::grid_step` or text blurs.
-- **Look plugin instances up per render.** Hot reload replaces a third-party
-  plugin's instance; views fetch it on every render
+- **The desktop background isn't a GPUI window.**
+  `crates/mandara-ui/src/backdrop` paints it in software into `wl_shm`
+  subsurface planes (`mandara_core::shm_canvas`) on its own Wayland
+  connection and thread. Subsurface positions are whole logical pixels, so
+  snap plane rectangles to `shm_canvas::grid_step` or text blurs.
+- **Look plugin instances up per render.** Hot reload replaces a
+  third-party plugin's instance; views fetch it on every render
   (`plugins/external.rs`, `instance()`) so open surfaces switch to the new
   build. Don't capture an instance in a closure once.
 - **Never block the UI thread.** Service actors run on
@@ -420,22 +425,23 @@ Things that cost real debugging time:
 - **Rounded clipping.** A rounded element whose overflow is not visible
   clips its children to its rounded shape (vendored GPUI's rounded content
   masks), so give any rounded card that holds covers, art, bands or
-  edge-to-edge hover fills `.clip_rounded()` (`mandara_ui::style::ClipRounded`):
-  it clips without changing layout, whereas `overflow_hidden` also lets a
-  flex item shrink below its content. The shared card helpers already do.
-- **Focus and dismissal.** Clicking a layer surface can make the compositor
-  send keyboard leave and enter _before_ the press, so never dismiss a
-  panel synchronously on deactivation. Elements over a click-outside
-  catcher must `.occlude()`.
+  edge-to-edge hover fills `.clip_rounded()`
+  (`mandara_ui::style::ClipRounded`): it clips without changing layout,
+  whereas `overflow_hidden` also lets a flex item shrink below its content.
+  The shared card helpers already do.
+- **Focus and dismissal.** Clicking a layer surface can make the
+  compositor send keyboard leave and enter _before_ the press, so never
+  dismiss a panel synchronously on deactivation. Elements over a
+  click-outside catcher must `.occlude()`.
 - **Sliders.** Build every slider on `kit::slider` or `panel_fx::big_slider`
   (both use `crate::slider_model`). Their `on_change` returns the write's
-  completion: a service request's reply receiver, or `None` for a local value.
-  That lets the model keep one write in flight per slider, draw the dragged
-  value instead of the server's late echoes, and keep following the pointer
-  outside the track. Read readouts next to a slider through
+  completion: a service request's reply receiver, or `None` for a local
+  value. That lets the model keep one write in flight per slider, draw the
+  dragged value instead of the server's late echoes, and keep following the
+  pointer outside the track. Read readouts next to a slider through
   `slider_model::held` so they move with the fill. Never fire a service
-  command for every pointer event: a slow sound server falls behind, and the
-  bounded queue drops the newest values.
+  command for every pointer event: a slow sound server falls behind, and
+  the bounded queue drops the newest values.
 - **Blur halos.** MangoWM blurs layer surfaces wherever alpha is above 0,
   so wide translucent shadows become halos; keep shadows tight.
 - **Killing processes.** Never `pkill -f "mandara studio"` (or any pattern
@@ -449,8 +455,8 @@ Things that cost real debugging time:
 
 ### A built-in plugin
 
-1. Add a module under `crates/mandara-ui/src/plugins/` with a `pub const ID`
-   and a `register(r: &mut PluginRegistry)` that calls
+1. Add a module under `crates/mandara-ui/src/plugins/` with a
+   `pub const ID` and a `register(r: &mut PluginRegistry)` that calls
    `r.register(PluginManifest::builtin(ID, tk("Name"), tk("What it does"), Some(Zone::Right)), |window, cx, panel_cx| PluginInstance { … })`.
    Use `.opt_in()` for niche or faith-specific plugins.
 2. Call it from `register_builtin` in `crates/mandara-ui/src/plugins/mod.rs`.
@@ -488,16 +494,16 @@ add a Studio control.
 ### A compositor feature
 
 Implement it for **every** backend (`crates/mandara-compositor/src/`
-`mango.rs`, `niri.rs`, `hyprland.rs`, `umbriel.rs`, `sway.rs`, `river.rs`, behind
-`CompositorBackend` in `backend.rs`), or lock it in Studio with a reason
-where a compositor can't do it. Generated config goes through the emitters
-in `crates/mandara-config/src/compositor.rs` (`emit_mango`, `emit_niri`,
-`emit_hyprland`, `emit_umbriel`, `emit_sway`; River's `river_commands`), with unit tests and, where the compositor
-is installed, its own checker (`validator_tests.rs`). Window-rule options
-one compositor lacks are gated with `rule_option_supported`, and include
-lines follow the installed version (`installed_version`). Umbriel applies
-the user's `config.toml` after Mandara's drop-in, so its own values win
-there.
+`mango.rs`, `niri.rs`, `hyprland.rs`, `umbriel.rs`, `sway.rs`, `river.rs`,
+behind `CompositorBackend` in `backend.rs`), or lock it in Studio with a
+reason where a compositor can't do it. Generated config goes through the
+emitters in `crates/mandara-config/src/compositor.rs` (`emit_mango`,
+`emit_niri`, `emit_hyprland`, `emit_umbriel`, `emit_sway`; River's
+`river_commands`), with unit tests and, where the compositor is installed,
+its own checker (`validator_tests.rs`). Window-rule options one compositor
+lacks are gated with `rule_option_supported`, and include lines follow the
+installed version (`installed_version`). Umbriel applies the user's
+`config.toml` after Mandara's drop-in, so its own values win there.
 
 ### A command
 
@@ -519,10 +525,10 @@ Write the English text in a `t`, `tf`, `tr` or `tk` call, run
 `MANDARA_I18N_DUMP=1 cargo test -p mandara-i18n` once for the batch, add
 the translation to each of the seventeen catalogs in
 `crates/mandara-i18n/locales/`, and let the final verification pass run
-`cargo test -p mandara-i18n`. Debug builds read the
-catalogs straight from the source tree; a release build only reads
-language packs, so try a translated release build in the sandbox (`cargo
-xtask sandbox up` compiles the packs for it) rather than on its own.
+`cargo test -p mandara-i18n`. Debug builds read the catalogs straight from
+the source tree; a release build only reads language packs, so try a
+translated release build in the sandbox (`cargo xtask sandbox up` compiles
+the packs for it) rather than on its own.
 
 ## Writing a third-party WebAssembly plugin
 
@@ -531,9 +537,10 @@ against [`crates/mandara-plugins/wit/plugin.wit`](crates/mandara-plugins/wit/plu
 They return declarative view trees that Mandara renders natively in every
 theme, and they run sandboxed: no files, network, environment or
 subprocesses, a time budget per call, and a trap disables only that plugin.
-One `plugin` world (`wit/plugin.wit`) covers rich controls on every surface,
-Studio tabs, launcher providers, commands, private storage and a broker for
-the desktop's services, each a capability the person grants and can revoke. The host enforces every rule
+One `plugin` world covers rich controls on every surface, Studio tabs,
+launcher providers, commands, private storage and a broker for the
+desktop's services, each a capability the person grants and can revoke.
+The host enforces every rule
 (`crates/mandara-plugins/src/extension.rs` for the policy,
 `crates/mandara-ui/src/plugins/external/brokers.rs` for the services); a
 new service is a new capability with its operations, a second check in the
@@ -544,7 +551,7 @@ an end-to-end test in `crates/mandara-plugins/tests/extension.rs`.
 rustup target add wasm32-wasip2
 cargo build --release --target wasm32-wasip2
 # copy plugin.toml, locales/, icons and the .wasm (as plugin.wasm) to
-# ~/.local/share/mandara/plugins-dev/<id>/ — it hot-reloads
+# ~/.local/share/mandara/plugins-dev/<id>/: it hot-reloads
 ```
 
 **AI agents: the design and quality standard is mandatory.** Every plugin
@@ -555,9 +562,10 @@ in PLUGINS.md, with no exceptions:
   weight and tone; a title over plain text lines is a placeholder, not a
   design. Use tones, a small named spacing scale and a designed view for
   every loading, empty and error state.
-- **Polished in passes.** Structure, visual (light and dark), pixel, resources, code. Look at real sandbox screenshots of every
-  surface after each pass, and run every pass again whenever one changes
-  something. Never report polish you didn't look at.
+- **Polished in passes.** Structure, visual (light and dark), pixel,
+  resources, code. Look at real sandbox screenshots of every surface after
+  each pass, and run every pass again whenever one changes something.
+  Never report polish you didn't look at.
 - **Extremely light.** WebAssembly memory never shrinks, so keep peaks
   small and every collection bounded; compute on change, not per render;
   use the longest `refresh-ms` that works; few dependencies and a small
@@ -570,26 +578,26 @@ in PLUGINS.md, with no exceptions:
 When you hand the plugin over, say which passes ran, what each one fixed,
 and the measured `plugin.wasm` size.
 
-Start from [`plugins/examples/moon-phase`](plugins/examples/moon-phase). Studio →
-Plugins → Develop (`mandara studio plugins --tab develop`) shows your
-folders, the contract of your build and a validator. Publishing is a
+Start from [`plugins/examples/moon-phase`](plugins/examples/moon-phase).
+Studio → Plugins → Develop (`mandara studio plugins --tab develop`) shows
+your folders, the contract of your build and a validator. Publishing is a
 public GitHub repository with the `mandara-plugin` topic and a release
 asset named `<id>.mandara.tar.gz`.
 
 **Before you publish: compliance check.** Installs and updates run
-`mandara_plugins::vet` on every release, and a failing one is refused
-(the user can still install it anyway; the warning stays on that version
-only). Run it yourself with `mandara msg plugins vet <dir>` (JSON verdict).
-It sorts failures into three classes: **Broken** (bad manifest, missing or
+`mandara_plugins::vet` on every release, and a failing one is refused (the
+user can still install it anyway; the warning stays on that version only).
+Run it yourself with `mandara msg plugins vet <dir>` (JSON verdict). It
+sorts failures into three classes: **Broken** (bad manifest, missing or
 non-component `plugin.wasm`, a trap or time-budget overrun in `init` or a
 render), **Malicious** (poses as a built-in id or name, imports beyond the
 plugin world and the empty WASI, or queues commands before any user event)
 and **Placeholder** (the unchanged template or example, or views that show
-nothing). Its tests use the fixture in `crates/mandara-plugins/tests/data/vet`.
+nothing). Its tests use the fixture in
+`crates/mandara-plugins/tests/data/vet`.
 
-Everything else (the API, views,
-settings, permissions, translations, releases and updates) is in
-**[PLUGINS.md](PLUGINS.md)**.
+Everything else (the API, views, settings, permissions, translations,
+releases and updates) is in **[PLUGINS.md](PLUGINS.md)**.
 
 ## Keep the docs in sync
 
@@ -612,68 +620,67 @@ Every user-facing change updates its docs in the same change:
 
 ### Writing docs for people
 
-Docs are written for people first. Agent instructions live in this
-file; everything under `docs/` and the front page should read like a
-person wrote it for another person.
+Docs are written for people first. Agent instructions live in this file;
+everything under `docs/` and the front page should read like a person
+wrote it for another person.
 
 - Address the reader as "you" in user guides. Say "we" only for a
   decision the project actually made.
-- First sentence of a section makes the point, or gives the command.
+- The first sentence of a section makes the point, or gives the command.
   No sentence that only announces the topic.
-- One idea per sentence. Short sentences are fine. Split any sentence
-  a reader has to reread.
-- Bold is for UI labels and code identifiers. A bullet starts with
-  bold only when the text after it adds information the label does
-  not already say.
-- Lists hold parallel items. Prose holds reasons, sequences, and
+- One idea per sentence. Short sentences are fine. Split any sentence a
+  reader has to reread.
+- Bold is for UI labels and code identifiers. A bullet starts with bold
+  only when the text after it adds information the label does not
+  already say.
+- Lists hold parallel items. Prose holds reasons, sequences and
   arguments. Tables hold tabular data only.
-- State counts in one place, or with a date. Plugin, compositor, and
+- State counts in one place, or with a date. Plugin, compositor and
   language counts are checked by `xtask/src/count_drift_tests.rs`
-  against the catalog, drivers, and locale files. Do not restate a
-  count from memory in a new page.
-- Keep em dashes rare in user docs. Use a full stop or a comma.
-  Numeric ranges keep their en dash.
-- Internal audits (`docs/architecture/`, dated baselines) are
-  snapshots. Say so on the page, and re-measure before quoting their
-  numbers as current.
+  against the catalog, drivers and locale files. Do not restate a count
+  from memory in a new page.
+- Keep em dashes rare in user docs. Use a full stop or a comma. Numeric
+  ranges keep their en dash.
+- Internal audits (`docs/architecture/`, dated baselines) are snapshots.
+  Say so on the page, and re-measure before quoting their numbers as
+  current.
 - Changelog entries under `## Unreleased` say what changed in one to
-  three sentences, in plain words. Name the change people will see,
-  not every plugin it touched.
+  three sentences, in plain words. Name the change people will see, not
+  every plugin it touched.
 
 ## Commits and pull requests
 
 - Write [Conventional Commits](https://www.conventionalcommits.org):
   `fix:`, `feat:`, `perf:`, `refactor:`, `docs:`…, with `!` or a
-  `BREAKING CHANGE:` footer for breaking changes. The release tooling reads
-  them to pick each component's version bump (see
+  `BREAKING CHANGE:` footer for breaking changes. The release tooling
+  reads them to pick each component's version bump (see
   [docs/releasing.md](docs/releasing.md)).
-- Write the body as bullets, at most five lines: what changed,
-  why where the diff cannot show it, and breaking changes or config
-  compatibility. No paragraphs narrating the diff, and no test log:
-  verification belongs in the pull request, not the message.
-- Commit when the task is finished, and commit by feature. A feature,
-  fix or refactor is one commit with one subject naming the outcome,
-  however many files it touches. Put the code, tests, docs,
-  translations and changelog for that outcome in the same commit. Do
-  not commit every small edit, file or sub-step on its own, and do not
-  make WIP or checkpoint commits unless the user asks for one. If
-  several commits only make sense together, they are one feature.
-- While the branch is still local, fold follow-up fixes into the
-  feature's commit (amend it, or squash fixups before pushing) instead
-  of stacking a new commit on top. Once a commit has been pushed or
-  shared, leave the history alone.
+- Write the body as bullets, at most five lines: what changed, why where
+  the diff cannot show it, and breaking changes or config compatibility.
+  No paragraphs narrating the diff, and no test log: verification belongs
+  in the pull request, not the message.
+- Commit when the task is finished, and commit by feature. A feature, fix
+  or refactor is one commit with one subject naming the outcome, however
+  many files it touches. Put the code, tests, docs, translations and
+  changelog for that outcome in the same commit. Do not commit every small
+  edit, file or sub-step on its own, and do not make WIP or checkpoint
+  commits unless the user asks for one. If several commits only make
+  sense together, they are one feature.
+- While the branch is still local, fold follow-up fixes into the feature's
+  commit (amend it, or squash fixups before pushing) instead of stacking
+  a new commit on top. Once a commit has been pushed or shared, leave the
+  history alone.
 - Stage only the files that belong to the feature being committed.
   Unrelated working-tree changes stay out of the commit.
 - Don't bump versions or edit `versions.toml` by hand: on every push to
   `main` the Release workflow runs `cargo xtask bump`, commits
   `chore(release): …` with tags, and publishes a release when the shell's
   version changed.
-- Before opening a pull request, run the workspace-wide final pass
-  once: `cargo check --workspace --all-targets` and
-  `cargo test --workspace`, and look at `cargo clippy --workspace
-  --all-targets`. CI runs the same on x86_64 and aarch64, builds the
-  example plugins, checks the alternative allocators and dry-runs the
-  installer.
+- Before opening a pull request, run the workspace-wide final pass once:
+  `cargo check --workspace --all-targets` and `cargo test --workspace`,
+  and look at `cargo clippy --workspace --all-targets`. CI runs the same on
+  x86_64 and aarch64, builds the example plugins, checks the alternative
+  allocators and dry-runs the installer.
 - Keep a pull request to one topic, say how you tested it (sandbox
   commands, screenshots from the sandbox, measurements), and include the
   docs and translations it needs.
