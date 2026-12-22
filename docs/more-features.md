@@ -188,9 +188,11 @@ Screenshot studio captures a region, window or screen, or **All displays** in
 one image with monitor positions and different scales preserved. KWin uses its
 native ScreenShot2 service. You can drag a corner or edge handle of a region
 to resize it, or drag inside it to move it (mouse or finger). A press outside
-starts a new one. Capture tools also offer arrows, boxes and circles; copy,
-save or clipboard-only; **copy text (OCR)**, offline and pure Rust
-(PP-OCRv5); and **screen recording** (below). In **Window** mode you can
+starts a new one. Capture tools also offer arrows, boxes and circles, and **pixelate or
+blur** over anything private (the preview shows the real effect, and it is
+baked into the copied and saved image); copy, save or clipboard-only;
+**copy text (OCR)**, offline and pure Rust (PP-OCRv5); and **screen
+recording** (below). In **Window** mode you can
 include several windows in one capture. Click each window to select it.
 Click again to deselect it. Press Enter, or choose Copy or Save, when the
 set is right. Gaps between the selected windows are transparent in PNG.

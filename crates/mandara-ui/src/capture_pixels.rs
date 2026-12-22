@@ -29,6 +29,43 @@ pub(crate) fn crop_bounds(capture: &Capture, (x, y, w, h): (f32, f32, f32, f32))
     (x0, y0, (x1 - x0).max(1), (y1 - y0).max(1))
 }
 
+/// Longest edge of a redaction preview bitmap: the effect only has to read
+/// at screen size, and a full-output copy would hold tens of MB per shape.
+pub(crate) const REDACTION_PREVIEW_EDGE: u32 = 512;
+
+/// [`crop`], sampled down to at most [`REDACTION_PREVIEW_EDGE`] on its
+/// longest edge (nearest neighbour: the preview is stretched back over the
+/// rectangle).
+pub(crate) fn preview_crop(capture: &Capture, bgra: &[u8], rect: (f32, f32, f32, f32)) -> image::RgbaImage {
+    let (x0, y0, width, height) = crop_bounds(capture, rect);
+    let step = width.max(height).div_ceil(REDACTION_PREVIEW_EDGE).max(1);
+    let mut result = image::RgbaImage::new(width.div_ceil(step), height.div_ceil(step));
+    if capture.width == 0 || capture.height == 0 {
+        return result;
+    }
+    let stride = capture.width as usize * CHANNELS;
+    for (dx, dy, target) in result.enumerate_pixels_mut() {
+        let source_x = (x0 + dx * step).min(capture.width - 1) as usize;
+        let source_y = (y0 + dy * step).min(capture.height - 1) as usize;
+        if let Some(source) = bgra.get(source_y * stride + source_x * CHANNELS..).and_then(|s| s.get(..CHANNELS)) {
+            *target = image::Rgba([source[2], source[1], source[0], source[3]]);
+        }
+    }
+    result
+}
+
+/// A GPUI image from straight RGBA (its frames are BGRA): `None` only when
+/// the buffer does not match its size, which callers never build.
+pub(crate) fn render_image(rgba: image::RgbaImage) -> Option<Arc<RenderImage>> {
+    let (width, height) = rgba.dimensions();
+    let mut pixels = rgba.into_raw();
+    for pixel in pixels.as_chunks_mut::<CHANNELS>().0 {
+        pixel.swap(0, 2);
+    }
+    let buffer = image::RgbaImage::from_raw(width, height, pixels)?;
+    Some(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(buffer)])))
+}
+
 /// Crop an output-local logical rectangle from frozen BGRA into straight RGBA.
 /// Only the selected pixels are copied, including at fractional output scales.
 pub(crate) fn crop(capture: &Capture, bgra: &[u8], rect: (f32, f32, f32, f32)) -> image::RgbaImage {
@@ -67,6 +104,27 @@ mod tests {
         assert_eq!(selected, reference);
         assert_eq!(crop(&capture, frozen.as_bytes(0).unwrap(), (-10.0, -10.0, 20.0, 20.0)).dimensions(), (15, 15));
         assert_eq!(crop(&capture, frozen.as_bytes(0).unwrap(), (100.0, 50.0, 20.0, 20.0)).get_pixel(0, 0).0, [0; CHANNELS]);
+    }
+
+    #[test]
+    fn redaction_previews_are_capped_and_sample_the_frozen_frame() {
+        let capture = Capture { output: String::new(), logical: (0, 0, 1000, 500), width: 2000, height: 1000, rgba: Vec::new() };
+        let mut bgra = vec![0u8; 2000 * 1000 * CHANNELS];
+        // BGRA at a source pixel aligned with the sampling step (2000 / 512 → 4).
+        bgra[(20 * 2000 + 8) * CHANNELS..][..CHANNELS].copy_from_slice(&[1, 2, 3, 4]);
+        let preview = preview_crop(&capture, &bgra, (0.0, 0.0, 1000.0, 500.0));
+        assert_eq!(preview.dimensions(), (500, 250), "capped to the preview edge, aspect kept");
+        assert_eq!(preview.get_pixel(2, 5).0, [3, 2, 1, 4], "sampled source pixel, swapped to RGBA");
+        assert_eq!(preview.get_pixel(0, 0).0, [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn render_images_take_straight_rgba_and_store_bgra() {
+        let rgba = image::RgbaImage::from_raw(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 128]).unwrap();
+        let render = render_image(rgba).unwrap();
+        assert_eq!(render.as_bytes(0).unwrap(), &[0, 0, 255, 255, 0, 255, 0, 128]);
+        assert_eq!(render.size(0).width.0, 2);
+        assert_eq!(render.size(0).height.0, 1);
     }
 
     /// Reject malformed frame lengths without taking ownership of the caller's pixels.

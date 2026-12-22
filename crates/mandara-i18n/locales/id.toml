@@ -1762,7 +1762,7 @@
 "Drag the photo to position it." = "Seret foto untuk mengatur posisinya."
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Seret untuk memilih area yang direkam · Enter untuk mulai · Esc untuk membatalkan"
 "Drag to reorder. Running apps you keep from the dock's right-click menu show up here too." = "Seret untuk mengurutkan ulang. Aplikasi berjalan yang Anda pertahankan dari menu klik kanan dok juga muncul di sini."
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Seret untuk memilih · A panah · B kotak · C lingkaran · Ctrl+C salin · Ctrl+S simpan · Ctrl+T teks · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Seret untuk memilih · A panah · B kotak · C lingkaran · P pikselasi · H kaburkan · Ctrl+C salin · Ctrl+S simpan · Ctrl+T teks · {enter}"
 "Draw no drop shadow" = "Tanpa bayangan jatuh"
 "Draw the wallpaper" = "Gambar wallpaper"
 "Draws the cursor in software: fixes an invisible or flickering cursor on some GPUs (Hyprland, Umbriel)" = "Menggambar kursor secara perangkat lunak: memperbaiki kursor yang tak terlihat atau berkedip pada sebagian GPU (Hyprland, Umbriel)"

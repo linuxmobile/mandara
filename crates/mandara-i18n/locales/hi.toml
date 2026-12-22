@@ -320,7 +320,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "एनोटेट करने के लिए चयन के अंदर ड्रैग करें · Ctrl+Z पूर्ववत करें · {enter}"
 "Drag sideways to dismiss" = "हटाने के लिए किनारे की ओर खींचें"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "रिकॉर्ड करने का क्षेत्र चुनने के लिए ड्रैग करें · शुरू करने के लिए Enter · रद्द करने के लिए Esc"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "चुनने के लिए ड्रैग करें · A तीर · B बॉक्स · C वृत्त · Ctrl+C कॉपी · Ctrl+S सेव · Ctrl+T टेक्स्ट · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "चुनने के लिए ड्रैग करें · A तीर · B बॉक्स · C वृत्त · P पिक्सेलाइट · H धुंधला · Ctrl+C कॉपी · Ctrl+S सेव · Ctrl+T टेक्स्ट · {enter}"
 "Draw the wallpaper" = "वॉलपेपर दिखाएं"
 "Draw window decorations" = "विंडो की सजावट बनाएँ"
 "Drizzle" = "बूंदाबांदी"

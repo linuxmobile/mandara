@@ -1762,7 +1762,7 @@
 "Drag the photo to position it." = "사진을 드래그하여 위치를 조정하세요."
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "드래그하여 녹화할 영역 선택 · Enter 시작 · Esc 취소"
 "Drag to reorder. Running apps you keep from the dock's right-click menu show up here too." = "드래그하여 순서를 바꾸세요. Dock의 오른쪽 클릭 메뉴에서 유지한 실행 중인 앱도 여기에 표시됩니다."
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "드래그하여 선택 · A 화살표 · B 상자 · C 원 · Ctrl+C 복사 · Ctrl+S 저장 · Ctrl+T 텍스트 · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "드래그하여 선택 · A 화살표 · B 상자 · C 원 · P 픽셀화 · H 흐림 · Ctrl+C 복사 · Ctrl+S 저장 · Ctrl+T 텍스트 · {enter}"
 "Draw no drop shadow" = "그림자 표시 안 함"
 "Draw the wallpaper" = "배경화면 그리기"
 "Draws the cursor in software: fixes an invisible or flickering cursor on some GPUs (Hyprland, Umbriel)" = "커서를 소프트웨어로 그립니다. 일부 GPU에서 커서가 보이지 않거나 깜박이는 문제를 해결합니다(Hyprland, Umbriel)"

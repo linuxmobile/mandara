@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "Arraste dentro da seleção para anotar · Ctrl+Z desfazer · {enter}"
 "Drag sideways to dismiss" = "Arraste para o lado para dispensar"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Arraste para escolher a área da gravação · Enter inicia · Esc cancela"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Arraste para selecionar · A seta · B caixa · C círculo · Ctrl+C copiar · Ctrl+S salvar · Ctrl+T texto · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Arraste para selecionar · A seta · B caixa · C círculo · P pixelizar · H desfocar · Ctrl+C copiar · Ctrl+S salvar · Ctrl+T texto · {enter}"
 "Draw the wallpaper" = "Desenhar o papel de parede"
 "Draw window decorations" = "Desenhar as decorações das janelas"
 "Drizzle" = "Garoa"

@@ -226,8 +226,10 @@ pub struct Annotation {
     pub kind: AnnotationKind,
     pub from: (f32, f32),
     pub to: (f32, f32),
-    /// Straight (non-premultiplied) RGBA.
+    /// Straight (non-premultiplied) RGBA (drawn shapes only).
     pub color: [u8; 4],
+    /// Stroke width of a drawn shape; the block size of a pixelate or the
+    /// blur radius, in pixels.
     pub width: f32,
 }
 
@@ -236,6 +238,15 @@ pub enum AnnotationKind {
     Arrow,
     Rect,
     Ellipse,
+    Blur,
+    Pixelate,
+}
+
+impl AnnotationKind {
+    /// Redactions rewrite the pixels under the shape instead of stroking it.
+    pub fn is_redaction(self) -> bool {
+        matches!(self, Self::Blur | Self::Pixelate)
+    }
 }
 
 /// The arrowhead's two barb end points for an arrow `from → to`.
@@ -251,15 +262,19 @@ pub fn arrow_barbs(from: (f32, f32), to: (f32, f32), width: f32) -> [(f32, f32);
 }
 
 /// Rasterizes `shapes` onto `img` (anti-aliased, round caps and joins).
+/// Redactions rewrite the pixels under them in place; drawn shapes go over.
 pub fn annotate(img: &mut image::RgbaImage, shapes: &[Annotation]) {
     use tiny_skia::{LineCap, LineJoin, Paint, PathBuilder, PixmapMut, Rect, Stroke, Transform};
-    if shapes.is_empty() {
+    for s in shapes.iter().filter(|s| s.kind.is_redaction()) {
+        redact_rect(img, *s);
+    }
+    if !shapes.iter().any(|s| !s.kind.is_redaction()) {
         return;
     }
     let (w, h) = img.dimensions();
     // Opaque screenshots: straight RGBA equals premultiplied.
     let Some(mut pixmap) = PixmapMut::from_bytes(img.as_mut(), w, h) else { return };
-    for s in shapes {
+    for s in shapes.iter().filter(|s| !s.kind.is_redaction()) {
         let mut pb = PathBuilder::new();
         let (x0, y0, x1, y1) = (s.from.0.min(s.to.0), s.from.1.min(s.to.1), s.from.0.max(s.to.0), s.from.1.max(s.to.1));
         match s.kind {
@@ -281,6 +296,8 @@ pub fn annotate(img: &mut image::RgbaImage, shapes: &[Annotation]) {
                     pb.push_oval(r);
                 }
             }
+            // Applied to the pixels before the pixmap was taken.
+            AnnotationKind::Blur | AnnotationKind::Pixelate => continue,
         }
         let Some(path) = pb.finish() else { continue };
         let mut paint = Paint::default();
@@ -289,6 +306,117 @@ pub fn annotate(img: &mut image::RgbaImage, shapes: &[Annotation]) {
         paint.anti_alias = true;
         let stroke = Stroke { width: s.width, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Stroke::default() };
         pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+    }
+}
+
+/// Rewrites the whole of `img` as one redaction of `size` pixels: the block
+/// of a pixelate, the radius of a blur. Other kinds are ignored. The
+/// snipping tool's live preview uses it on the shape's crop.
+pub fn redact(img: &mut image::RgbaImage, kind: AnnotationKind, size: f32) {
+    let size = size.round().max(1.0) as u32;
+    match kind {
+        AnnotationKind::Pixelate => pixelate(img, size),
+        AnnotationKind::Blur => blur(img, size),
+        _ => {}
+    }
+}
+
+/// [`redact`] over the rectangle of one shape, clamped to the image.
+fn redact_rect(img: &mut image::RgbaImage, s: Annotation) {
+    let (w, h) = img.dimensions();
+    let (x0, y0) = (s.from.0.min(s.to.0).floor().clamp(0.0, w as f32) as u32, s.from.1.min(s.to.1).floor().clamp(0.0, h as f32) as u32);
+    let (x1, y1) = (s.from.0.max(s.to.0).ceil().clamp(0.0, w as f32) as u32, s.from.1.max(s.to.1).ceil().clamp(0.0, h as f32) as u32);
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let mut region = image::imageops::crop_imm(img, x0, y0, x1 - x0, y1 - y0).to_image();
+    redact(&mut region, s.kind, s.width);
+    image::imageops::replace(img, &region, i64::from(x0), i64::from(y0));
+}
+
+/// Averages `block` × `block` cells (edge cells keep their smaller size).
+fn pixelate(img: &mut image::RgbaImage, block: u32) {
+    let (w, h) = img.dimensions();
+    let step = block.max(1);
+    for y in (0..h).step_by(step as usize) {
+        for x in (0..w).step_by(step as usize) {
+            let (bw, bh) = (step.min(w - x), step.min(h - y));
+            let mut sum = [0u64; 4];
+            for py in y..y + bh {
+                for px in x..x + bw {
+                    let p = img.get_pixel(px, py).0;
+                    for c in 0..4 {
+                        sum[c] += u64::from(p[c]);
+                    }
+                }
+            }
+            let n = u64::from(bw) * u64::from(bh);
+            let average = image::Rgba([0, 1, 2, 3].map(|c| (sum[c] / n) as u8));
+            for py in y..y + bh {
+                for px in x..x + bw {
+                    img.put_pixel(px, py, average);
+                }
+            }
+        }
+    }
+}
+
+/// Three box-blur passes each way: a gaussian to the eye, and text under it
+/// cannot be read back.
+fn blur(img: &mut image::RgbaImage, radius: u32) {
+    let (w, h) = img.dimensions();
+    if w == 0 || h == 0 {
+        return;
+    }
+    let r = i64::from(radius.max(1));
+    let mut source = img.clone();
+    let mut target = image::RgbaImage::new(w, h);
+    for _ in 0..3 {
+        box_blur(&source, &mut target, r);
+        std::mem::swap(&mut source, &mut target);
+    }
+    *img = source;
+}
+
+/// One separable moving average of `2r+1` pixels (edges repeated),
+/// horizontal then vertical: O(width × height), whatever the radius.
+fn box_blur(src: &image::RgbaImage, out: &mut image::RgbaImage, r: i64) {
+    let (w, h) = src.dimensions();
+    let n = (2 * r + 1) as u32;
+    let last_x = w as i64 - 1;
+    let last_y = h as i64 - 1;
+    let mut rows = image::RgbaImage::new(w, h);
+    for y in 0..h {
+        let mut sum = [0u32; 4];
+        for dx in -r..=r {
+            let p = src.get_pixel(dx.clamp(0, last_x) as u32, y).0;
+            for c in 0..4 {
+                sum[c] += u32::from(p[c]);
+            }
+        }
+        for x in 0..w {
+            rows.put_pixel(x, y, image::Rgba([0, 1, 2, 3].map(|c| (sum[c] / n) as u8)));
+            let (gone, added) = (src.get_pixel((x as i64 - r).clamp(0, last_x) as u32, y).0, src.get_pixel((x as i64 + 1 + r).clamp(0, last_x) as u32, y).0);
+            for c in 0..4 {
+                sum[c] = sum[c] - u32::from(gone[c]) + u32::from(added[c]);
+            }
+        }
+    }
+    for x in 0..w {
+        let mut sum = [0u32; 4];
+        for dy in -r..=r {
+            let p = rows.get_pixel(x, dy.clamp(0, last_y) as u32).0;
+            for c in 0..4 {
+                sum[c] += u32::from(p[c]);
+            }
+        }
+        for y in 0..h {
+            out.put_pixel(x, y, image::Rgba([0, 1, 2, 3].map(|c| (sum[c] / n) as u8)));
+            let (gone, added) = (rows.get_pixel(x, (y as i64 - r).clamp(0, last_y) as u32).0, rows.get_pixel(x, (y as i64 + 1 + r).clamp(0, last_y) as u32).0);
+            for c in 0..4 {
+                sum[c] = sum[c] - u32::from(gone[c]) + u32::from(added[c]);
+            }
+        }
     }
 }
 
@@ -312,5 +440,56 @@ mod annotate_tests {
         let [a, b] = arrow_barbs((0.0, 0.0), (100.0, 0.0), 4.0);
         assert!(a.0 < 100.0 && b.0 < 100.0);
         assert!((a.1 + b.1).abs() < 1e-3, "symmetric");
+    }
+
+    /// A black/white edge, so an effect that mixes pixels is visible.
+    fn edge(width: u32, height: u32) -> image::RgbaImage {
+        image::RgbaImage::from_fn(width, height, |x, _| if x < width / 2 { image::Rgba([0, 0, 0, 255]) } else { image::Rgba([255, 255, 255, 255]) })
+    }
+
+    #[test]
+    fn pixelate_averages_its_blocks_and_ignores_the_ink() {
+        let mut img = edge(20, 10);
+        annotate(&mut img, &[Annotation { kind: AnnotationKind::Pixelate, from: (0.0, 0.0), to: (20.0, 10.0), color: [255, 0, 0, 255], width: 4.0 }]);
+        // The block across the edge is one colour: its black and white halves averaged.
+        assert_eq!(img.get_pixel(0, 0).0, [0, 0, 0, 255]);
+        assert_eq!(img.get_pixel(8, 0), img.get_pixel(11, 9));
+        assert_eq!(img.get_pixel(8, 0).0, [127, 127, 127, 255]);
+        assert_eq!(img.get_pixel(12, 0).0, [255, 255, 255, 255]);
+        assert!(img.pixels().all(|p| p.0[0] == p.0[1] && p.0[1] == p.0[2]), "the ink colour is never drawn");
+    }
+
+    #[test]
+    fn blur_softens_inside_the_shape_only() {
+        let mut img = edge(40, 20);
+        annotate(&mut img, &[Annotation { kind: AnnotationKind::Blur, from: (10.0, 0.0), to: (30.0, 20.0), color: [255, 0, 0, 255], width: 6.0 }]);
+        assert_eq!(img.get_pixel(5, 10).0, [0, 0, 0, 255], "outside stays sharp");
+        assert_eq!(img.get_pixel(35, 10).0, [255, 255, 255, 255], "outside stays sharp");
+        let across = img.get_pixel(20, 10).0[0];
+        assert!(across > 20 && across < 235, "the edge is blended, not moved: {across}");
+    }
+
+    #[test]
+    fn redactions_stay_inside_the_image_and_keep_drawn_shapes_on_top() {
+        let mut img = image::RgbaImage::from_pixel(30, 30, image::Rgba([10, 20, 30, 255]));
+        annotate(
+            &mut img,
+            &[
+                // Past the edges: clamped, never a panic.
+                Annotation { kind: AnnotationKind::Blur, from: (-20.0, -20.0), to: (15.0, 15.0), color: [0; 4], width: 4.0 },
+                Annotation { kind: AnnotationKind::Rect, from: (5.0, 5.0), to: (25.0, 25.0), color: [255, 0, 0, 255], width: 2.0 },
+            ],
+        );
+        assert!(img.pixels().any(|p| p.0[0] > 200 && p.0[1] < 60), "the rectangle is drawn after the blur");
+        assert_eq!(img.get_pixel(29, 29).0, [10, 20, 30, 255], "far pixels keep their colour");
+    }
+
+    #[test]
+    fn redact_works_on_a_standalone_image_for_previews() {
+        let mut img = edge(16, 8);
+        // One block over the whole edge: half black, half white.
+        redact(&mut img, AnnotationKind::Pixelate, 16.0);
+        assert_eq!(img.get_pixel(0, 0).0, [127, 127, 127, 255]);
+        assert_eq!(img.get_pixel(15, 0).0, [127, 127, 127, 255]);
     }
 }

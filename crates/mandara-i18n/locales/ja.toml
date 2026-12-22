@@ -320,7 +320,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "選択範囲内をドラッグして注釈 · Ctrl+Z 取り消し · {enter}"
 "Drag sideways to dismiss" = "横にドラッグして閉じます"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "ドラッグで録画範囲を選択 · Enter で開始 · Esc でキャンセル"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "ドラッグで選択 · A 矢印 · B 四角 · C 円 · Ctrl+C コピー · Ctrl+S 保存 · Ctrl+T テキスト · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "ドラッグで選択 · A 矢印 · B 四角 · C 円 · P ピクセル化 · H ぼかし · Ctrl+C コピー · Ctrl+S 保存 · Ctrl+T テキスト · {enter}"
 "Draw the wallpaper" = "壁紙を描画"
 "Draw window decorations" = "ウィンドウ装飾を描く"
 "Drizzle" = "霧雨"

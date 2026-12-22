@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "వ్యాఖ్యానానికి ఎంపిక లోపల లాగండి · Ctrl+Z రద్దు · {enter}"
 "Drag sideways to dismiss" = "తీసివేయడానికి పక్కకు లాగండి"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "రికార్డ్ ప్రాంతం ఎంచుకోవడానికి లాగండి · మొదలుపెట్టడానికి Enter · రద్దుకు Esc"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "ఎంచుకోవడానికి లాగండి · A బాణం · B పెట్టె · C వృత్తం · Ctrl+C కాపీ · Ctrl+S భద్రం · Ctrl+T వచనం · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "ఎంచుకోవడానికి లాగండి · A బాణం · B పెట్టె · C వృత్తం · P పిక్సలేట్ · H బ్లర్ · Ctrl+C కాపీ · Ctrl+S భద్రం · Ctrl+T వచనం · {enter}"
 "Draw the wallpaper" = "వాల్‌పేపర్‌ను గీయండి"
 "Draw window decorations" = "విండో అలంకరణలు గీయండి"
 "Drizzle" = "చినుకులు"

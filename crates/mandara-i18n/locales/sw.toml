@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "Buruta ndani ya uteuzi ili kuchora · Ctrl+Z tendua · {enter}"
 "Drag sideways to dismiss" = "Buruta kando ili kuondoa"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Buruta kuchagua eneo la kurekodi · Enter kuanza · Esc kughairi"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Buruta kuchagua · A mshale · B kisanduku · C duara · Ctrl+C nakili · Ctrl+S hifadhi · Ctrl+T maandishi · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Buruta kuchagua · A mshale · B kisanduku · C duara · P pikseli · H fifisha · Ctrl+C nakili · Ctrl+S hifadhi · Ctrl+T maandishi · {enter}"
 "Draw the wallpaper" = "Chora pazia"
 "Draw window decorations" = "Chora mapambo ya madirisha"
 "Drizzle" = "Rasharasha"

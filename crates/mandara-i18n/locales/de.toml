@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "In der Auswahl ziehen zum Beschriften · Ctrl+Z rückgängig · {enter}"
 "Drag sideways to dismiss" = "Zum Verwerfen zur Seite ziehen"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Ziehen, um den Aufnahmebereich zu wählen · Enter zum Starten · Esc zum Abbrechen"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Ziehen zum Auswählen · A Pfeil · B Rechteck · C Kreis · Ctrl+C kopieren · Ctrl+S speichern · Ctrl+T Text · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Ziehen zum Auswählen · A Pfeil · B Rechteck · C Kreis · P verpixeln · H weichzeichnen · Ctrl+C kopieren · Ctrl+S speichern · Ctrl+T Text · {enter}"
 "Draw the wallpaper" = "Hintergrund zeichnen"
 "Draw window decorations" = "Fensterdekorationen zeichnen"
 "Drizzle" = "Nieselregen"

@@ -65,6 +65,12 @@ enum Tool {
 const INKS: [[u8; 4]; 4] = [[255, 69, 58, 255], [255, 204, 0, 255], [10, 132, 255, 255], [255, 255, 255, 255]];
 /// Stroke width in logical pixels.
 const INK_WIDTH: f32 = 3.5;
+/// Redaction block / blur radius in logical pixels (carried in the
+/// annotation's `width`, which scales with the output like a stroke).
+const REDACT_WIDTH: f32 = 12.0;
+/// Outline of a redaction shape: thin, since the redacted pixels are the
+/// point and a 12 px stroke would cover them.
+const REDACT_OUTLINE_PX: f32 = 1.5;
 /// Highest scrim over the frozen screen.
 const DIM_MAX: f32 = 0.8;
 /// Selection outline width bounds, logical px.
@@ -205,6 +211,9 @@ pub struct SnipView {
     ink: [u8; 4],
     /// Annotations in overlay (logical) coordinates.
     shapes: Vec<Annotation>,
+    /// Redaction previews by shape index: the affected pixels, already
+    /// blurred or pixelated, drawn over the frozen frame.
+    redactions: std::collections::HashMap<usize, Arc<RenderImage>>,
     draft: Option<Annotation>,
     /// Record a video of the chosen area instead of taking a screenshot.
     record: bool,
@@ -305,6 +314,7 @@ impl SnipView {
             tool: Tool::Select,
             ink: INKS[0],
             shapes: Vec::new(),
+            redactions: std::collections::HashMap::new(),
             draft: None,
             record,
             save: shot.save,
@@ -367,7 +377,8 @@ impl SnipView {
                 let Tool::Draw(kind) = self.tool else { return };
                 let r = self.selection.unwrap_or(Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 });
                 let p = (p.0.clamp(r.x, r.x + r.w), p.1.clamp(r.y, r.y + r.h));
-                self.draft = Some(Annotation { kind, from: p, to: p, color: self.ink, width: INK_WIDTH });
+                let width = if kind.is_redaction() { REDACT_WIDTH } else { INK_WIDTH };
+                self.draft = Some(Annotation { kind, from: p, to: p, color: self.ink, width });
             }
             SnipMode::Region => {
                 let reach = if touch { grab::GRIP_TOUCH_PX } else { grab::GRIP_MOUSE_PX };
@@ -415,7 +426,9 @@ impl SnipView {
         if let Some(d) = self.draft.take() {
             // Ignore accidental clicks.
             if (d.to.0 - d.from.0).abs() + (d.to.1 - d.from.1).abs() > 6.0 {
+                let index = self.shapes.len();
                 self.shapes.push(d);
+                self.queue_redaction_preview(index, cx);
             }
         } else if let Some(drag) = drag {
             let done = drag.release(self.selection);
@@ -423,6 +436,7 @@ impl SnipView {
             if done.fresh {
                 // A new region starts a clean canvas.
                 self.shapes.clear();
+                self.redactions.clear();
                 if self.mode == SnipMode::Region && self.shot.capture_on_release && self.candidate().is_some() {
                     self.confirm(cx);
                 }
@@ -440,6 +454,41 @@ impl SnipView {
             self.selection = drag.cancel();
         }
         cx.notify();
+    }
+
+    /// Drops the last shape (and its redaction preview, which is keyed by
+    /// the index the shape had).
+    fn undo(&mut self) {
+        self.shapes.pop();
+        self.redactions.remove(&self.shapes.len());
+    }
+
+    /// Decodes the pixels under a just-added redaction off the UI thread,
+    /// applies the effect, and shows it in place of the frozen frame there.
+    fn queue_redaction_preview(&self, index: usize, cx: &mut Context<Self>) {
+        let Some(shape) = self.shapes.get(index).copied().filter(|s| s.kind.is_redaction()) else { return };
+        let frozen = self.frozen.clone();
+        let capture = self.capture.clone();
+        let task = cx.background_executor().spawn(async move {
+            let bytes = frozen.as_bytes(0)?;
+            let rect = (shape.from.0.min(shape.to.0), shape.from.1.min(shape.to.1), (shape.to.0 - shape.from.0).abs(), (shape.to.1 - shape.from.1).abs());
+            let mut region = crate::capture_pixels::preview_crop(&capture, bytes, rect);
+            // The preview is smaller than the output: the effect scales with it.
+            let size = shape.width * region.width() as f32 / rect.2.max(1.0);
+            mandara_services::screenshot::redact(&mut region, shape.kind, size);
+            crate::capture_pixels::render_image(region)
+        });
+        cx.spawn(async move |this, cx| {
+            let Some(preview) = task.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                // Undone, or replaced, while the pixels were being prepared.
+                if this.shapes.get(index) == Some(&shape) {
+                    this.redactions.insert(index, preview);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// The pointer shape for where it rests (or what it drags).
@@ -831,7 +880,7 @@ impl Render for SnipView {
                 "t" => this.delay(cx),
                 "m" => this.flip_toolbar(cx),
                 "z" if e.keystroke.modifiers.control => {
-                    this.shapes.pop();
+                    this.undo();
                     cx.notify();
                 }
                 "r" => this.set_mode(SnipMode::Region, cx),
@@ -841,6 +890,8 @@ impl Render for SnipView {
                 "a" => this.tool = Tool::Draw(AnnotationKind::Arrow),
                 "b" => this.tool = Tool::Draw(AnnotationKind::Rect),
                 "c" | "o" => this.tool = Tool::Draw(AnnotationKind::Ellipse),
+                "p" => this.tool = Tool::Draw(AnnotationKind::Pixelate),
+                "h" => this.tool = Tool::Draw(AnnotationKind::Blur),
                 _ => {}
             }))
             // Moves, the release and touch drags: `drag_listeners`.
@@ -918,6 +969,22 @@ impl Render for SnipView {
         // A new selection being drawn hides the old one's shapes (they go
         // when it is let go, and come back if it turns out a click).
         let new_drawn = self.drag.as_ref().is_some_and(grab::Drag::drawing_new);
+        // Redaction previews: the real effect over the frozen frame.
+        if !new_drawn {
+            for (&index, preview) in &self.redactions {
+                let Some(s) = self.shapes.get(index) else { continue };
+                let r = Rect::from_points(s.from, s.to);
+                root = root.child(
+                    div()
+                        .absolute()
+                        .left(px(r.x))
+                        .top(px(r.y))
+                        .w(px(r.w))
+                        .h(px(r.h))
+                        .child(img(ImageSource::Render(preview.clone())).size_full().object_fit(ObjectFit::Fill)),
+                );
+            }
+        }
         let mut inked: Vec<Annotation> = if new_drawn { Vec::new() } else { self.shapes.clone() };
         inked.extend(self.draft);
         if !inked.is_empty() {
@@ -928,7 +995,7 @@ impl Render for SnipView {
                         for a in &inked {
                             let [r, g, b, al] = a.color;
                             let color = gpui::Rgba { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: al as f32 / 255.0 };
-                            let mut pb = gpui::PathBuilder::stroke(px(a.width));
+                            let mut pb = gpui::PathBuilder::stroke(px(if a.kind.is_redaction() { REDACT_OUTLINE_PX } else { a.width }));
                             let pt = |p: (f32, f32)| point(px(p.0), px(p.1));
                             let (x0, y0, x1, y1) = (a.from.0.min(a.to.0), a.from.1.min(a.to.1), a.from.0.max(a.to.0), a.from.1.max(a.to.1));
                             match a.kind {
@@ -954,6 +1021,13 @@ impl Render for SnipView {
                                         let q = pt((cx_ + rx * t.cos(), cy_ + ry * t.sin()));
                                         if i == 0 { pb.move_to(q) } else { pb.line_to(q) }
                                     }
+                                }
+                                AnnotationKind::Blur | AnnotationKind::Pixelate => {
+                                    pb.move_to(pt((x0, y0)));
+                                    pb.line_to(pt((x1, y0)));
+                                    pb.line_to(pt((x1, y1)));
+                                    pb.line_to(pt((x0, y1)));
+                                    pb.close();
                                 }
                             }
                             if let Ok(path) = pb.build() {
@@ -1069,6 +1143,8 @@ impl Render for SnipView {
                 .child(tool_btn("tool-arrow", "arrow", Tool::Draw(AnnotationKind::Arrow), cx))
                 .child(tool_btn("tool-rect", "maximize", Tool::Draw(AnnotationKind::Rect), cx))
                 .child(tool_btn("tool-ellipse", "circle", Tool::Draw(AnnotationKind::Ellipse), cx))
+                .child(tool_btn("tool-pixelate", "pixelate", Tool::Draw(AnnotationKind::Pixelate), cx))
+                .child(tool_btn("tool-blur", "blur", Tool::Draw(AnnotationKind::Blur), cx))
                 .child(div().flex().items_center().gap(z(bar::GROUP_GAP)).px(z(bar::INK_PAD)).children(inks))
                 .child(
                     div()
@@ -1083,7 +1159,7 @@ impl Render for SnipView {
                         .child(icon("undo", bar::ICON * ts, if self.shapes.is_empty() { palette.on_surface_variant.with_alpha(0.5) } else { palette.on_surface }))
                         .keep_inside()
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.shapes.pop();
+                            this.undo();
                             cx.notify();
                         })),
                 )
@@ -1166,7 +1242,7 @@ impl Render for SnipView {
             (Some(e), _) => e.to_string().into(),
             (_, SnipMode::Region) if self.record => t("Drag to choose the area to record · Enter to start · Esc to cancel").into(),
             (_, SnipMode::Region) if self.tool != Tool::Select && candidate.is_some() => tf("Drag inside the selection to annotate · Ctrl+Z undo · {enter}", &[("enter", &enter)]).into(),
-            (_, SnipMode::Region) => tf("Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}", &[("enter", &enter)]).into(),
+            (_, SnipMode::Region) => tf("Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}", &[("enter", &enter)]).into(),
             (_, SnipMode::Window) if !self.record => tf("Click windows to select or deselect · {enter}", &[("enter", &enter)]).into(),
             (_, SnipMode::Window) => tf("Click a window to pick it, again to capture · {enter}", &[("enter", &enter)]).into(),
             (_, SnipMode::Screen) => tf("Click anywhere to capture the whole screen · Ctrl+C copy · {enter}", &[("enter", &enter)]).into(),

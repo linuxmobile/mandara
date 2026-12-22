@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "İşaretlemek için seçimin içinde sürükleyin · Ctrl+Z geri al · {enter}"
 "Drag sideways to dismiss" = "Kapatmak için yana sürükleyin"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Kaydedilecek alanı seçmek için sürükleyin · Başlatmak için Enter · İptal için Esc"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Seçmek için sürükleyin · A ok · B kutu · C daire · Ctrl+C kopyala · Ctrl+S kaydet · Ctrl+T metin · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Seçmek için sürükleyin · A ok · B kutu · C daire · P pikselleştir · H bulanıklaştır · Ctrl+C kopyala · Ctrl+S kaydet · Ctrl+T metin · {enter}"
 "Draw the wallpaper" = "Duvar kağıdını çiz"
 "Draw window decorations" = "Pencere süslerini çiz"
 "Drizzle" = "Çisenti"

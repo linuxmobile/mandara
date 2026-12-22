@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "Kéo trong vùng chọn để chú thích · Ctrl+Z hoàn tác · {enter}"
 "Drag sideways to dismiss" = "Kéo sang một bên để đóng"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Kéo để chọn vùng ghi · Enter để bắt đầu · Esc để hủy"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Kéo để chọn · A mũi tên · B hộp · C hình tròn · Ctrl+C sao chép · Ctrl+S lưu · Ctrl+T chữ · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Kéo để chọn · A mũi tên · B hộp · C hình tròn · P điểm ảnh hóa · H làm mờ · Ctrl+C sao chép · Ctrl+S lưu · Ctrl+T chữ · {enter}"
 "Draw the wallpaper" = "Vẽ hình nền"
 "Draw window decorations" = "Vẽ trang trí cửa sổ"
 "Drizzle" = "Mưa phùn"

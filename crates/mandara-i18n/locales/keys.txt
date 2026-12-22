@@ -2191,7 +2191,7 @@ Drag sideways to dismiss
 Drag the photo to position it.
 Drag to choose the area to record · Enter to start · Esc to cancel
 Drag to reorder. Running apps you keep from the dock's right-click menu show up here too.
-Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}
+Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}
 Draw no drop shadow
 Draw the icon theme from your palette with Dux's tiles; the launcher and dock follow it live
 Draw the wallpaper

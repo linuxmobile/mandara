@@ -320,7 +320,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "Arrastra dentro de la selección para anotar · Ctrl+Z deshacer · {enter}"
 "Drag sideways to dismiss" = "Arrastra a un lado para descartar"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Arrastra para elegir el área a grabar · Enter para empezar · Esc para cancelar"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Arrastra para seleccionar · A flecha · B caja · C círculo · Ctrl+C copiar · Ctrl+S guardar · Ctrl+T texto · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Arrastra para seleccionar · A flecha · B caja · C círculo · P pixelar · H desenfocar · Ctrl+C copiar · Ctrl+S guardar · Ctrl+T texto · {enter}"
 "Draw the wallpaper" = "Dibujar el fondo de pantalla"
 "Draw window decorations" = "Dibujar las decoraciones de las ventanas"
 "Drizzle" = "Llovizna"

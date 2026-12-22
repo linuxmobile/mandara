@@ -320,7 +320,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "在选区内拖动以标注 · Ctrl+Z 撤销 · {enter}"
 "Drag sideways to dismiss" = "向侧边拖动以关闭"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "拖动选择录制区域 · Enter 开始 · Esc 取消"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "拖动选择 · A 箭头 · B 矩形 · C 圆形 · Ctrl+C 复制 · Ctrl+S 保存 · Ctrl+T 文字 · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "拖动选择 · A 箭头 · B 矩形 · C 圆形 · P 像素化 · H 模糊 · Ctrl+C 复制 · Ctrl+S 保存 · Ctrl+T 文字 · {enter}"
 "Draw the wallpaper" = "绘制壁纸"
 "Draw window decorations" = "绘制窗口装饰"
 "Drizzle" = "毛毛雨"

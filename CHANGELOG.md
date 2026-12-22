@@ -554,6 +554,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
   and its level on a bright strip with the slider inside, the
   microphone and playing apps under it. Every toggle, slider, picker,
   command and setting works as before.
+- **Hide private details in a screenshot.** The snipping toolbar gains
+  Pixelate and Blur tools (P and H): drag a box over anything sensitive and
+  the overlay previews the real effect, which is baked into the copied and
+  saved image.
 
 ### Fixed
 

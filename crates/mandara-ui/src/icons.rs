@@ -98,6 +98,9 @@ fn icon_body(name: &str) -> Option<Cow<'static, str>> {
         "note" => r#"<path d="M14.5 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14.5 3v5h5M8.5 13h7M8.5 16.5h4.5"/>"#.into(),
         "list-check" => r#"<path d="M3.5 6.5l1.8 1.8 3.2-3.3M3.5 15.5l1.8 1.8 3.2-3.3M12 7h8.5M12 16h8.5"/>"#.into(),
         "circle" => r#"<circle cx="12" cy="12" r="8"/>"#.into(),
+        // Redaction tools (the snipping toolbar): a fading focus and a mosaic.
+        "blur" => r#"<circle cx="12" cy="12" r="9" stroke-opacity="0.3"/><circle cx="12" cy="12" r="5.5" stroke-opacity="0.6"/><circle cx="12" cy="12" r="2.2" fill="black" stroke="none"/>"#.into(),
+        "pixelate" => r#"<rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="black" stroke="none"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="black" stroke="none" fill-opacity="0.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="black" stroke="none" fill-opacity="0.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="black" stroke="none" fill-opacity="0.75"/>"#.into(),
         "skip" => r#"<path d="M5.5 5.5l9 6.5-9 6.5zM18.5 5.5v13"/>"#.into(),
         "chevron-right" => r#"<path d="M9 6l6 6-6 6"/>"#.into(),
         // Mirror of chevron-right for right-to-left layouts (`bidi::dir_icon`).

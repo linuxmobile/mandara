@@ -1762,7 +1762,7 @@
 "Drag the photo to position it." = "অবস্থান ঠিক করতে ছবিটি টেনে আনুন।"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "রেকর্ড করার জায়গা বেছে নিতে টানুন · শুরু করতে Enter · বাতিল করতে Esc"
 "Drag to reorder. Running apps you keep from the dock's right-click menu show up here too." = "ক্রম বদলাতে টেনে আনুন। ডকের ডান-ক্লিক মেনু থেকে রেখে দেওয়া চলমান অ্যাপগুলোও এখানে দেখা যায়।"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "নির্বাচন করতে টানুন · A তীর · B বাক্স · C বৃত্ত · Ctrl+C কপি · Ctrl+S সংরক্ষণ · Ctrl+T লেখা · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "নির্বাচন করতে টানুন · A তীর · B বাক্স · C বৃত্ত · P পিক্সেলেট · H ব্লার · Ctrl+C কপি · Ctrl+S সংরক্ষণ · Ctrl+T লেখা · {enter}"
 "Draw no drop shadow" = "কোনো ড্রপ শ্যাডো আঁকবেন না"
 "Draw the wallpaper" = "ওয়ালপেপার আঁকুন"
 "Draws the cursor in software: fixes an invisible or flickering cursor on some GPUs (Hyprland, Umbriel)" = "সফটওয়্যারে কার্সার আঁকে: কিছু GPU-তে অদৃশ্য বা ঝিকমিক করা কার্সার ঠিক করে (Hyprland, Umbriel)"

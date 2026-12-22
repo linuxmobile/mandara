@@ -320,7 +320,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "Рисуйте внутри выделения, чтобы добавить пометки · Ctrl+Z отменить · {enter}"
 "Drag sideways to dismiss" = "Потяните в сторону, чтобы закрыть"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "Перетащите, чтобы выбрать область записи · Enter — начать · Esc — отмена"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Перетащите для выделения · A стрелка · B прямоугольник · C круг · Ctrl+C копировать · Ctrl+S сохранить · Ctrl+T текст · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "Перетащите для выделения · A стрелка · B прямоугольник · C круг · P пикселизация · H размытие · Ctrl+C копировать · Ctrl+S сохранить · Ctrl+T текст · {enter}"
 "Draw the wallpaper" = "Рисовать обои"
 "Draw window decorations" = "Рисовать оформление окон"
 "Drizzle" = "Морось"

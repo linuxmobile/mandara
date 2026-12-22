@@ -321,7 +321,7 @@
 "Drag inside the selection to annotate · Ctrl+Z undo · {enter}" = "टिप्पणीसाठी निवडीत ओढा · Ctrl+Z पूर्ववत · {enter}"
 "Drag sideways to dismiss" = "टाकून देण्यासाठी बाजूला ओढा"
 "Drag to choose the area to record · Enter to start · Esc to cancel" = "रेकॉर्ड क्षेत्र निवडण्यासाठी ओढा · सुरू करण्यासाठी Enter · रद्द करण्यासाठी Esc"
-"Drag to select · A arrow · B box · C circle · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "निवडण्यासाठी ओढा · A बाण · B चौकट · C वर्तुळ · Ctrl+C कॉपी · Ctrl+S जतन · Ctrl+T मजकूर · {enter}"
+"Drag to select · A arrow · B box · C circle · P pixelate · H blur · Ctrl+C copy · Ctrl+S save · Ctrl+T text · {enter}" = "निवडण्यासाठी ओढा · A बाण · B चौकट · C वर्तुळ · P पिक्सेलाइट · H अस्पष्ट · Ctrl+C कॉपी · Ctrl+S जतन · Ctrl+T मजकूर · {enter}"
 "Draw the wallpaper" = "वॉलपेपर काढा"
 "Draw window decorations" = "विंडोची सजावट काढा"
 "Drizzle" = "रिमझिम"
