@@ -564,6 +564,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **The OSD preview is the real OSD.** Studio → On-Screen Displays draws the
+  shell's own card (the wave meter, the shape seat, the mono eyebrow and the
+  figure) at your size, opacity and value settings, instead of an older flat
+  imitation that had drifted from it.
 - **AppImage apps get their Dux icon.** When a desktop entry's icon is a file
   path (an AppImage's, often inside a mount that is gone), the shell now looks
   the app up in the icon theme by its desktop id first, so the generated icon

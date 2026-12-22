@@ -1052,6 +1052,27 @@ fn pill_fill(palette: &MandaraPalette, opacity: f32) -> Color {
     palette.surface_container_low.with_alpha(opacity.clamp(0.0, 1.0))
 }
 
+/// The wave's phase in a still preview: a frame of the travelling wave, since
+/// Studio never animates (no timers, no frame loop).
+const PREVIEW_WAVE_PHASE: f32 = 1.4;
+
+/// The OSD card as the shell draws it, for Studio's preview: `event` at
+/// `level`, fully present, at a still phase of the wave. The card is the
+/// configured scale, reduced when it would not fit `max_width`.
+pub fn preview(cfg: &ShellConfig, event: &OsdEvent, level: f32, max_width: f32, p: &MandaraPalette, cx: &App) -> gpui::AnyElement {
+    let scale = cfg.osd.scale.max(0.0).min((max_width / PILL_W).max(0.0));
+    let f = fonts(cx);
+    let look = Look {
+        scale,
+        opacity: cfg.osd.opacity.clamp(0.0, 1.0),
+        show_value: cfg.osd.show_value,
+        rim: cfg.theme.adjustments.rim_intensity,
+        mono: f.mono.clone(),
+        display: f.display.clone(),
+    };
+    pill(event, level, 1.0, p, look, PREVIEW_WAVE_PHASE, crate::bidi::rtl()).into_any_element()
+}
+
 fn pill(event: &OsdEvent, level: f32, presence: f32, palette: &MandaraPalette, look: Look, phase: f32, rtl: bool) -> impl IntoElement {
     let s = look.scale;
     let sz = |v: f32| px(v * s);
