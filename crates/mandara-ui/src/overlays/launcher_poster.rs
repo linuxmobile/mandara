@@ -129,6 +129,13 @@ const PILL_BADGE_H: f32 = 20.0;
 const GROUP_HEAD_H: f32 = 18.0;
 const GROUP_HEAD_PAD_BOTTOM: f32 = 4.0;
 const SECTION_GAP: f32 = 12.0;
+/// A grouped section's card: its padding around the rows, its corner, a
+/// row's corner inside it, and the near-flush gap between rows (the flat
+/// list keeps its separated pills).
+const GROUP_CARD_PAD: f32 = 4.0;
+const GROUP_CARD_RADIUS: f32 = 18.0;
+const GROUP_ROW_RADIUS: f32 = 14.0;
+const GROUP_ROW_GAP: f32 = 2.0;
 /// The no-results block (badge + one hint).
 const EMPTY_H: f32 = 96.0;
 /// The no-results hint's text size.
@@ -471,7 +478,7 @@ fn poster_hero_px(text_len: usize, avail_w: f32, scale: f32) -> f32 {
 }
 
 impl LauncherView {
-    fn poster_pill_row(&mut self, i: usize, item: &Item, pill_h: f32, lead_px: f32, look: &mandara_config::workflow::LauncherLook, palette: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    fn poster_pill_row(&mut self, i: usize, item: &Item, pill_h: f32, lead_px: f32, grouped: bool, look: &mandara_config::workflow::LauncherLook, palette: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let ignore_mouse = look.ignore_mouse;
         let compact = look.compact;
         let (title, sub) = poster_title_sub(item, cx);
@@ -496,13 +503,15 @@ impl LauncherView {
             .h(px(pill_h))
             .flex_none()
             .px(px(PILL_PAD_X))
-            .rounded_full()
+            .rounded(px(if grouped { GROUP_ROW_RADIUS } else { pill_h / 2.0 }))
             .flex()
             .items_center()
             .gap(px(tokens::MD))
             .cursor_pointer()
-            .bg(if selected { accent.hsla() } else { palette.surface_container_high.hsla() })
-            .when(selected, |el| el.rounded(px(PILL_SELECTED_RADIUS_PX)))
+            // Inside a grouped card the card is the surface: rows stay clear
+            // until hovered. The flat list keeps its separated pills.
+            .when(selected, |el| el.bg(accent.hsla()).rounded(px(PILL_SELECTED_RADIUS_PX)))
+            .when(!selected && !grouped, |el| el.bg(palette.surface_container_high.hsla()))
             .when(!selected, |el| el.hover(move |s| s.bg(hover_fill.hsla())))
             .child(lead)
             .child(
@@ -763,9 +772,10 @@ impl LauncherView {
         let compact = look.compact;
         let pill_h = if compact { PILL_H_COMPACT } else { PILL_H };
         let lead_px = if compact { PILL_LEAD_COMPACT_PX } else { PILL_LEAD_PX };
-        let step = pill_h + PILL_GAP;
         let grid = self.grid_active();
         let grouped = !grid && !self.sections.is_empty();
+        // Grouped rows sit nearly flush inside their card.
+        let step = pill_h + if grouped { GROUP_ROW_GAP } else { PILL_GAP };
         let n = self.count();
         // The strip is the selected item's row: its slot in the list
         // below stays in place as a quiet placeholder, so rows never
@@ -803,7 +813,11 @@ impl LauncherView {
         let chrome = POSTER_PAD * 2.0 + fixed_h + BLOCK_GAP * (fixed_blocks as f32 - 1.0) + if show_prefixes { BLOCK_GAP } else { 0.0 } + if chips { BLOCK_GAP + chips_h } else { 0.0 };
         let room = (max_h - chrome).max(0.0);
         let max_rows_cfg = cfg.launcher.max_results.clamp(3, 12);
-        let lay = if grouped { list_layout(n, &self.sections, step, GROUP_HEAD_H + SECTION_GAP) } else { Default::default() };
+        let mut lay = if grouped { list_layout(n, &self.sections, step, GROUP_HEAD_H + SECTION_GAP) } else { Default::default() };
+        if grouped {
+            // The last card's bottom padding scrolls into view too.
+            lay.total += GROUP_CARD_PAD;
+        }
         let (list_h, shown_rows) = if !show_list {
             (0.0, 0)
         } else if let Some(g) = g {
@@ -1136,13 +1150,37 @@ impl LauncherView {
                         .child(tr(label).to_uppercase()),
                 );
             }
+            // One grouped card per section (apps, actions, …), behind its
+            // rows: the header stays above it, as on the panels.
+            for (k, &(start, _)) in self.sections.iter().enumerate() {
+                let end = self.sections.get(k + 1).map_or(n, |&(next, _)| next).min(n);
+                if end <= start {
+                    continue;
+                }
+                let (Some(&top), Some(&bottom)) = (lay.item_y.get(start), lay.item_y.get(end - 1)) else { continue };
+                let card_top = top - GROUP_CARD_PAD;
+                let card_h = bottom + pill_h + GROUP_CARD_PAD - card_top;
+                if card_top + card_h < scroll || card_top > scroll + list_h {
+                    continue;
+                }
+                list = list.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(px(card_top - scroll))
+                        .h(px(card_h))
+                        .rounded(px(GROUP_CARD_RADIUS))
+                        .bg(palette.surface_container.hsla()),
+                );
+            }
             for i in 0..n {
                 let Some(&top) = lay.item_y.get(i) else { continue };
                 if top + pill_h <= scroll || top >= scroll + list_h {
                     continue;
                 }
                 let item = self.results[i].clone();
-                let row = self.poster_pill_row(i, &item, pill_h, lead_px, &look, &palette, cx);
+                let row = self.poster_pill_row(i, &item, pill_h, lead_px, true, &look, &palette, cx);
                 list = list.child(div().absolute().left_0().right_0().top(px(top - scroll)).child(row));
             }
             if lay.total == 0.0 {
@@ -1156,7 +1194,7 @@ impl LauncherView {
                 .into_iter()
                 .enumerate()
                 .map(|(k, (i, item))| {
-                    let row = self.poster_pill_row(i, &item, pill_h, lead_px, &look, &palette, cx);
+                    let row = self.poster_pill_row(i, &item, pill_h, lead_px, false, &look, &palette, cx);
                     match choreo.item(opened, k, origin, rtl, ROW_CASCADE_PX) {
                         Some((dx, dy, alpha)) => div().relative().left(px(dx)).top(px(dy)).opacity(alpha).child(row).into_any_element(),
                         None => row,

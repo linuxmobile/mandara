@@ -577,6 +577,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **The poster launcher groups its results.** Each section on it (apps, actions, commands…) is one grouped card with its heading above and its rows nearly flush inside; the selected row keeps its accent fill, and the flat list keeps its separated pills.
 - **VPNs are grouped.** The saved VPNs in the Network panel sit in one grouped card, the connected one still filled in the accent, and each row keeps its own hover.
 - **OpenCode Go is grouped.** The Sessions and Plan rows on its panel now sit inside one grouped card each, and the session rows are taller: three fit before the list scrolls, so the common case reads without scrolling.
 - **The wavy meters move.** The CPU, memory, disk and GPU level meters in the Process hunter and Resources panels now travel like the rest of the Material expressions instead of standing still (they still hold under reduce motion).
