@@ -7941,6 +7941,8 @@
 "Live preview" = "실시간 미리 보기"
 "Lower values soften bounce; zero makes transitions instant" = "낮은 값은 반동을 줄이고 0은 즉시 전환합니다"
 "Motion intensity" = "동작 강도"
+"Motion scheme" = "모션 스킴"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "익스프레시브 스프링은 살짝 지나칠 수 있습니다. 표준은 눈에 띄는 튐 없이 차분합니다(색과 페이드는 둘 다 동일)"
 "Panels" = "패널"
 "Playback speed for this surface; zero applies transitions instantly" = "이 화면의 재생 속도. 0이면 즉시 전환합니다"
 "Replay" = "다시 재생"

@@ -7873,6 +7873,8 @@
 "Live preview" = "ప్రత్యక్ష ముందస్తు వీక్షణ"
 "Lower values soften bounce; zero makes transitions instant" = "తక్కువ విలువలు ఎగరడాన్ని తగ్గిస్తాయి; సున్నా వద్ద మార్పులు తక్షణం"
 "Motion intensity" = "కదలిక తీవ్రత"
+"Motion scheme" = "మోషన్ స్కీమ్"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "ఎక్స్‌ప్రెసివ్ స్ప్రింగ్‌లు కొంచెం ముందుకు వెళ్లవచ్చు; స్టాండర్డ్ ప్రశాంతంగా ఉంటుంది, కనిపించే బౌన్స్ లేకుండా (రంగు, ఫేడ్‌లు రెండింటిలో సమానం)"
 "Panels" = "ప్యానెల్లు"
 "Playback speed for this surface; zero applies transitions instantly" = "ఈ ఉపరితలం వేగం; సున్నా వద్ద మార్పులు తక్షణం"
 "Replay" = "మళ్లీ ఆడించు"

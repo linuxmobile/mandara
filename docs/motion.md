@@ -40,6 +40,32 @@ starts it again; **Reset preview** returns it to its starting point. Changing
 the controls replays it automatically. The preview stops when hidden and is
 released when you leave the page.
 
+## Material motion
+
+Under **Motion scheme** (Studio → Motion → Springs) you pick which Material 3
+motion scheme the shell plays. **Expressive** (the default) lets movement
+overshoot a little; **Standard** is calmer, with no visible bounce, for dense
+or utility work. Colour and opacity never overshoot in either scheme. The
+same choice is `[motion] scheme = "expressive"` or `"standard"`; your spring
+tuning, intensity and speed still apply on top.
+
+The scheme selects between the official M3 motion tokens, which the shell's
+surfaces share: spatial springs (position, size and shape) in fast, default
+and slow speeds, and effects springs (colour and opacity) in the same three.
+A small element uses fast, part of a screen default, and a whole-screen
+transition slow. Menus and cards use a container transform: the surface grows
+out of the point or control that opened it while its content fades in on the
+effects spring.
+
+| Token           | Expressive (ratio / stiffness) | Standard (ratio / stiffness) | For                                                   |
+| --------------- | ------------------------------ | ---------------------------- | ----------------------------------------------------- |
+| Spatial fast    | 0.6 / 800                      | 0.9 / 1400                   | Presses, thumbs, highlights, icon micro-motion         |
+| Spatial default | 0.8 / 380                      | 0.9 / 700                    | Cards expanding, lists making room, menus opening      |
+| Spatial slow    | 0.8 / 200                      | 0.9 / 300                    | Whole-screen transitions, a hero crossing the screen   |
+| Effects fast    | 1.0 / 3800                     | 1.0 / 3800                   | State layers, icon fills, short labels fading         |
+| Effects default | 1.0 / 1600                     | 1.0 / 1600                   | A container changing tone, content cross-fading        |
+| Effects slow    | 1.0 / 800                      | 1.0 / 800                    | Scrims, whole-screen fades                             |
+
 ## Choreography
 
 Under **Choreography**, four controls shape how content enters on top of the
@@ -95,8 +121,8 @@ Drop-down panels and the sidebar bounce only as they open: closing, they move
 at the same pace but stop as soon as they reach the bar or screen edge, so they
 never swing back into view.
 
-The config lives under `[motion]`, with `follow_system = false` and
-`intensity = 1.0` by default. The seven `[motion.surfaces]` speeds default to
+The config lives under `[motion]`, with `follow_system = false`,
+`intensity = 1.0` and `scheme = "expressive"` by default. The seven `[motion.surfaces]` speeds default to
 `1.0` and accept `0.0` through `3.0`. `[motion.choreography]` holds
 `entrance` (`anchor`, `rise`, `drop`, `sweep` or `drift`; default `anchor`)
 and `stagger`, `stretch` and `parallax` (`0.0` to `1.0`; default `0.0`).

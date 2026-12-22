@@ -8181,6 +8181,8 @@
 "Live preview" = "实时预览"
 "Lower values soften bounce; zero makes transitions instant" = "较低数值可减弱回弹；零表示立即切换"
 "Motion intensity" = "动作强度"
+"Motion scheme" = "动效方案"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "表现力弹簧可能略微过冲；标准方案平稳、没有可见回弹（两者的颜色和淡入淡出相同）"
 "Panels" = "面板"
 "Playback speed for this surface; zero applies transitions instantly" = "此界面的播放速度；零表示立即切换"
 "Replay" = "重新播放"

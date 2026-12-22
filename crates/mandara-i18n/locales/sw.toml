@@ -7873,6 +7873,8 @@
 "Live preview" = "Onyesho la moja kwa moja"
 "Lower values soften bounce; zero makes transitions instant" = "Thamani ndogo hupunguza mruko; sifuri hubadilisha papo hapo"
 "Motion intensity" = "Kiwango cha mwendo"
+"Motion scheme" = "Mpango wa mwendo"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Chemchemi za kujieleza zinaweza kupita; Kawaida hutulia bila kuruka kunaonekana (rangi na kufifia ni sawa kwa zote mbili)"
 "Panels" = "Paneli"
 "Playback speed for this surface; zero applies transitions instantly" = "Kasi ya sehemu hii; sifuri hutekeleza mabadiliko papo hapo"
 "Replay" = "Cheza tena"

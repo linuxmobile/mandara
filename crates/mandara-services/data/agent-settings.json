@@ -898,6 +898,17 @@
     "values": []
   },
   {
+    "path": "/displays/brightness/remember",
+    "section": "Displays",
+    "group": "External brightness",
+    "label": "Remember brightness",
+    "help": "Put every screen's brightness back after a restart, a reboot or waking from sleep",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/displays/soft_brightness/enabled",
     "section": "Displays",
     "group": "Software dimming",
@@ -5224,6 +5235,17 @@
     ]
   },
   {
+    "path": "/typography/roundness",
+    "section": "Typography",
+    "group": "Shape",
+    "label": "Roundness",
+    "help": "Rounds the letters of variable fonts like Google Sans Flex",
+    "kind": "integer",
+    "minimum": 0.0,
+    "maximum": 100.0,
+    "values": []
+  },
+  {
     "path": "/motion/speed",
     "section": "Motion",
     "group": "Springs",
@@ -6366,6 +6388,20 @@
     "minimum": 0.0,
     "maximum": 3.0,
     "values": []
+  },
+  {
+    "path": "/motion/scheme",
+    "section": "Motion",
+    "group": "Springs",
+    "label": "Motion scheme",
+    "help": "Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "expressive",
+      "standard"
+    ]
   },
   {
     "path": "/motion/preset_desktop",

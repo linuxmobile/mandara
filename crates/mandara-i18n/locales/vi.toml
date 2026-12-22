@@ -7873,6 +7873,8 @@
 "Live preview" = "Xem trước trực tiếp"
 "Lower values soften bounce; zero makes transitions instant" = "Giá trị thấp làm dịu độ nảy; số không chuyển ngay lập tức"
 "Motion intensity" = "Cường độ chuyển động"
+"Motion scheme" = "Lược đồ chuyển động"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Lò xo Biểu cảm có thể vượt mục tiêu; Tiêu chuẩn giữ điềm tĩnh, không nảy thấy được (màu sắc và hiệu ứng mờ giống nhau ở cả hai)"
 "Panels" = "Bảng"
 "Playback speed for this surface; zero applies transitions instantly" = "Tốc độ của bề mặt này; số không chuyển ngay lập tức"
 "Replay" = "Phát lại"

@@ -251,6 +251,10 @@ fn apply_from<S: StyleSource>(cfg: &ShellConfig) {
     store_design(&CARD_STYLE, &CardStyle::ALL, &st.card_style);
     WEIGHT.store(u32::from(S::typography(cfg).weight.clamp(MIN_WEIGHT, MAX_WEIGHT)), Ordering::Relaxed);
     mandara_core::spring::set_time_scale(motion.speed);
+    mandara_core::spring::set_motion_scheme(match motion.scheme {
+        mandara_config::motion::Scheme::Expressive => mandara_core::spring::MotionScheme::Expressive,
+        mandara_config::motion::Scheme::Standard => mandara_core::spring::MotionScheme::Standard,
+    });
     mandara_core::spring::set_motion_profile(motion_profile_of(&motion));
     mandara_core::choreo::set_choreography(choreography(&motion));
     crate::widgets::clock::set_locale_override(&cfg.datetime.time_locale);

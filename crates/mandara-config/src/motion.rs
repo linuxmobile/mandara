@@ -105,6 +105,41 @@ pub fn choreography_amount(value: f32) -> f32 {
     }
 }
 
+/// Material 3's motion scheme (`[motion] scheme`): which set of M3 motion
+/// tokens the shell's surfaces play.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scheme {
+    /// The default: springs that may overshoot on movement.
+    #[default]
+    Expressive,
+    /// No visible bounce, for dense, utility work.
+    Standard,
+}
+
+impl Scheme {
+    pub const ALL: [Self; 2] = [Self::Expressive, Self::Standard];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Expressive => "expressive",
+            Self::Standard => "standard",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.id().eq_ignore_ascii_case(id.trim()))
+    }
+
+    /// The scheme's name (`tk` text).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Expressive => tk("Expressive"),
+            Self::Standard => tk("Standard"),
+        }
+    }
+}
+
 /// Damped-harmonic-oscillator parameters shared by every spring.
 #[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -114,6 +149,8 @@ pub struct MotionConfig {
     pub mass: f32,
     pub reduce_motion: bool,
     pub speed: f32,
+    /// Material 3 motion scheme: expressive (the default) or standard.
+    pub scheme: Scheme,
     /// Respect the portal's reduced-motion preference without changing this file.
     pub follow_system: bool,
     /// Zero applies transitions instantly; lower values suppress overshoot.
@@ -136,6 +173,7 @@ impl Default for MotionConfig {
             mass: defaults::SPRING_MASS,
             reduce_motion: false,
             speed: 1.0,
+            scheme: Scheme::default(),
             follow_system: false,
             intensity: 1.0,
             surfaces: SurfaceMotion::default(),
@@ -386,11 +424,13 @@ mod tests {
         assert_eq!(m.surfaces, SurfaceMotion::default());
         m.reduce_motion = true;
         m.follow_system = true;
+        m.scheme = Scheme::Standard;
         m.surfaces.dock = 0.0;
         for p in Preset::ALL {
             p.apply(&mut m);
             assert_eq!(m.preset(), Some(p));
             assert!(m.reduce_motion && m.follow_system);
+            assert_eq!(m.scheme, Scheme::Standard, "a preset keeps the motion scheme");
             assert_eq!(m.surfaces.dock, 0.0);
         }
     }
@@ -512,6 +552,20 @@ mod tests {
         }
         let old: MotionConfig = toml::from_str("stiffness = 300.0\n").unwrap();
         assert!(old.preset_desktop && !old.preset_windows);
+    }
+
+    #[test]
+    fn the_motion_scheme_round_trips_and_defaults_to_expressive() {
+        assert_eq!(MotionConfig::default().scheme, Scheme::Expressive);
+        let old: MotionConfig = toml::from_str("stiffness = 300.0\n").unwrap();
+        assert_eq!(old.scheme, Scheme::Expressive, "older files keep the default");
+        for scheme in Scheme::ALL {
+            assert_eq!(Scheme::from_id(scheme.id()), Some(scheme));
+            assert!(!scheme.name().is_empty());
+            let m: MotionConfig = toml::from_str(&format!("scheme = \"{}\"\n", scheme.id())).unwrap();
+            assert_eq!(m.scheme, scheme);
+        }
+        assert_eq!(Scheme::from_id("nope"), None);
     }
 
     #[test]

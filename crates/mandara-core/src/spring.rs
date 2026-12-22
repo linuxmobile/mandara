@@ -202,6 +202,12 @@ impl SpringConfig {
         self.damping / (2.0 * (self.stiffness * self.mass).sqrt())
     }
 
+    /// The unit-mass spring of a damping ratio and stiffness (the form the
+    /// M3 motion tokens are published in).
+    pub fn from_ratio(stiffness: f32, damping_ratio: f32) -> Self {
+        Self::new(stiffness, 2.0 * damping_ratio * stiffness.max(0.0).sqrt(), DEFAULT_MASS)
+    }
+
     /// Undamped angular frequency ω₀.
     pub fn natural_frequency(&self) -> f32 {
         (self.stiffness / self.mass).sqrt()
@@ -258,6 +264,110 @@ impl SpringConfig {
                 [r1 * r2 * (e1 - e2) / d, (r2 * e2 - r1 * e1) / d],
             ]
         }
+    }
+}
+
+/// Material 3's motion schemes. The expressive scheme is the default and
+/// may overshoot on movement; the standard scheme is calmer (no visible
+/// bounce) for dense, utility work. Effects springs are the same in both.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum MotionScheme {
+    #[default]
+    Expressive,
+    Standard,
+}
+
+impl MotionScheme {
+    pub const ALL: [Self; 2] = [Self::Expressive, Self::Standard];
+
+    /// The stable id (`[motion] scheme`).
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Expressive => "expressive",
+            Self::Standard => "standard",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.id().eq_ignore_ascii_case(id.trim()))
+    }
+}
+
+/// The M3 motion tokens: spatial springs move position, size, rotation and
+/// shape (they may overshoot); effects springs change colour and opacity
+/// (they never do). Fast is for small components, default for part of a
+/// screen, slow for whole-screen transitions.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum MotionToken {
+    SpatialFast,
+    SpatialDefault,
+    SpatialSlow,
+    EffectsFast,
+    EffectsDefault,
+    EffectsSlow,
+}
+
+impl MotionToken {
+    pub const ALL: [Self; 6] = [Self::SpatialFast, Self::SpatialDefault, Self::SpatialSlow, Self::EffectsFast, Self::EffectsDefault, Self::EffectsSlow];
+
+    /// `(damping ratio, stiffness)` of the token, the official
+    /// `MotionScheme.expressive()` / `MotionScheme.standard()` values.
+    pub const fn tokens(self, scheme: MotionScheme) -> (f32, f32) {
+        use MotionScheme::{Expressive, Standard};
+        match (self, scheme) {
+            (Self::SpatialFast, Expressive) => (0.6, 800.0),
+            (Self::SpatialDefault, Expressive) => (0.8, 380.0),
+            (Self::SpatialSlow, Expressive) => (0.8, 200.0),
+            (Self::SpatialFast, Standard) => (0.9, 1400.0),
+            (Self::SpatialDefault, Standard) => (0.9, 700.0),
+            (Self::SpatialSlow, Standard) => (0.9, 300.0),
+            (Self::EffectsFast, _) => (1.0, 3800.0),
+            (Self::EffectsDefault, _) => (1.0, 1600.0),
+            (Self::EffectsSlow, _) => (1.0, 800.0),
+        }
+    }
+
+    /// The token in the active scheme ([`motion_scheme`]).
+    pub fn spring(self) -> SpringConfig {
+        self.spring_in(motion_scheme())
+    }
+
+    pub fn spring_in(self, scheme: MotionScheme) -> SpringConfig {
+        let (ratio, stiffness) = self.tokens(scheme);
+        SpringConfig::from_ratio(stiffness, ratio)
+    }
+
+    /// Whether the token is for movement (may overshoot) rather than ink.
+    pub fn spatial(self) -> bool {
+        matches!(self, Self::SpatialFast | Self::SpatialDefault | Self::SpatialSlow)
+    }
+}
+
+/// The M3 spatial springs in the active scheme, by speed (short forms of
+/// [`MotionToken::spring`] for call sites).
+pub fn spatial_fast() -> SpringConfig { MotionToken::SpatialFast.spring() }
+pub fn spatial_default() -> SpringConfig { MotionToken::SpatialDefault.spring() }
+pub fn spatial_slow() -> SpringConfig { MotionToken::SpatialSlow.spring() }
+/// The M3 effects springs (colour and opacity) in the active scheme.
+pub fn effects_fast() -> SpringConfig { MotionToken::EffectsFast.spring() }
+pub fn effects_default() -> SpringConfig { MotionToken::EffectsDefault.spring() }
+pub fn effects_slow() -> SpringConfig { MotionToken::EffectsSlow.spring() }
+
+static MOTION_SCHEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Sets the active M3 motion scheme (`[motion] scheme`).
+pub fn set_motion_scheme(scheme: MotionScheme) {
+    MOTION_SCHEME.store(match scheme {
+        MotionScheme::Expressive => 0,
+        MotionScheme::Standard => 1,
+    }, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The active M3 motion scheme.
+pub fn motion_scheme() -> MotionScheme {
+    match MOTION_SCHEME.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => MotionScheme::Standard,
+        _ => MotionScheme::Expressive,
     }
 }
 
@@ -590,6 +700,65 @@ mod tests {
             assert!(frames as f32 * dt < seconds, "spring did not settle within {seconds}s");
         }
         frames
+    }
+
+    #[test]
+    fn m3e_tokens_keep_their_published_character() {
+        for scheme in MotionScheme::ALL {
+            for token in MotionToken::ALL {
+                let (ratio, stiffness) = token.tokens(scheme);
+                let spring = token.spring_in(scheme);
+                assert!((spring.damping_ratio() - ratio).abs() < 1e-4, "{token:?} {scheme:?}: ratio");
+                assert!((spring.natural_frequency() - stiffness.sqrt()).abs() < 1e-3, "{token:?} {scheme:?}: stiffness");
+            }
+        }
+        // Movement may overshoot in the expressive scheme; ink never does,
+        // and the standard scheme has no visible bounce.
+        let peak = |spring: SpringConfig| {
+            let mut s = SpringValue::new(0.0_f32, spring);
+            s.set_target(1.0);
+            let mut max: f32 = 0.0;
+            while s.step_in(1.0 / 144.0, &MotionProfile::default()) {
+                max = max.max(s.value());
+            }
+            max
+        };
+        assert!(peak(MotionToken::SpatialFast.spring_in(MotionScheme::Expressive)) > 1.02);
+        for token in [MotionToken::EffectsFast, MotionToken::EffectsDefault, MotionToken::EffectsSlow] {
+            assert!(peak(token.spring_in(MotionScheme::Expressive)) <= 1.0001, "{token:?} must not overshoot");
+        }
+        for token in MotionToken::ALL {
+            // The standard scheme's 0.9 damping leaves at most a 0.2 % overshoot: invisible.
+            assert!(peak(token.spring_in(MotionScheme::Standard)) <= 1.002, "{token:?} standard must not visibly overshoot");
+        }
+        // Faster token, sooner rest.
+        let frames = |token: MotionToken| {
+            let mut s = SpringValue::new(0.0_f32, token.spring_in(MotionScheme::Expressive));
+            s.set_target(1.0);
+            let mut n = 0;
+            while s.step_in(1.0 / 144.0, &MotionProfile::default()) {
+                n += 1;
+                assert!(n < 144 * 5, "{token:?} never settled");
+            }
+            n
+        };
+        assert!(frames(MotionToken::SpatialFast) < frames(MotionToken::SpatialDefault));
+        assert!(frames(MotionToken::SpatialDefault) < frames(MotionToken::SpatialSlow));
+    }
+
+    #[test]
+    fn the_motion_scheme_round_trips() {
+        for scheme in MotionScheme::ALL {
+            assert_eq!(MotionScheme::from_id(scheme.id()), Some(scheme));
+            assert_eq!(MotionScheme::from_id(&scheme.id().to_uppercase()), Some(scheme));
+        }
+        assert_eq!(MotionScheme::from_id("nope"), None);
+        assert!(MotionToken::SpatialDefault.spatial() && !MotionToken::EffectsDefault.spatial());
+        let previous = motion_scheme();
+        set_motion_scheme(MotionScheme::Standard);
+        assert_eq!(motion_scheme(), MotionScheme::Standard);
+        assert_eq!(MotionToken::SpatialFast.spring(), MotionToken::SpatialFast.spring_in(MotionScheme::Standard));
+        set_motion_scheme(previous);
     }
 
     #[test]

@@ -20,6 +20,9 @@ const DOCK_ITEMS: &[(&str, &str)] = &[("spring", tk("Grow")), ("fade", tk("Fade"
 const DOCK_REVEAL: &[(&str, &str)] = &[("slide", tk("Slide")), ("fade", tk("Fade")), ("scale", tk("Zoom"))];
 const DOCK_HOVER: &[(&str, &str)] = &[("none", tk("Off")), ("lift", tk("Lift")), ("highlight", tk("Highlight"))];
 
+/// `[motion] scheme`, in `Scheme::ALL`'s order.
+const SCHEMES: &[(&str, &str)] = &[("expressive", tk("Expressive")), ("standard", tk("Standard"))];
+
 /// `[compositor.look.windows] style`, in `WindowStyle::ALL`'s order.
 const WINDOW_STYLES: &[(&str, &str)] = &[
     ("compositor", tk("Your compositor's own")),
@@ -60,6 +63,7 @@ pub(super) fn entries() -> Vec<Setting> {
     let intensity = mandara_config::motion::INTENSITY_RANGE;
     let speed = mandara_config::window_motion::SPEED_RANGE;
     let mut entries = vec![
+        s(Motion, tk("Springs"), "/motion/scheme", tk("Motion scheme"), tk("Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)"), Choice(SCHEMES)),
         s(Motion, tk("Presets"), "/motion/preset_desktop", tk("Presets style the dock and wallpaper"), tk("Choosing Corniche tide, Lighthouse sweep, Felucca drift, Magnetic, Mercury or Raindrop also sets matching dock animations and wallpaper transition"), Toggle),
         s(Motion, tk("Presets"), "/motion/preset_windows", tk("Presets style windows too"), tk("Those presets also set matching window animations in your compositor's Mandara drop-in"), Toggle),
         s(Motion, tk("Windows"), "/compositor/look/windows/style", tk("Window animations"), tk("How windows open, close, move and switch workspaces; written only to Mandara's drop-in, never to your own config"), Choice(WINDOW_STYLES)),
@@ -138,6 +142,12 @@ mod tests {
     fn entrance_choices_match_the_config() {
         let ids: Vec<String> = mandara_config::motion::Entrance::ALL.iter().map(|e| serde_json::to_value(e).unwrap().as_str().unwrap().to_string()).collect();
         assert_eq!(ids, super::ENTRANCES.iter().map(|(id, _)| id.to_string()).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn scheme_choices_match_the_config() {
+        let ids: Vec<String> = mandara_config::motion::Scheme::ALL.iter().map(|s| s.id().to_string()).collect();
+        assert_eq!(ids, super::SCHEMES.iter().map(|(id, _)| id.to_string()).collect::<Vec<_>>());
     }
 
     #[test]

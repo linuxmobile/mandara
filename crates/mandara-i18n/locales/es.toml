@@ -8180,6 +8180,8 @@
 "Live preview" = "Vista previa en directo"
 "Lower values soften bounce; zero makes transitions instant" = "Los valores bajos suavizan el rebote; cero hace las transiciones instantáneas"
 "Motion intensity" = "Intensidad del movimiento"
+"Motion scheme" = "Esquema de movimiento"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Los resortes expresivos pueden pasarse; Estándar se mantiene sereno sin rebote visible (el color y los fundidos son iguales en ambos)"
 "Panels" = "Paneles"
 "Playback speed for this surface; zero applies transitions instantly" = "Velocidad de esta superficie; cero aplica las transiciones al instante"
 "Replay" = "Repetir"

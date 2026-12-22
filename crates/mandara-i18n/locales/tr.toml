@@ -8185,6 +8185,8 @@
 "Live preview" = "Canlı önizleme"
 "Lower values soften bounce; zero makes transitions instant" = "Düşük değerler sekmeyi yumuşatır; sıfır geçişleri anlık yapar"
 "Motion intensity" = "Hareket yoğunluğu"
+"Motion scheme" = "Hareket şeması"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Etkileyici yaylar hedefi aşabilir; Standart görünür sıçrama olmadan sakin kalır (renk ve solmalar ikisinde de aynı)"
 "Panels" = "Paneller"
 "Playback speed for this surface; zero applies transitions instantly" = "Bu yüzeyin oynatma hızı; sıfır geçişleri anında uygular"
 "Replay" = "Yeniden oynat"

@@ -8186,6 +8186,8 @@
 "Live preview" = "Предпросмотр в реальном времени"
 "Lower values soften bounce; zero makes transitions instant" = "Меньшие значения смягчают отскок; ноль делает переходы мгновенными"
 "Motion intensity" = "Интенсивность движения"
+"Motion scheme" = "Схема движения"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Выразительные пружины могут проскакивать; Стандартная остаётся спокойной без заметного отскока (цвет и затемнения одинаковы в обеих)"
 "Panels" = "Панели"
 "Playback speed for this surface; zero applies transitions instantly" = "Скорость этой поверхности; ноль делает переходы мгновенными"
 "Replay" = "Повторить"

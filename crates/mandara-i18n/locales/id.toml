@@ -7941,6 +7941,8 @@
 "Live preview" = "Pratinjau langsung"
 "Lower values soften bounce; zero makes transitions instant" = "Nilai rendah melembutkan pantulan; nol membuat transisi seketika"
 "Motion intensity" = "Intensitas gerakan"
+"Motion scheme" = "Skema gerak"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Pegas ekspresif boleh melewati target; Standar tetap tenang tanpa pantulan yang terlihat (warna dan fade sama di keduanya)"
 "Panels" = "Panel"
 "Playback speed for this surface; zero applies transitions instantly" = "Kecepatan permukaan ini; nol menerapkan transisi seketika"
 "Replay" = "Putar ulang"

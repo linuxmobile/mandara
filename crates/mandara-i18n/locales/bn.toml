@@ -7942,6 +7942,8 @@
 "Live preview" = "সরাসরি প্রিভিউ"
 "Lower values soften bounce; zero makes transitions instant" = "কম মানে কম বাউন্স; শূন্যে তাৎক্ষণিক পরিবর্তন"
 "Motion intensity" = "গতির তীব্রতা"
+"Motion scheme" = "মোশন স্কিম"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "এক্সপ্রেসিভ স্প্রিং সামান্য বেশি এগিয়ে যেতে পারে; স্ট্যান্ডার্ড শান্ত থাকে, দৃশ্যমান বাউন্স ছাড়া (রঙ ও ফেড উভয়েই একই)"
 "Panels" = "প্যানেল"
 "Playback speed for this surface; zero applies transitions instantly" = "এই পৃষ্ঠের গতি; শূন্যে তাৎক্ষণিক পরিবর্তন"
 "Replay" = "আবার চালান"

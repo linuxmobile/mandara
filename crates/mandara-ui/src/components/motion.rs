@@ -25,22 +25,28 @@ pub enum Feel {
 }
 
 impl Feel {
-    /// `(damping ratio, stiffness)`.
-    pub const fn tokens(self) -> (f32, f32) {
+    /// The M3 motion token this feel plays.
+    pub fn token(self) -> mandara_core::spring::MotionToken {
+        use mandara_core::spring::MotionToken;
         match self {
-            Feel::FastSpatial => (0.6, 800.0),
-            Feel::DefaultSpatial => (0.8, 380.0),
-            Feel::FastEffects => (1.0, 3800.0),
+            Feel::FastSpatial => MotionToken::SpatialFast,
+            Feel::DefaultSpatial => MotionToken::SpatialDefault,
+            Feel::FastEffects => MotionToken::EffectsFast,
         }
+    }
+
+    /// `(damping ratio, stiffness)` in the active motion scheme.
+    pub fn tokens(self) -> (f32, f32) {
+        self.token().tokens(mandara_core::spring::motion_scheme())
     }
 
     /// The spring at the animation speed `speed` (2 plays it twice as
     /// fast: stiffness by `speed²`, the same damping ratio).
     pub fn config(self, speed: f32) -> SpringConfig {
-        let (ratio, stiffness) = self.tokens();
         let s = if speed.is_finite() && speed > 0.0 { speed } else { 1.0 };
-        let k = stiffness * s * s;
-        SpringConfig::new(k, 2.0 * ratio * k.sqrt(), 1.0)
+        let spring = self.token().spring();
+        let k = spring.stiffness * s * s;
+        SpringConfig::new(k, spring.damping * s, 1.0)
     }
 }
 

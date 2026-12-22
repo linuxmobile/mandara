@@ -8187,6 +8187,8 @@
 "Live preview" = "ライブプレビュー"
 "Lower values soften bounce; zero makes transitions instant" = "値を下げると跳ね返りが弱まり、ゼロでは即座に切り替わります"
 "Motion intensity" = "動きの強さ"
+"Motion scheme" = "モーションスキーム"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "エクスプレッシブは少し行き過ぎることがあります。スタンダードは目に見える跳ね返りなしで落ち着きます（色とフェードはどちらも同じ）"
 "Panels" = "パネル"
 "Playback speed for this surface; zero applies transitions instantly" = "この画面の再生速度。ゼロでは即座に切り替わります"
 "Replay" = "再生"

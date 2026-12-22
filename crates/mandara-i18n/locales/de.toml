@@ -8184,6 +8184,8 @@
 "Live preview" = "Live-Vorschau"
 "Lower values soften bounce; zero makes transitions instant" = "Niedrigere Werte dämpfen das Federn; null schaltet sofort um"
 "Motion intensity" = "Bewegungsstärke"
+"Motion scheme" = "Bewegungsschema"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Ausdrucksstarke Federn dürfen überschwingen; Standard bleibt ruhig ohne sichtbares Nachfedern (Farbe und Überblendungen sind in beiden gleich)"
 "Panels" = "Panels"
 "Playback speed for this surface; zero applies transitions instantly" = "Wiedergabegeschwindigkeit dieser Fläche; null schaltet sofort um"
 "Replay" = "Erneut abspielen"

@@ -761,6 +761,11 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Improved
 
+- **Motion follows Material 3 Expressive.** A new *Motion scheme* setting
+  (Studio → Motion) picks Expressive, whose springs may overshoot, or
+  Standard, which stays calm with no visible bounce; colour and fades are the
+  same in both. Panels, menus, dialogs, the OSD, notifications and Studio now
+  move on Material's own springs.
 - **Material progress and bar shapes come from the Material 3 library.**
   Every meter and progress ring is Material 3 Expressive now, drawn by
   gpui-m3 in Mandara's own colours and typeface, and the Progress design

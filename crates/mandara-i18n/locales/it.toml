@@ -7872,6 +7872,8 @@
 "Live preview" = "Anteprima dal vivo"
 "Lower values soften bounce; zero makes transitions instant" = "Valori più bassi attenuano il rimbalzo; zero rende le transizioni istantanee"
 "Motion intensity" = "Intensità delle animazioni"
+"Motion scheme" = "Schema di movimento"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "Le molle espressive possono superare il bersaglio; Standard resta calmo senza rimbalzo visibile (colore e dissolvenze sono uguali in entrambi)"
 "Panels" = "Pannelli"
 "Playback speed for this surface; zero applies transitions instantly" = "Velocità di riproduzione per questa superficie; zero applica le transizioni all'istante"
 "Replay" = "Riproduci di nuovo"

@@ -8187,6 +8187,8 @@
 "Live preview" = "लाइव पूर्वावलोकन"
 "Lower values soften bounce; zero makes transitions instant" = "कम मान उछाल घटाते हैं; शून्य पर बदलाव तुरंत होते हैं"
 "Motion intensity" = "गति की तीव्रता"
+"Motion scheme" = "मोशन स्कीम"
+"Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)" = "एक्सप्रेसिव स्प्रिंग थोड़ा आगे बढ़ सकते हैं; स्टैंडर्ड शांत रहता है, कोई दिखने वाला उछाल नहीं (रंग और फेड दोनों में समान)"
 "Panels" = "पैनल"
 "Playback speed for this surface; zero applies transitions instantly" = "इस सतह की गति; शून्य पर बदलाव तुरंत लागू होते हैं"
 "Replay" = "फिर चलाएँ"
