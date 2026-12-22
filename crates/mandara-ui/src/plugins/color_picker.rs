@@ -166,7 +166,8 @@ const BAR_SWATCH_EDGE_ALPHA: f32 = 0.25;
 // Timing.
 /// A copy button shows its check mark this long.
 const COPIED_FOR: Duration = Duration::from_millis(1400);
-/// Wait for the panel to slide away before freezing the screen.
+/// Wait for the panel's surface to leave before freezing the screen (the
+/// panel is removed at once, so this is a round trip, not its animation).
 const PANEL_CLEAR_DELAY: Duration = Duration::from_millis(280);
 
 #[derive(Default)]
@@ -294,7 +295,10 @@ impl Drop for ReplyOnce {
 
 /// Closes the panel, waits for it to clear, then opens the eyedropper.
 fn start_pick(reply: Option<ReplyOnce>, cx: &mut App) {
-    crate::state::shell(cx).update(cx, |sh, cx| sh.set_panel(None, cx));
+    // Without its closing animation: the screen is captured next, and a
+    // panel still sliding away would sit in the frozen frame (the
+    // screenshot tool closes the same way for the same reason).
+    crate::state::shell(cx).update(cx, |sh, cx| sh.close_panel_now(cx));
     cx.spawn(async move |cx| {
         cx.background_executor().timer(PANEL_CLEAR_DELAY).await;
         cx.update(|cx| {
