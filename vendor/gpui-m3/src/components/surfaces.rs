@@ -645,13 +645,13 @@ impl RenderOnce for Menu {
             let mut col = base.gap(px(4.));
             for (i, group) in self.groups.into_iter().enumerate() {
                 let gid = ElementId::NamedInteger(format!("{}-group", self.id).into(), i as u64);
+                // Mandara patch: the menu surface carries the elevation, not each group (see MANDARA-PATCHES.md).
                 let card = div()
                     .flex()
                     .flex_col()
                     .p(px(4.))
                     .rounded(px(18.))
                     .bg(s.surface_container)
-                    .shadow(shadow_pop(&s))
                     .children(group);
                 let p = entrance(key(&gid, "fade"), Spring::effects(), i as f32 * 0.035, window, cx);
                 col = col.child(card.opacity(p.clamp(0., 1.)));

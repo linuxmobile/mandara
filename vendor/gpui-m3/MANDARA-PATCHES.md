@@ -114,6 +114,16 @@ shell instead of always playing Expressive springs. Effects springs are the
 same in both schemes, and the original constants remain as the Expressive
 values (and for tests).
 
+## 7. No shadow on grouped menu cards
+
+A grouped `Menu` gives every group its own card with `shadow_pop`. In
+Mandara's Poster context menu those cards sit inside a card that already
+carries the panel elevation, with 4 px between groups: the groups' 28 px
+blurred shadows overlap into a dark, muddy band and the stack reads as
+several floating layers. The groups keep their tonal
+`s.surface_container` fill and radius, and the one outer surface keeps the
+elevation (the same flat groups the launcher's Poster look draws by hand).
+
 ## Updating
 
 Re-vendoring a newer gpui-m3 means replaying these sections against the new
