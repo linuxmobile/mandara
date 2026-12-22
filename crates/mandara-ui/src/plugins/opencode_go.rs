@@ -153,13 +153,19 @@ const STRIP_BAD_INK_C: f32 = 0.05;
 
 /// Separated pill buttons: sessions on the overview, then the plan limits.
 /// The badge seats and the right-hand meta columns.
-const SESS_PILL_H: f32 = 56.0;
-/// Session pills visible before the overview's list scrolls: the panel
-/// must stay clear of the dock at the screen's bottom edge.
-const SESS_LIST_MAX_H: f32 = 120.0;
+const SESS_PILL_H: f32 = 64.0;
+/// Session rows visible before the overview's list scrolls: three fit, so
+/// the common case reads without scrolling while the panel stays clear of
+/// the dock at the screen's bottom edge.
+const SESS_LIST_MAX_H: f32 = 216.0;
 const LIST_FADE_PX: f32 = 22.0;
 const PLAN_PILL_H: f32 = 54.0;
 const PILL_GAP_PX: f32 = 8.0;
+/// The grouped surface around a section's rows, as `gpui_m3::Menu` draws a
+/// grouped menu: one tonal card, its padding, and each row's own corner.
+const GROUP_PAD_PX: f32 = 4.0;
+const GROUP_RADIUS_PX: f32 = 18.0;
+const GROUP_ROW_RADIUS_PX: f32 = 14.0;
 const PILL_BADGE_PX: f32 = 34.0;
 const PLAN_BADGE_PX: f32 = 34.0;
 const PLAN_WAVE_W: f32 = 128.0;
@@ -248,6 +254,17 @@ const LEGEND_DOT: f32 = 7.0;
 /// The height of `n` separated pills of height `pill_h`.
 fn pills_h(n: usize, pill_h: f32) -> f32 {
     n as f32 * pill_h + n.saturating_sub(1) as f32 * PILL_GAP_PX
+}
+
+/// The M3E grouped surface (`gpui_m3::Menu`'s grouped card): one tonal card
+/// holding its rows, each drawing its own hover inside it.
+fn grouped_rows(rows: Vec<AnyElement>, palette: &MandaraPalette) -> Div {
+    div().flex().flex_col().p(px(GROUP_PAD_PX)).rounded(px(GROUP_RADIUS_PX)).bg(palette.surface_container.hsla()).children(rows)
+}
+
+/// A grouped surface's height: its rows and the padding around them.
+fn grouped_h(n: usize, pill_h: f32) -> f32 {
+    pills_h(n, pill_h) + GROUP_PAD_PX * 2.0
 }
 
 /// The `refresh_seconds` setting's bounds and its default (30 minutes): the
@@ -2544,11 +2561,10 @@ fn session_pill(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &S
         .flex_none()
         .px(px(tokens::SM))
         .pr(px(tokens::MD))
-        .rounded_full()
+        .rounded(px(GROUP_ROW_RADIUS_PX))
         .row()
         .items_center()
         .gap(px(tokens::MD))
-        .bg(palette.surface_container_high.hsla())
         .cursor_pointer()
         .hover(move |st| st.bg(hover.hsla()))
         .on_click(open_handler(m, &s.id))
@@ -2613,11 +2629,10 @@ fn plan_pill(limit: &Meter, row: &Row, hero_kind: Option<Kind>, mono: &SharedStr
         .flex_none()
         .px(px(tokens::SM))
         .pr(px(tokens::MD))
-        .rounded_full()
+        .rounded(px(GROUP_ROW_RADIUS_PX))
         .row()
         .items_center()
         .gap(px(tokens::MD))
-        .bg(palette.surface_container_high.hsla())
         .child(kind_badge(limit.kind, PLAN_BADGE_PX, palette))
         .child(
             div()
@@ -3201,14 +3216,14 @@ impl View {
             if !listed.is_empty() {
                 blocks.push((eyebrow_row(t("Sessions").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
                 let pills: Vec<AnyElement> = listed.iter().map(|&i| session_pill(&mb.sessions[i], now_ms, palette, &mono, m)).collect();
-                let total = pills_h(listed.len(), SESS_PILL_H);
+                let total = grouped_h(listed.len(), SESS_PILL_H);
                 let shown = total.min(SESS_LIST_MAX_H);
                 let fill = crate::shell::frame_color(palette);
                 let list = div()
                     .relative()
                     .h(px(shown))
                     .flex_none()
-                    .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().gap(px(PILL_GAP_PX)).children(pills))
+                    .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().child(grouped_rows(pills, palette)))
                     .when(total > SESS_LIST_MAX_H + SIZE_EPSILON_PX, |el| {
                         el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
                     })
@@ -3219,10 +3234,7 @@ impl View {
                 blocks.push((eyebrow_row(t("Plan").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
                 let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
                 let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, None, &mono, palette)).collect();
-                blocks.push((
-                    div().flex().flex_col().gap(px(PILL_GAP_PX)).children(plan).into_any_element(),
-                    pills_h(mb.meters.len(), PLAN_PILL_H),
-                ));
+                blocks.push((grouped_rows(plan, palette).into_any_element(), grouped_h(mb.meters.len(), PLAN_PILL_H)));
             }
             blocks.push((
                 footer_row(
@@ -3246,10 +3258,7 @@ impl View {
             blocks.push(meters_strip(hero_limit, hero_row, now, palette, &mono));
             blocks.push((eyebrow_row(t("All limits").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
             let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, Some(hero_limit.kind), &mono, palette)).collect();
-            blocks.push((
-                div().flex().flex_col().gap(px(PILL_GAP_PX)).children(plan).into_any_element(),
-                pills_h(mb.meters.len(), PLAN_PILL_H),
-            ));
+            blocks.push((grouped_rows(plan, palette).into_any_element(), grouped_h(mb.meters.len(), PLAN_PILL_H)));
             blocks.push((
                 footer_row(
                     t("No local sessions right now").to_string(),
