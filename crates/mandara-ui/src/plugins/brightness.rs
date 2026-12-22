@@ -686,12 +686,12 @@ fn hero_facts(row: &Display, floor_pct: u32, held: f32) -> HeroFacts {
     }
 }
 
-/// The hero's fill: the surface role mixed toward primary by the level
-/// in OKLCH, so the card itself brightens as the screen does. Returns
-/// the fill and the ink that reads on it (dark once the level passes
+/// The hero's fill: the same surface role as the panel's cards mixed toward
+/// primary by the level in OKLCH, so the card brightens as the screen does.
+/// Returns the fill and the ink that reads on it (dark once the level passes
 /// the split or the fill is already light, as in light themes).
 fn hero_fill(level: f32, palette: &MandaraPalette) -> (Color, Color) {
-    let fill = palette.surface_container_high.mix(palette.primary, level);
+    let fill = palette.surface_container_low.mix(palette.primary, level);
     let ink = if level >= HERO_INK_SPLIT_LEVEL || fill.lightness() > HERO_INK_SPLIT_LIGHTNESS {
         Color::oklch(HERO_DARK_INK_L, HERO_DARK_INK_C, palette.primary.hue())
     } else {
@@ -726,13 +726,10 @@ fn hero_el(facts: &HeroFacts, row: &Display, palette: &MandaraPalette, mono: &Sh
     let (fill, ink) = hero_fill(facts.level, palette);
     let glow_alpha = HERO_GLOW_ALPHA * (HERO_GLOW_FLOOR + (1.0 - HERO_GLOW_FLOOR) * facts.level);
     let (_, slider) = slider_row_fill(row, palette, Some(ink));
-    let el = div()
+    let el = tonal_card(fill, palette)
         .relative()
-        .overflow_hidden()
         .h(px(HERO_H_PX))
         .flex_none()
-        .rounded(px(crate::style::radius(CARD_RADIUS)))
-        .bg(fill.hsla())
         .child(
             shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, HERO_SUNNY_PX, ink.with_alpha(glow_alpha))
                 .absolute()
@@ -1201,7 +1198,7 @@ mod tests {
                 let palette = theme.palette(dark);
                 let lo = hero_fill(0.0, &palette).0;
                 let hi = hero_fill(1.0, &palette).0;
-                assert!((lo.lightness() - palette.surface_container_high.lightness()).abs() < 0.001, "{} dark={dark} lo endpoint", theme.id);
+                assert!((lo.lightness() - palette.surface_container_low.lightness()).abs() < 0.001, "{} dark={dark} lo endpoint", theme.id);
                 assert!((hi.lightness() - palette.primary.lightness()).abs() < 0.001, "{} dark={dark} hi endpoint", theme.id);
                 if dark {
                     assert!(hi.lightness() > lo.lightness(), "{} dark: the card brightens with the level", theme.id);

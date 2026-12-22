@@ -578,6 +578,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 ### Fixed
 
 - **The wavy meters move.** The CPU, memory, disk and GPU level meters in the Process hunter and Resources panels now travel like the rest of the Material expressions instead of standing still (they still hold under reduce motion).
+- **The brightness hero matches its panel.** Its card now uses the same surface finish and base colour as the panel's other cards (it was the only one drawn as a flat, opaque fill), and still brightens with the level.
 - **Brightness comes back.** Each screen's brightness is remembered, and put
   back when the shell restarts, after a reboot or on waking from sleep, for
   the laptop panel and DDC/CI monitors alike. _Remember brightness_ in
