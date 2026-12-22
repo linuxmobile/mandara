@@ -884,6 +884,18 @@ pub fn meter_flow(id: impl Into<ElementId>, value: f32, height: f32, from: Color
     crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), true)
 }
 
+/// The grouped surface's padding, its corner, and a row's corner inside it:
+/// the shape `gpui_m3::Menu` draws in its grouped mode.
+pub const GROUP_PAD_PX: f32 = 4.0;
+pub const GROUP_RADIUS_PX: f32 = 18.0;
+pub const GROUP_ROW_RADIUS_PX: f32 = 14.0;
+
+/// One grouped card holding `rows`, each drawing its own hover inside it
+/// (Material Expressive's grouped list).
+pub fn grouped_rows(rows: Vec<AnyElement>, palette: &MandaraPalette) -> Div {
+    div().flex().flex_col().p(px(GROUP_PAD_PX)).rounded(px(GROUP_RADIUS_PX)).bg(palette.surface_container.hsla()).children(rows)
+}
+
 /// A progress ring with `inner` centred inside it, drawn still.
 pub fn dot_ring(frac: f32, diameter: f32, dot: f32, from: Color, track: Color, inner: AnyElement) -> Div {
     div()

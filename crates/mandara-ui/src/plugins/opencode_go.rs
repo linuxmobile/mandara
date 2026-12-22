@@ -54,7 +54,7 @@ use serde_json::json;
 
 use super::bar_chip;
 use super::model_view as fn_view;
-use super::panel_fx::{self, ANGLE_DOWN_DEG, alpha, empty_state, meter_flow, on_pastel, pill_button, readable, redraw_in, rim, shape_badge, BadgeFit, BADGE_APP};
+use super::panel_fx::{self, ANGLE_DOWN_DEG, alpha, empty_state, grouped_rows, meter_flow, on_pastel, pill_button, readable, redraw_in, rim, shape_badge, BadgeFit, BADGE_APP, GROUP_PAD_PX, GROUP_ROW_RADIUS_PX};
 use crate::bidi::{Bidi as _, dir_icon, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
@@ -161,11 +161,6 @@ const SESS_LIST_MAX_H: f32 = 216.0;
 const LIST_FADE_PX: f32 = 22.0;
 const PLAN_PILL_H: f32 = 54.0;
 const PILL_GAP_PX: f32 = 8.0;
-/// The grouped surface around a section's rows, as `gpui_m3::Menu` draws a
-/// grouped menu: one tonal card, its padding, and each row's own corner.
-const GROUP_PAD_PX: f32 = 4.0;
-const GROUP_RADIUS_PX: f32 = 18.0;
-const GROUP_ROW_RADIUS_PX: f32 = 14.0;
 const PILL_BADGE_PX: f32 = 34.0;
 const PLAN_BADGE_PX: f32 = 34.0;
 const PLAN_WAVE_W: f32 = 128.0;
@@ -254,12 +249,6 @@ const LEGEND_DOT: f32 = 7.0;
 /// The height of `n` separated pills of height `pill_h`.
 fn pills_h(n: usize, pill_h: f32) -> f32 {
     n as f32 * pill_h + n.saturating_sub(1) as f32 * PILL_GAP_PX
-}
-
-/// The M3E grouped surface (`gpui_m3::Menu`'s grouped card): one tonal card
-/// holding its rows, each drawing its own hover inside it.
-fn grouped_rows(rows: Vec<AnyElement>, palette: &MandaraPalette) -> Div {
-    div().flex().flex_col().p(px(GROUP_PAD_PX)).rounded(px(GROUP_RADIUS_PX)).bg(palette.surface_container.hsla()).children(rows)
 }
 
 /// A grouped surface's height: its rows and the padding around them.

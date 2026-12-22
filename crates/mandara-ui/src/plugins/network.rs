@@ -30,7 +30,7 @@ use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
 use super::bar_chip;
-use super::panel_fx::{self, BADGE_APP, BadgeFit, Cached, empty_state, percent_text, pill_button, readable, redraw_in, rim, shape_badge, signal_bars};
+use super::panel_fx::{self, BADGE_APP, BadgeFit, Cached, GROUP_PAD_PX, GROUP_ROW_RADIUS_PX, empty_state, grouped_rows, percent_text, pill_button, readable, redraw_in, rim, shape_badge, signal_bars};
 use super::settings_cache::{ConfigSettings, SettingsCache};
 use super::{domain_view, json};
 use crate::bidi::{Bidi as _, ltr_isolate};
@@ -61,7 +61,6 @@ const CARD_PAD_PX: f32 = tokens::SM;
 /// corners are a pill (half its height), morphing to the rounded radius
 /// when filled (a connected VPN) and tightening while pressed.
 const ROW_H: f32 = 56.0;
-const ROW_RADIUS_PX: f32 = 20.0;
 const ROW_PRESS_RADIUS_PX: f32 = 12.0;
 const LIST_GAP: f32 = tokens::SM;
 const ROW_PAD_X_PX: f32 = tokens::SM + 2.0;
@@ -480,18 +479,18 @@ fn vpn_row(i: usize, vpn: &VpnInfo, vpns: &Rc<RefCell<Vpns>>, view: gpui::Entity
     } else {
         palette.on_surface_variant
     };
-    let hover_fill = if filled { palette.primary } else { palette.surface_container };
+    let hover_fill = if filled { palette.primary } else { palette.surface_container_high };
     let (vpn, vpns) = (vpn.clone(), vpns.clone());
     div()
         .id(("vpn", i))
         .h(px(ROW_H))
         .px(px(ROW_PAD_X_PX))
-        .rounded(px(crate::style::radius(if filled { ROW_RADIUS_PX } else { ROW_H / 2.0 })))
+        .rounded(px(GROUP_ROW_RADIUS_PX))
         .row()
         .items_center()
         .gap(px(ROW_INNER_GAP_PX))
         .cursor_pointer()
-        .bg((if filled { palette.primary } else { palette.surface_container_low }).hsla())
+        .when(filled, |el| el.bg(palette.primary.hsla()))
         .hover(move |s| s.bg(hover_fill.hsla()))
         .active(|s| s.rounded(px(crate::style::radius(ROW_PRESS_RADIUS_PX))))
         .child(shape_badge("shield", BADGE_PX, fit, turn, palette))
@@ -1251,7 +1250,9 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
         let on_vpns = vpn_list.iter().filter(|v| v.active).count();
         let net_rows: Vec<AnyElement> = others.iter().enumerate().map(|(i, ap)| ap_row(i, ap, palette, &mono)).collect();
         let rows_h = |n: usize| n as f32 * ROW_H + n.saturating_sub(1) as f32 * LIST_GAP;
-        let vpn_block_h = if vpn_rows_n > 0 { EYEBROW_H_PX + SECTION_GAP_PX + rows_h(vpn_rows_n) } else { 0.0 };
+        // Grouped rows sit in one card: no gaps between them, the card's
+        // padding around them.
+        let vpn_block_h = if vpn_rows_n > 0 { EYEBROW_H_PX + SECTION_GAP_PX + vpn_rows_n as f32 * ROW_H + GROUP_PAD_PX * 2.0 } else { 0.0 };
         let nets_content_h = if others_empty { CARD_PAD_PX * 2.0 + EMPTY_LIST_H } else { rows_h(net_rows.len()) };
         let nets_block_h = if state.wifi_enabled { EYEBROW_H_PX + SECTION_GAP_PX + nets_content_h } else { 0.0 };
         let hint: SharedString = if !state.wifi_enabled {
@@ -1290,7 +1291,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>) -> impl
                     .flex_col()
                     .gap(px(SECTION_GAP_PX))
                     .child(eyebrow_row(t("VPN").into(), Some(&format!("{on_vpns} / {vpn_rows_n}")), &mono, palette))
-                    .child(div().flex().flex_col().gap(px(LIST_GAP)).children(vpn_rows)),
+                    .child(grouped_rows(vpn_rows, palette)),
             ));
         }
         if state.wifi_enabled {
