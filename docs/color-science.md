@@ -1,6 +1,6 @@
 # Color science
 
-Mandara builds its palettes with the Material You colour engine (HCT, based on CAM16), then tweens between colours in OKLCH. This page explains where the colours come from and how they change. For making your other apps follow the same palette, see [App themes](app-themes.md).
+Mandara builds its palettes with the Material You colour engine (HCT, based on CAM16), then tweens between colours in OKLCH. This page explains where the colours come from and how they change. [The Material color system](color-system.md) is the full reference for roles, schemes and contrast levels. For making your other apps follow the same palette, see [App themes](app-themes.md).
 
 ## Palettes from your wallpaper
 

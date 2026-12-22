@@ -31,6 +31,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 | [Lock screen and Mandara Login](lock-and-login.md)               | The lock screen and the login screen, with the [full login guide](login-manager.md) alongside                     |
 | [Everything else](more-features.md)                              | Screenshots and recording, OCR, night light, displays, networks, and the rest of the built-in tools               |
 | [Color science](color-science.md)                                | Material You palettes, OKLCH tweening, and app theming                                                            |
+| [The Material color system](color-system.md)                     | Source colors, HCT, every color role, schemes, contrast levels, and how Mandara maps them                         |
 | [Languages](languages.md)                                        | The 18 interface languages                                     |
 
 ## Going further
