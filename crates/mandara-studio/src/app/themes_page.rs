@@ -25,6 +25,7 @@ use mandara_theme::{Color, MandaraPalette, SchemeVariant, ThemeSource, catalog};
 use mandara_ui::bidi::Bidi as _;
 use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
+use mandara_ui::style::ClipRounded as _;
 use mandara_ui::theme_names::{ThemeName as _, localized_description};
 
 use super::{StudioView, grid};
@@ -455,10 +456,30 @@ impl StudioView {
                 .border_2()
                 .border_color(if active { p.primary.hsla() } else { gpui::transparent_black() })
                 .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
-                .child(match colors {
-                    Some(colors) => palette_strip(&colors, STYLE_STRIP_H_PX, RADIUS_9_PX),
-                    None => div().h(px(STYLE_STRIP_H_PX)).w_full().rounded(px(RADIUS_9_PX)).bg(p.surface_container.hsla()),
-                })
+                .child(
+                    div()
+                        .relative()
+                        .w_full()
+                        .child(match colors {
+                            Some(colors) => palette_strip(&colors, STYLE_STRIP_H_PX, RADIUS_9_PX),
+                            None => div().h(px(STYLE_STRIP_H_PX)).w_full().rounded(px(RADIUS_9_PX)).bg(p.surface_container.hsla()),
+                        })
+                        .when(active, |el| {
+                            el.child(
+                                div()
+                                    .absolute()
+                                    .top(px(SPACE_4_PX))
+                                    .right(px(SPACE_4_PX))
+                                    .size(px(DIM_16_PX))
+                                    .rounded_full()
+                                    .bg(p.primary.hsla())
+                                    .row()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("check", ICON_10_PX, p.on_primary)),
+                            )
+                        }),
+                )
                 .child(div().px(px(SPACE_4_PX)).truncate().text_start().text_size(px(TEXT_12_5_PX)).font_weight(if active { FontWeight::MEDIUM } else { FontWeight::NORMAL }).child(tr(v.display_name())))
                 .on_click(move |_: &ClickEvent, _, cx| {
                     update_config(cx, |c| {
@@ -476,45 +497,62 @@ impl StudioView {
                     });
                 })
         });
-        let stack = self.stack_rows;
         let inner_w = self.page.column_w - 2.0 * SPACE_16_PX;
-        let thumb_w = if stack { inner_w } else { WALLPAPER_THUMB_W_PX };
+        let thumb_w = WALLPAPER_THUMB_W_PX.min(inner_w);
         let thumb_h = (thumb_w * WALLPAPER_THUMB_ASPECT).floor();
-        let controls_w = if stack { inner_w } else { inner_w - WALLPAPER_THUMB_W_PX - SPACE_20_PX };
-        let style_fit = grid::fit(controls_w, STYLE_GRID).balanced(SchemeVariant::ALL.len());
+        let style_fit = grid::fit(inner_w, STYLE_GRID).balanced(SchemeVariant::ALL.len());
         let label = |text: String| div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(text);
+        let has_thumb = thumb.is_some();
+        // The wallpaper as a media chip beside the lead colors, not a column
+        // of its own: a fixed-aspect image next to a short swatch row left
+        // half the card empty.
+        let wallpaper = div()
+            .w(px(thumb_w))
+            .h(px(thumb_h))
+            .flex_none()
+            .relative()
+            .rounded(px(RADIUS_16_PX))
+            .bg(p.surface_container_high.hsla())
+            .clip_rounded()
+            // Sized explicitly so the box, not the image's natural size,
+            // decides what it covers.
+            .when_some(thumb, |el, t| el.child(img(t).absolute().top_0().left_0().w(px(thumb_w)).h(px(thumb_h)).object_fit(gpui::ObjectFit::Cover)))
+            .when(!has_thumb, |el| el.child(div().absolute().inset_0().row().items_center().justify_center().child(icon("image", ICON_16_PX, p.on_surface_variant))));
         let body = div()
             .rounded(px(RADIUS_22_PX))
             .bg(p.surface_container.hsla())
             .p(px(SPACE_16_PX))
             .row()
-            .when(stack, |el| el.flex_col())
-            .gap(px(if stack { SPACE_14_PX } else { SPACE_20_PX }))
+            .flex_col()
+            .gap(px(SPACE_14_PX))
             .child(
                 div()
-                    .w(px(thumb_w))
-                    .h(px(thumb_h))
-                    .flex_none()
-                    .relative()
-                    .overflow_hidden()
-                    .rounded(px(RADIUS_16_PX))
-                    .bg(p.surface_container_high.hsla())
-                    // Sized explicitly so the box, not the image's natural
-                    // size, decides what it covers.
-                    .when_some(thumb, |el, t| el.child(img(t).absolute().top_0().left_0().w(px(thumb_w)).h(px(thumb_h)).rounded(px(RADIUS_16_PX)).object_fit(gpui::ObjectFit::Cover))),
+                    .row()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(SPACE_16_PX))
+                    .child(wallpaper)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(px(DIM_200_PX))
+                            .row()
+                            .flex_col()
+                            .cross_start()
+                            .justify_center()
+                            .gap(px(SPACE_10_PX))
+                            .child(label(t("Lead color").into()))
+                            .child(div().row().flex_wrap().items_center().gap(px(SPACE_8_PX)).children(swatches).when(seeds.is_empty(), |el| el.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Extracting…"))))),
+                    ),
             )
             .child(
                 div()
-                    .flex_1()
-                    .min_w(px(0.0))
+                    .w_full()
                     .row()
                     .flex_col()
-                    .cross_start()
-                    .gap(px(SPACE_10_PX))
-                    .child(label(t("Lead color").into()))
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).children(swatches).when(seeds.is_empty(), |el| el.child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(t("Extracting…")))))
-                    .child(div().pt(px(SPACE_4_PX)).child(label(t("Style").into())))
-                    .child(div().w_full().child(style_fit.render(styles))),
+                    .gap(px(SPACE_8_PX))
+                    .child(label(t("Style").into()))
+                    .child(style_fit.render(styles)),
             );
         div().row().flex_col().gap(px(SPACE_14_PX)).child(head).child(body).into_any_element()
     }

@@ -565,6 +565,11 @@ Redesign every panel in the poster language — the launcher search as a giant w
   the look in use first, and a Show more chip brings the rest back (Show fewer
   folds them again) with the same spring morph as a fold. The compact list
   still shows every look.
+- **Wallpaper colors fill their card.** In Themes → Colors & style, Colors from
+  your wallpaper now sets the wallpaper beside its lead colors as a media chip
+  and draws every Material You style across the full card width, with a check
+  on the style in use, instead of a thumbnail column that left half the card
+  empty.
 
 ### Fixed
 
