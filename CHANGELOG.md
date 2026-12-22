@@ -561,6 +561,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 - **Round the letters.** A Roundness slider in Studio → Themes rounds the
   letters of variable fonts such as Google Sans Flex across the whole shell,
   from sharp at 0 to fully rounded at 100.
+- **Looks fit on one screen.** The Themes → Looks gallery shows two rows, with
+  the look in use first, and a Show more chip brings the rest back (Show fewer
+  folds them again) with the same spring morph as a fold. The compact list
+  still shows every look.
 
 ### Fixed
 

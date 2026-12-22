@@ -25,6 +25,9 @@ pub struct UiState {
     /// key of 0.26, which almost every state file saved as off: it is
     /// ignored, so everyone starts with previews.
     pub looks_compact: bool,
+    /// Themes → Looks showing every look: the preview gallery stops after a
+    /// few rows otherwise.
+    pub looks_expanded: bool,
     /// Page sections you opened (`true`) or closed (`false`), by
     /// `Section/group`; others use their default (the first open).
     pub sections: BTreeMap<String, bool>,

@@ -64,6 +64,9 @@ const THUMB_INSET_PX: f32 = 8.0;
 const SKY_TINT: f32 = 0.35;
 /// A look card's palette dots.
 const LOOK_DOT_PX: f32 = DIM_10_PX;
+/// Rows of Look cards shown before "Show more": the gallery was the page's
+/// longest scroll.
+const LOOK_ROWS: usize = 2;
 
 /// The card kinds offered, with their label and description.
 const CARDS: [(&str, &str, &str); 2] = [
@@ -534,10 +537,10 @@ impl StudioView {
         let face = |name: &str| mandara_ui::fonts::display_family(&installed, name);
         if !previews {
             let list = self.looks_list(cfg, p, &yours, &installed);
-            return self.looks_section(cfg, p, display, list, toggle, cx);
+            return self.looks_section(cfg, p, display, list, toggle, None, cx);
         }
         let active = cfg.looks.active.as_str();
-        let mut tiles = Vec::with_capacity(LOOKS.len() + yours.len());
+        let mut tiles: Vec<(bool, AnyElement)> = Vec::with_capacity(LOOKS.len() + yours.len());
         for (i, look) in LOOKS.iter().enumerate() {
             let on = look.id == active;
             // Off screen, a card is its frame and words only: its palette,
@@ -557,7 +560,8 @@ impl StudioView {
                     el.child(div().row().gap(px(SPACE_3_PX)).child(dot(lp.primary)).child(dot(lp.secondary)).child(dot(lp.tertiary)))
                 })
                 .child(Self::look_actions(look.id, false, p, cx));
-            tiles.push(
+            tiles.push((
+                on,
                 div()
                     .id(("look", i))
                     .flex_1()
@@ -591,7 +595,7 @@ impl StudioView {
                     )
                     .on_click(move |_: &ClickEvent, _, cx| apply_look(look, cx))
                     .into_any_element(),
-            );
+            ));
         }
         for (i, mine) in yours.iter().enumerate() {
             let Some(parent) = mine.parent() else { continue;
@@ -616,7 +620,8 @@ impl StudioView {
             let meta = div().row().items_center().gap(px(SPACE_8_PX)).child(div().flex_1().min_w(px(0.0)).child(super::looks_yours::yours_badges(mine, p))).child(Self::look_actions(&mine.id, true, p, cx));
             let rename = self.look_rename_row(&mine.id, p, cx);
             let apply = mine.clone();
-            tiles.push(
+            tiles.push((
+                on,
                 div()
                     .id(("look-yours", i))
                     .flex_1()
@@ -637,14 +642,45 @@ impl StudioView {
                     .child(div().px(px(SPACE_6_PX)).pb(px(SPACE_6_PX)).row().flex_col().gap(px(SPACE_4_PX)).child(title).children(rename).child(meta))
                     .on_click(move |_: &ClickEvent, _, cx| super::looks_yours::apply(&apply, cx))
                     .into_any_element(),
-            );
+            ));
         }
-        let grid = super::grid::fit(self.page.column_w, LOOK_GRID).balanced(tiles.len()).render(tiles);
-        self.looks_section(cfg, p, display, grid, toggle, cx)
+        let fit = super::grid::fit(self.page.column_w, LOOK_GRID).balanced(tiles.len());
+        // The look in use leads, so capping never hides it and expanding
+        // never moves it.
+        if let Some(at) = tiles.iter().position(|(on, _)| *on) {
+            let active = tiles.remove(at);
+            tiles.insert(0, active);
+        }
+        // A few rows by default; the rest morphs open and shut like a fold
+        // (measured, spring-clipped and revealed) instead of jumping.
+        let all = tiles.len();
+        let capped = (fit.cols * LOOK_ROWS).min(all);
+        let snap = super::fold::touch(cx, "Themes/LooksGallery", self.ui.looks_expanded);
+        let extras = (all > capped)
+            .then(|| {
+                let rest: Vec<AnyElement> = tiles.split_off(capped).into_iter().map(|(_, tile)| tile).collect();
+                super::fold::wrap_body(&snap, fit.render(rest))
+            })
+            .flatten();
+        let first: Vec<AnyElement> = tiles.into_iter().map(|(_, tile)| tile).collect();
+        let more = (all > capped).then(|| {
+            let (id, label, glyph) = if self.ui.looks_expanded { ("looks-fewer", t("Show fewer"), "chevron-up") } else { ("looks-more", t("Show more"), "chevron-down") };
+            let expanded = self.ui.looks_expanded;
+            chip(id, label, false, p)
+                .child(icon(glyph, ICON_12_PX, p.primary))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.ui.looks_expanded = !expanded;
+                    crate::ui_state::save(&this.ui);
+                    cx.notify();
+                }))
+                .into_any_element()
+        });
+        let body = div().row().flex_col().gap(px(LOOK_GRID.gap)).child(fit.render(first)).children(extras).into_any_element();
+        self.looks_section(cfg, p, display, body, toggle, more, cx)
     }
 
     /// The Looks heading (options, restore, the previews switch) over `body`.
-    fn looks_section(&self, cfg: &ShellConfig, p: &MandaraPalette, display: SharedString, body: AnyElement, toggle: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    fn looks_section(&self, cfg: &ShellConfig, p: &MandaraPalette, display: SharedString, body: AnyElement, toggle: AnyElement, more: Option<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
         let active = cfg.looks.active.as_str();
         let wallpaper_colors = cfg.looks.wallpaper_colors;
         let has_before = !active.is_empty() && mandara_config::profiles::find(looks::BEFORE_PROFILE).is_some();
@@ -660,6 +696,7 @@ impl StudioView {
         }
         options.extend(Self::looks_yours_options(cfg, p, cx));
         options.push(toggle);
+        options.extend(more);
         let head = section_head(t("Looks"), t("One click sets the bar, its own desktop widgets, colors, fonts and roundness together; your own widgets and bar items stay. Change anything and it is kept as a look of your own. Your setup is saved first, so you can always go back. Looks never change your wallpaper."), options, display, p);
         let note = Self::looks_note(p, cx);
         div().row().flex_col().gap(px(SPACE_14_PX)).child(head).children(note).child(body).into_any_element()

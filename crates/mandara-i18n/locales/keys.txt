@@ -6749,6 +6749,7 @@ Show indicators for open applications
 Show it now
 Show log
 Show minimized shelves (id, last or all)
+Show fewer
 Show more
 Show names
 Show names on hover
