@@ -15,6 +15,8 @@ tar.workspace = true
 flate2.workspace = true
 # `cargo xtask art`: plugin artwork pipeline (embedding, cover composition, checks).
 image.workspace = true
+# The Dux tile behind every plugin icon (`cargo xtask art --dux`).
+mandara-dux.workspace = true
 # The same resvg as GPUI. The brand marks and plugin icons have no text or
 # embedded images (`cargo xtask art --check` enforces it), so no text or
 # raster-image support.

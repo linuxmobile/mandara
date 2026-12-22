@@ -14,6 +14,9 @@
 //!   motif linework, the icon, an optional real panel capture and the title.
 //!   Without `--out`, it also exports the 256 px icon and refreshes the
 //!   asset inventory.
+//! - `art --dux [--only ID]` redraws each plugin icon on a Dux tile (its own
+//!   glyph kept, the tile painted from the icon's accent colour), then
+//!   rebuilds the covers and the embedded set.
 //! - `art --calligraphy` outlines the Kufic words behind the main menu's
 //!   tiles (see [`crate::calligraphy`]).
 //! - `art --check` validates the brand marks, plugin icons, covers, the
@@ -1128,10 +1131,130 @@ pub fn art(args: &[String]) -> Result<()> {
     if flag(args, "--compose") {
         return compose_all(args);
     }
+    if flag(args, "--dux") {
+        return dux_icons(args);
+    }
     if flag(args, "--calligraphy") {
         return crate::calligraphy::generate();
     }
     embed_all()
+}
+
+/// The tile span the plugin glyphs were drawn inside (16..496 of the 512
+/// canvas): the Dux tile fills the whole canvas, so the glyph grows by the
+/// same ratio to keep its size against the tile.
+const GLYPH_TILE_SPAN: f32 = 480.0;
+/// The Dux tile's shape.
+const DUX_SHAPE: &str = "squircle";
+
+/// `art --dux [--only ID]`: every plugin icon on a Dux tile in its own
+/// accent colour, then the covers and the embedded set rebuilt from them.
+pub fn dux_icons(args: &[String]) -> Result<()> {
+    let only = opt(args, "--only");
+    let templates = mandara_dux::template::Templates::new(&mandara_dux::assets::Assets::EMBEDDED, DUX_SHAPE, true).map_err(|e| e.to_string())?.with_highlight(true);
+    for id in builtin_ids()?.iter().filter(|id| only.as_deref().is_none_or(|o| o == id.as_str())) {
+        let path = assets().join("plugins").join(id).join("icon.svg");
+        let old = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let new = dux_icon(&old, &templates).map_err(|e| format!("{}: {e}", path.display()))?;
+        write(&path, new.as_bytes())?;
+        println!("{id:>16}: {} bytes", new.len());
+    }
+    compose_all(args)?;
+    embed_all()
+}
+
+/// A plugin icon's own glyph on a Dux tile painted from its accent colour.
+/// The glyph keeps whatever defs it references; an icon already on a Dux
+/// tile is left as it is.
+fn dux_icon(old: &str, templates: &mandara_dux::template::Templates) -> Result<String> {
+    if old.contains("dx-fill") {
+        return Ok(old.to_string());
+    }
+    let doc = roxmltree::Document::parse(old).map_err(|e| e.to_string())?;
+    // The rim rect closes the shared chrome; everything after it is the glyph.
+    let rim = doc
+        .descendants()
+        .filter(|n| n.tag_name().name() == "rect")
+        .find(|n| n.attribute("stroke").is_some_and(|s| s.starts_with("url(#") && s.ends_with("rim)")))
+        .ok_or("icon.svg has no tile rim")?;
+    let tail = old.rfind("</svg>").ok_or("icon.svg has no closing svg")?;
+    let glyph = &old[rim.range().end..tail];
+    // The glyph's own gradients, masks and clips (not the tile's).
+    let mut defs = String::new();
+    for defs_el in doc.descendants().filter(|n| n.tag_name().name() == "defs") {
+        for child in defs_el.children().filter(|c| c.is_element()) {
+            if child.attribute("id").is_some_and(|id| glyph.contains(&format!("#{id}"))) {
+                defs.push_str(&old[child.range()]);
+            }
+        }
+    }
+    // The tile's accent: its gradient stops, averaged in OKLab.
+    let gradient = doc
+        .descendants()
+        .find(|n| n.tag_name().name() == "linearGradient" && n.attribute("id").is_some_and(|id| id.ends_with("tile")))
+        .ok_or("icon.svg has no tile gradient")?;
+    let stops: Vec<[u8; 3]> = gradient
+        .children()
+        .filter(|n| n.tag_name().name() == "stop")
+        .filter_map(|n| n.attribute("stop-color"))
+        .filter_map(|c| mandara_dux::color::parse_hex(c).ok())
+        .collect();
+    if stops.is_empty() {
+        return Err("icon.svg has no tile colour".into());
+    }
+    let n = stops.len() as f64;
+    let lab: Vec<[f64; 3]> = stops.iter().map(|c| mandara_dux::color::rgb_to_lab(*c)).collect();
+    let [l, a, b] = [0, 1, 2].map(|i| lab.iter().map(|l| l[i]).sum::<f64>() / n);
+    // `lch` maps the colour into sRGB gamut, like the rest of the Dux palette.
+    let accent = mandara_dux::color::lch(l, a.hypot(b), b.atan2(a).to_degrees());
+    let painted = templates.get(&mandara_dux::color::Tile { tile: accent, ..Default::default() }).map_err(|e| e.to_string())?;
+    // The glyph was drawn for the 512 canvas inside a 480 tile; the Dux tile
+    // is a 64 canvas filling it, so the glyph maps 64 / 480 (grown by the
+    // tile ratio) about the canvas centre.
+    let scale = mandara_dux::color::CANVAS as f32 / GLYPH_TILE_SPAN;
+    let middle = GLYPH_FRAME / 2.0;
+    let centre = mandara_dux::color::CANVAS as f32 / 2.0;
+    let content = format!("<g transform=\"translate({centre} {centre}) scale({scale}) translate(-{middle} -{middle})\">{glyph}</g>");
+    let composed = mandara_dux::template::assemble(&painted, &content);
+    let head = composed.find('>').ok_or("the Dux template has no root")? + 1;
+    let end = composed.rfind("</svg>").ok_or("the Dux template has no closing svg")?;
+    let out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{GLYPH_FRAME}\" height=\"{GLYPH_FRAME}\" viewBox=\"0 0 {GLYPH_FRAME} {GLYPH_FRAME}\" fill=\"none\">\n  <defs>{defs}</defs>\n  <g transform=\"scale({})\">{}</g>\n</svg>\n",
+        GLYPH_FRAME / mandara_dux::color::CANVAS as f32,
+        &composed[head..end]
+    );
+    let check = roxmltree::Document::parse(&out).map_err(|e| e.to_string())?;
+    let ids: Vec<&str> = check.descendants().filter_map(|n| n.attribute("id")).collect();
+    let unique: BTreeSet<&str> = ids.iter().copied().collect();
+    if ids.len() != unique.len() {
+        return Err("the Dux tile and the glyph share an id".into());
+    }
+    for reference in referenced_ids(&out) {
+        if !unique.contains(reference.as_str()) {
+            return Err(format!("icon.svg references #{reference}, which is gone"));
+        }
+    }
+    Ok(out)
+}
+
+/// The canvas the plugin glyphs are drawn on.
+const GLYPH_FRAME: f32 = 512.0;
+
+/// Every id an SVG references (`url(#id)`, `href="#id"`).
+fn referenced_ids(text: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for marker in ["url(#", "href=\"#"] {
+        let mut from = 0;
+        while let Some(at) = text[from..].find(marker) {
+            let start = from + at + marker.len();
+            let end = text[start..].find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_')).map_or(text.len(), |e| start + e);
+            if end > start {
+                out.insert(text[start..end].to_string());
+            }
+            from = end.max(start + 1);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1152,8 +1275,6 @@ mod tests {
     const DISTINCT_TILE_MIN_CHANNEL_DIFF: u32 = 24;
     /// At most this share of the combined bright glyph pixels may overlap.
     const DISTINCT_GLYPH_MAX_OVERLAP: f64 = 0.4;
-    /// New tiles use the same outer glass geometry as their siblings.
-    const HOUSE_TILE_GEOMETRY: [(&str, &str); 5] = [("x", "16"), ("y", "16"), ("width", "480"), ("height", "480"), ("rx", "108")];
     const NEW_PLUGIN_IDS: &[&str] = &["privacy", "tray", "dock", "app-installer", "screen-time", "mini-stats", "wallpaper-generator", "wallhaven", "cursors", "boot-look"];
     const UTILITY_PLUGIN_IDS: &[&str] = &[
         "ports", "git-repos", "ci", "crashes", "tailscale", "uptime", "local-ai", "share", "keybinds", "progress", "breaks", "presentation",
@@ -1175,6 +1296,39 @@ mod tests {
         assert_eq!(base64_decode("TWE=").as_deref(), Some(&b"Ma"[..]));
         assert_eq!(base64_decode("TQ==").as_deref(), Some(&b"M"[..]));
         assert_eq!(base64_decode("T!=="), None);
+    }
+
+    /// An old-style plugin icon: the shared chrome, then a glyph with a
+    /// gradient of its own.
+    const OLD_ICON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="tile" x1="64" y1="40" x2="448" y2="496" gradientUnits="userSpaceOnUse"><stop stop-color="#E8A85C"/><stop offset="1" stop-color="#8A4A1E"/></linearGradient>
+    <linearGradient id="rim" x1="76" y1="28" x2="446" y2="482" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/></linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFD58A"/><stop offset="1" stop-color="#FFF2D5"/></linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#tile)"/>
+  <rect x="19" y="19" width="474" height="474" rx="105" stroke="url(#rim)" stroke-width="2"/>
+  <circle cx="256" cy="256" r="86" fill="url(#glow)"/>
+</svg>
+"##;
+
+    #[test]
+    fn dux_tiles_keep_the_glyph_and_drop_the_old_chrome() {
+        let templates = mandara_dux::template::Templates::new(&mandara_dux::assets::Assets::EMBEDDED, DUX_SHAPE, true).unwrap().with_highlight(true);
+        let new = dux_icon(OLD_ICON, &templates).unwrap();
+        let doc = roxmltree::Document::parse(&new).unwrap();
+        assert_eq!(doc.root_element().attribute("viewBox"), Some(ICON_VIEWBOX));
+        assert!(doc.descendants().any(|n| n.attribute("id") == Some("dx-fill")), "the Dux tile is painted");
+        assert!(doc.descendants().any(|n| n.attribute("id") == Some("glow")), "the glyph's own gradient is kept");
+        assert!(!doc.descendants().any(|n| n.attribute("id") == Some("tile")), "the old tile is gone");
+        assert!(!doc.descendants().any(|n| n.attribute("id") == Some("rim")), "the old rim is gone");
+        let ids: BTreeSet<String> = doc.descendants().filter_map(|n| n.attribute("id")).map(str::to_string).collect();
+        for reference in referenced_ids(&new) {
+            assert!(ids.contains(&reference), "#{reference} is not defined");
+        }
+        assert!(new.len() < ICON_SVG_BUDGET_BYTES as usize);
+        // Once on a Dux tile, the icon stays as it is.
+        assert_eq!(dux_icon(&new, &templates).unwrap(), new);
     }
 
     #[test]
@@ -1226,14 +1380,10 @@ mod tests {
     }
 
     #[test]
-    fn new_icons_keep_house_geometry_and_read_at_store_size() {
+    fn new_icons_share_the_dux_tile_and_read_at_store_size() {
         for id in NEW_PLUGIN_IDS.iter().chain(UTILITY_PLUGIN_IDS) {
             let source = std::fs::read_to_string(assets().join("plugins").join(id).join("icon.svg")).unwrap();
-            let doc = roxmltree::Document::parse(&source).unwrap();
-            let tile = doc.descendants().find(|n| n.tag_name().name() == "rect" && n.attribute("fill") == Some("url(#tile)")).unwrap();
-            for (attribute, value) in HOUSE_TILE_GEOMETRY {
-                assert_eq!(tile.attribute(attribute), Some(value), "{id}: {attribute}");
-            }
+            assert!(source.contains("dx-fill"), "{id}: must sit on a Dux tile (`cargo xtask art --dux`)");
             let image = render_svg(source.as_bytes(), STORE_ICON_SIDE, STORE_ICON_SIDE).unwrap();
             let bright = image.enumerate_pixels().filter(|(x, y, p)| {
                 *x >= STORE_GLYPH_INSET && *x < STORE_ICON_SIDE - STORE_GLYPH_INSET

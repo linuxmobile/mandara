@@ -9869,6 +9869,7 @@ dependencies = [
  "libc",
  "mandara-config",
  "mandara-delta",
+ "mandara-dux",
  "mandara-i18n",
  "mandara-theme",
  "mandara-version",

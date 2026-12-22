@@ -570,6 +570,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
   and draws every Material You style across the full card width, with a check
   on the style in use, instead of a thumbnail column that left half the card
   empty.
+- **Plugin icons are Dux tiles.** Every built-in plugin's icon now sits on the
+  same Dux squircle, painted from that plugin's own accent colour with the
+  shared rim and sheen, so the Studio store, plugin cards and marketplace
+  covers read as one family. Each plugin keeps its glyph.
 
 ### Fixed
 
