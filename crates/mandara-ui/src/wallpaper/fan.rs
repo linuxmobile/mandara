@@ -725,7 +725,7 @@ mod tests {
                 assert!(fillet.len() >= 4, "{k}: a fillet");
                 for &(x, y) in fillet {
                     let d = ((x - rays.hub.0).powi(2) + (y - rays.hub.1).powi(2)).sqrt();
-                    assert!(d >= RAYS_AIR - 0.01 && d <= RAYS_AIR + RAYS_FILLET + 0.5, "{k}.{i}: near the ring ({d})");
+                    assert!((RAYS_AIR - 0.01..=RAYS_AIR + RAYS_FILLET + 0.5).contains(&d), "{k}.{i}: near the ring ({d})");
                     assert!(kept(rays.cuts(span)[i], (x, y)) >= -0.01, "{k}.{i}: in the ray");
                 }
             }
