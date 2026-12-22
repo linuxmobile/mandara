@@ -4697,6 +4697,7 @@ No model in memory: Load one below to warm it up
 No model named {model}
 No models installed
 No more community plugins on GitHub yet. Be the first to publish one.
+No mouse connected
 No network access
 No network devices
 No network interfaces with traffic

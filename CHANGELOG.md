@@ -561,6 +561,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Mouse and Touchpad stack, and the mouse folds away.** Studio → Input now
+  puts the two cards in one full-width column instead of squeezing them side
+  by side, and the Mouse card collapses to its header when no mouse is
+  attached (it says so, and one click unfolds it).
 - **Device highlights stay inside their card.** In Studio → Audio & media,
   the current output or input device's tinted row is now inset and rounded,
   so the card's corner no longer cuts it.

@@ -54,6 +54,7 @@ pub mod home_assistant;
 pub mod hooks;
 pub mod icons;
 pub mod idle;
+pub mod input_devices;
 pub mod keepassxc;
 pub mod keybinds;
 pub mod keyring_prompt;

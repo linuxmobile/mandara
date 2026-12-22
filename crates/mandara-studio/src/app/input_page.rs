@@ -107,6 +107,9 @@ struct InputStudio {
     catalog: Option<Rc<LayoutIndex>>,
     /// Layout picked in the search, choosing its variant.
     picking: Option<String>,
+    /// The Mouse card's fold, once the user chose: `None` follows whether a
+    /// mouse is attached.
+    mouse_folded: Option<bool>,
 }
 impl Global for InputStudio {}
 
@@ -129,9 +132,9 @@ fn is_tri(setting: &Setting) -> bool {
     matches!(&setting.control, Control::Choice(options) if options.len() == 3 && options[0].0 == "null" && options[1].0 == "true" && options[2].0 == "false")
 }
 
-/// A tonal card of settings rows, optionally titled (the paired Pointer
-/// cards) with its group Reset at the end of the title.
-fn input_card(title: Option<SharedString>, reset: Option<AnyElement>, rows: AnyElement, p: &MandaraPalette) -> Div {
+/// A tonal card of settings rows, optionally with a header (the Pointer
+/// cards' title, state and controls) at its top.
+fn input_card(header: Option<AnyElement>, rows: AnyElement, p: &MandaraPalette) -> Div {
     div()
         .w_full()
         .rounded(px(SHAPE_XL_PX))
@@ -140,17 +143,7 @@ fn input_card(title: Option<SharedString>, reset: Option<AnyElement>, rows: AnyE
         .row()
         .flex_col()
         .gap(px(SPACE_4_PX))
-        .when_some(title, |el, title| {
-            el.child(
-                div()
-                    .row()
-                    .items_center()
-                    .gap(px(SPACE_8_PX))
-                    .pb(px(SPACE_4_PX))
-                    .child(div().flex_1().min_w(px(0.0)).text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(title))
-                    .children(reset),
-            )
-        })
+        .when_some(header, |el, header| el.child(header))
         .child(rows)
 }
 
@@ -194,13 +187,16 @@ impl StudioView {
         let layouts = self.input_layouts(cfg, p, cx);
         let keyboard_list = group(KEYBOARD);
         let keyboard = self.input_section(KEYBOARD, &keyboard_list, room(column), cfg, p, cx);
-        // Mouse and touchpad stay paired, each in its own card.
-        let pair = super::grid::fit(column, CardGrid { min_w: DIM_320_PX, max_w: f32::MAX, gap: SPACE_14_PX }).at_most(2);
+        // Mouse and touchpad in one column, each card full width (two columns
+        // squeezed them in a narrow window). The mouse card folds away on a
+        // machine without a mouse, unless the user unfolded it.
+        let has_mouse = mandara_services::input_devices::mouse_connected();
+        let folded = st(cx).mouse_folded.unwrap_or(!has_mouse);
         let mouse_list = group(MOUSE);
         let touchpad_list = group(TOUCHPAD);
-        let mouse = self.input_pair_card(MOUSE, &mouse_list, room(pair.card_w), cfg, p, cx);
-        let touchpad = self.input_pair_card(TOUCHPAD, &touchpad_list, room(pair.card_w), cfg, p, cx);
-        let pointing = super::grid::pair(column, DIM_320_PX, SPACE_14_PX, div().flex_1().child(mouse), div().flex_1().child(touchpad));
+        let mouse = self.input_device_card(MOUSE, &mouse_list, room(column), Some((folded, has_mouse)), cfg, p, cx);
+        let touchpad = self.input_device_card(TOUCHPAD, &touchpad_list, room(column), None, cfg, p, cx);
+        let pointing = div().w_full().row().flex_col().gap(px(SPACE_14_PX)).child(mouse).child(touchpad);
         let cursor = self.input_cursor_link(cfg, p, cx);
         let focus_list = group(FOCUS);
         let focus = self.input_section(FOCUS, &focus_list, room(column), cfg, p, cx);
@@ -227,14 +223,46 @@ impl StudioView {
             .flex_col()
             .gap(px(GROUP_HEADER_GAP_PX))
             .child(div().row().items_center().gap(px(SPACE_8_PX)).child(eyebrow(t(title), p)).child(div().flex_1()).children(reset))
-            .child(input_card(None, None, rows, p))
+            .child(input_card(None, rows, p))
     }
 
-    /// A paired Pointer card: its own title (Mouse / Touchpad), Reset and rows.
-    fn input_pair_card(&mut self, title: &'static str, list: &[&Setting], width: f32, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> Div {
+    /// A Pointer card (Mouse / Touchpad): its title, the group's Reset and its
+    /// rows. `fold` (the mouse) adds a fold button and, with no mouse
+    /// attached, says so; a folded card keeps only its header.
+    fn input_device_card(&mut self, title: &'static str, list: &[&Setting], width: f32, fold: Option<(bool, bool)>, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> Div {
         let reset = self.group_reset(title, list, cfg, p, cx);
-        let rows = self.input_rows(list, width, cfg, p, cx).into_any_element();
-        input_card(Some(tr(title).into()), reset, rows, p)
+        let has_mouse = fold.is_none_or(|(_, has_mouse)| has_mouse);
+        let folded = fold.is_some_and(|(folded, _)| folded);
+        let rows = if folded { div().into_any_element() } else { self.input_rows(list, width, cfg, p, cx).into_any_element() };
+        let header = div()
+            .row()
+            .items_center()
+            .gap(px(SPACE_8_PX))
+            .pb(px(SPACE_4_PX))
+            .child(div().text_size(px(M3_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).child(tr(title)))
+            .when(!has_mouse, |el| el.child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("No mouse connected"))))
+            .child(div().flex_1())
+            .children(reset)
+            .when_some(fold, |el, (folded, _)| {
+                el.child(
+                    div()
+                        .id("input-mouse-fold")
+                        .size(px(DIM_32_PX))
+                        .flex_none()
+                        .rounded_full()
+                        .row()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .hover(|s| s.bg(p.on_surface.with_alpha(ALPHA_8).hsla()))
+                        .child(icon(if folded { "chevron-down" } else { "chevron-up" }, ICON_16_PX, p.on_surface_variant))
+                        .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                            st(cx).mouse_folded = Some(!folded);
+                            cx.notify();
+                        })),
+                )
+            });
+        input_card(Some(header.into_any_element()), rows, p)
     }
 
     /// A group's registry rows as one column.
