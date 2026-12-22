@@ -246,6 +246,7 @@ impl Fonts {
     /// renders in an Arabic face.
     pub fn resolve(cfg: &TypographyConfig, cx: &App) -> Self {
         register_bundled_fonts(cx);
+        gpui_wgpu::set_font_roundness(cfg.roundness.clamp(*mandara_config::ROUNDNESS_RANGE.start(), *mandara_config::ROUNDNESS_RANGE.end()));
         let installed = cx.text_system().all_font_names();
         gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), &installed));
         const UI_FALLBACKS: [&str; 4] = ["Google Sans Flex", "Cantarell", "Noto Sans", "DejaVu Sans"];

@@ -236,6 +236,7 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Themes, COMPONENTS, "/looks/keep_components", tk("Keep my component designs when changing looks"), tk("Off: picking a look also brings its component designs, which you can change afterwards"), Toggle),
         s(Themes, tk("Accessibility"), "/theme/adjustments/high_contrast", tk("High contrast"), tk("Pushes text and surfaces apart to WCAG AAA (7:1)"), Toggle),
         s(Typography, tk("Size"), "/typography/weight", tk("Text weight"), tk("Weight of body text across the shell"), Choice(WEIGHTS)),
+        s(Typography, tk("Shape"), "/typography/roundness", tk("Roundness"), tk("Rounds the letters of variable fonts like Google Sans Flex"), slider(0.0, 100.0, 5.0, "")),
         s(Motion, tk("Springs"), "/motion/speed", tk("Animation speed"), tk("Plays every animation faster or slower with the same feel"), slider(0.25, 3.0, 0.05, "×")),
         // Date & time
         s(DateTime, tk("Clock"), "/general/clock_24h", tk("24-hour clock"), tk("Off shows AM / PM"), Toggle),

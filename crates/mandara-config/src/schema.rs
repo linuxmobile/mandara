@@ -1661,6 +1661,10 @@ impl Default for FontSyncConfig {
     }
 }
 
+/// Range of `[typography] roundness`: the `ROND` axis's own range, from no
+/// roundness to fully rounded.
+pub const ROUNDNESS_RANGE: std::ops::RangeInclusive<f32> = 0.0..=100.0;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TypographyConfig {
@@ -1686,6 +1690,10 @@ pub struct TypographyConfig {
     pub scale: f32,
     /// Weight of body text (CSS scale, 100–900; 400 = regular).
     pub weight: u16,
+    /// Letter roundness of variable faces (the `ROND` axis, 0–100): Google
+    /// Sans Flex rounds its letters with it, fonts without the axis ignore
+    /// it.
+    pub roundness: f32,
     /// Push Mandara's families to the rest of the desktop (opt-in).
     pub sync: FontSyncConfig,
 }
@@ -1711,6 +1719,7 @@ impl Default for TypographyConfig {
             widgets_font: String::new(),
             scale: 1.0,
             weight: defaults::FONT_WEIGHT_REGULAR,
+            roundness: 0.0,
             sync: FontSyncConfig::default(),
         }
     }

@@ -558,6 +558,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
   Pixelate and Blur tools (P and H): drag a box over anything sensitive and
   the overlay previews the real effect, which is baked into the copied and
   saved image.
+- **Round the letters.** A Roundness slider in Studio → Themes rounds the
+  letters of variable fonts such as Google Sans Flex across the whole shell,
+  from sharp at 0 to fully rounded at 100.
 
 ### Fixed
 

@@ -6245,6 +6245,7 @@ Rounded-square app icons in a macOS Tahoe style
 Rounded-square app icons that keep each app's own colors
 Roundness
 Roundness of the pills, island, slab and items
+Rounds the letters of variable fonts like Google Sans Flex
 Route traffic through a peer, or stop with none
 Row
 Rows

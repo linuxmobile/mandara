@@ -6861,6 +6861,7 @@
 "peer name, MagicDNS name or IP, or none" = "పీర్ పేరు, MagicDNS పేరు లేదా IP, లేదా none"
 "Reading tailscale status" = "tailscale స్థితి చదువుతోంది"
 "relay · {region}" = "రిలే · {region}"
+"Rounds the letters of variable fonts like Google Sans Flex" = "Google Sans Flex వంటి వేరియబుల్ ఫాంట్ల అక్షరాలను గుండ్రంగా చేస్తుంది"
 "Route traffic through a peer, or stop with none" = "పీర్ ద్వారా ట్రాఫిక్ మళ్లించండి, లేదా noneతో ఆపండి"
 "seen {span} ago" = "{span} క్రితం కనిపించింది"
 "Start it with: sudo systemctl enable --now tailscaled" = "దీనితో మొదలుపెట్టండి: sudo systemctl enable --now tailscaled"

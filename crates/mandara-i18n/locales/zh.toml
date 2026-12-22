@@ -6945,6 +6945,7 @@
 "peer name, MagicDNS name or IP, or none" = "对等节点名、MagicDNS 名称或 IP，或 none"
 "Reading tailscale status" = "正在读取 tailscale status"
 "relay · {region}" = "中继 · {region}"
+"Rounds the letters of variable fonts like Google Sans Flex" = "让 Google Sans Flex 等可变字体的字形更圆润"
 "Route traffic through a peer, or stop with none" = "通过对等节点转发流量，或用 none 停止"
 "seen {span} ago" = "{span} 前在线"
 "Start it with: sudo systemctl enable --now tailscaled" = "用以下命令启动：sudo systemctl enable --now tailscaled"

@@ -478,6 +478,15 @@ two lines and a turned rounded bar: the wedge keeps only the pixels between
 its cuts, the bar is drawn turned with its rounded corners in its own frame,
 and a 45° square's edge fades across the pixel it crosses.
 
+## 23. Interface letter roundness (`cosmic_text_system.rs`)
+
+`gpui_wgpu::set_font_roundness(r)` (0–100) sets the `ROND` axis every face is
+drawn with. Variable faces such as Google Sans Flex round their letters with
+it; faces without the axis ignore it. It rides the same normalized
+coordinates as patch 6's variable weights, for the base face and for weight
+instances, and it is part of the font cache keys, so a change loads fresh
+faces instead of reusing ones shaped at the old roundness.
+
 ## Tests
 
 - New `paths_render_through_bounding_box_textures` (headless renderer): a solid

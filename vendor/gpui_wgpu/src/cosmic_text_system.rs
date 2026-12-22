@@ -19,7 +19,7 @@ use std::{
     ops::Range,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU32, AtomicU64, Ordering},
     },
 };
 use swash::{
@@ -52,6 +52,46 @@ pub fn set_default_font_fallbacks(families: Vec<String>) {
         *current = families;
         DEFAULT_FALLBACKS_GENERATION.fetch_add(1, Ordering::Relaxed);
     }
+}
+
+// ── Mandara patch 23: interface letter roundness ───────────────────────
+// See `MANDARA-PATCHES.md` § 23.
+
+/// The `ROND` axis value (0–100) faces are drawn at: variable faces such as
+/// Google Sans Flex round their letters with it, static ones ignore it.
+static FONT_ROUNDNESS: AtomicU32 = AtomicU32::new(0);
+
+/// Sets the process-wide letter roundness (0–100, the `ROND` axis of
+/// variable faces).
+pub fn set_font_roundness(roundness: f32) {
+    FONT_ROUNDNESS.store(roundness.clamp(0.0, 100.0).to_bits(), Ordering::Relaxed);
+}
+
+/// The roundness fonts load at, as bits: part of the font keys, so a change
+/// loads fresh faces instead of reusing ones shaped at the old value.
+fn roundness_bits() -> u32 {
+    FONT_ROUNDNESS.load(Ordering::Relaxed)
+}
+
+/// Variation axes every face is drawn with beyond its own defaults: just
+/// the interface roundness today (nothing at 0).
+fn roundness_axes() -> SmallVec<[(swash::Tag, f32); 1]> {
+    let roundness = f32::from_bits(roundness_bits());
+    let mut axes = SmallVec::new();
+    if roundness > 0.0 {
+        axes.push((swash::Tag::from_be_bytes(*b"ROND"), roundness));
+    }
+    axes
+}
+
+/// Normalized variation coordinates for `axes` on `font`; empty when there
+/// is nothing to set, so the face keeps its own default instance.
+fn variation_coords(font: &CosmicTextFont, axes: impl IntoIterator<Item = (swash::Tag, f32)>) -> SmallVec<[i16; 4]> {
+    let mut axes = axes.into_iter().peekable();
+    if axes.peek().is_none() {
+        return SmallVec::new();
+    }
+    font.as_swash().variations().normalized_coords(axes).collect()
 }
 
 /// Narrowest word space (em) in text drawn by a fallback-chain face. Cairo's
@@ -94,6 +134,8 @@ struct FontKey {
     family: SharedString,
     features: FontFeatures,
     fallbacks: Option<FontFallbacks>,
+    /// Mandara patch 23: the letter roundness the faces were loaded at.
+    roundness: u32,
 }
 
 impl FontKey {
@@ -102,6 +144,7 @@ impl FontKey {
             family,
             features,
             fallbacks,
+            roundness: roundness_bits(),
         }
     }
 }
@@ -562,13 +605,14 @@ impl CosmicTextSystemState {
 
             let font_id = FontId(self.loaded_fonts.len());
             loaded_font_ids.push(font_id);
+            let coords = variation_coords(&font, roundness_axes());
             self.loaded_fonts.push(LoadedFont {
                 font,
                 features: cosmic_features.clone(),
                 is_known_emoji_font: check_is_known_emoji_font(&postscript_name),
                 user_fallback_chain: Arc::clone(&user_fallback_chain),
                 instance_weight: None,
-                coords: SmallVec::new(),
+                coords,
             });
             self.loaded_font_ids_by_key.insert(key, font_id);
         }
@@ -633,13 +677,14 @@ impl CosmicTextSystemState {
             .is_some_and(|face| check_is_known_emoji_font(&face.post_script_name));
         let font = self.font_system.get_font(database_id, cosmic_text::Weight::NORMAL)?;
         let font_id = FontId(self.loaded_fonts.len());
+        let coords = variation_coords(&font, roundness_axes());
         self.loaded_fonts.push(LoadedFont {
             font,
             features: CosmicFontFeatures::new(),
             is_known_emoji_font,
             user_fallback_chain: Arc::from(Vec::new()),
             instance_weight: None,
-            coords: SmallVec::new(),
+            coords,
         });
         self.loaded_font_ids_by_key.insert(key, font_id);
         Some(font_id)
@@ -735,11 +780,7 @@ impl CosmicTextSystemState {
         let Some(font) = self.font_system.get_font(db_id, weight) else {
             return font_id;
         };
-        let coords = font
-            .as_swash()
-            .variations()
-            .normalized_coords([(swash::Tag::from_be_bytes(WGHT), f32::from(weight.0))])
-            .collect();
+        let coords = variation_coords(&font, roundness_axes().into_iter().chain([(swash::Tag::from_be_bytes(WGHT), f32::from(weight.0))]));
         let base_font = &self.loaded_fonts[base.0];
         let instance = LoadedFont {
             font,
@@ -894,13 +935,14 @@ impl CosmicTextSystemState {
                 .context("fallback font face not found in cosmic-text database")?;
 
             let font_id = FontId(self.loaded_fonts.len());
+            let coords = variation_coords(&font, roundness_axes());
             self.loaded_fonts.push(LoadedFont {
                 font,
                 features: CosmicFontFeatures::new(),
                 is_known_emoji_font: check_is_known_emoji_font(&face.post_script_name),
                 user_fallback_chain: Arc::from(Vec::new()),
                 instance_weight: None,
-                coords: SmallVec::new(),
+                coords,
             });
 
             Ok(font_id)

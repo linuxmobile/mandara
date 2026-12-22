@@ -6950,6 +6950,7 @@
 "peer name, MagicDNS name or IP, or none" = "имя узла, имя MagicDNS или IP, либо none"
 "Reading tailscale status" = "Читаем tailscale status"
 "relay · {region}" = "ретранслятор · {region}"
+"Rounds the letters of variable fonts like Google Sans Flex" = "Округляет буквы вариативных шрифтов, таких как Google Sans Flex"
 "Route traffic through a peer, or stop with none" = "Направить трафик через узел или остановить маршрутизацию"
 "seen {span} ago" = "был в сети {span} назад"
 "Start it with: sudo systemctl enable --now tailscaled" = "Запустите его командой: sudo systemctl enable --now tailscaled"

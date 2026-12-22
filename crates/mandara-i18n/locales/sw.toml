@@ -6861,6 +6861,7 @@
 "peer name, MagicDNS name or IP, or none" = "jina la rika, jina la MagicDNS au IP, au none"
 "Reading tailscale status" = "Inasoma hali ya tailscale"
 "relay · {region}" = "relay · {region}"
+"Rounds the letters of variable fonts like Google Sans Flex" = "Huduwanisha herufi za fonti zinazobadilika kama Google Sans Flex"
 "Route traffic through a peer, or stop with none" = "Peleka trafiki kupitia rika, au simamisha kwa none"
 "seen {span} ago" = "imeonekana {span} iliyopita"
 "Start it with: sudo systemctl enable --now tailscaled" = "Ianzishe kwa: sudo systemctl enable --now tailscaled"

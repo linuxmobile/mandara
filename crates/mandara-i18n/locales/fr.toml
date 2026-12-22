@@ -6951,6 +6951,7 @@
 "peer name, MagicDNS name or IP, or none" = "nom du pair, nom MagicDNS ou IP, ou none"
 "Reading tailscale status" = "Lecture de tailscale status"
 "relay · {region}" = "relais · {region}"
+"Rounds the letters of variable fonts like Google Sans Flex" = "Arrondit les lettres des polices variables comme Google Sans Flex"
 "Route traffic through a peer, or stop with none" = "Faire passer le trafic par un pair, ou arrêter avec none"
 "seen {span} ago" = "vu il y a {span}"
 "Start it with: sudo systemctl enable --now tailscaled" = "Démarrez-le avec : sudo systemctl enable --now tailscaled"
