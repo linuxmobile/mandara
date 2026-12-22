@@ -42,11 +42,15 @@ const REASON_H: f32 = 24.0;
 const UNAVAILABLE_ROW_H: f32 = MENU_ROW_H + REASON_H;
 const MENU_PAD: f32 = 8.0;
 const MENU_HEADER_H: f32 = 56.0;
-const MENU_SEPARATOR_H: f32 = 8.0;
 const MENU_RADIUS: f32 = 20.0;
 const MENU_GAP: f32 = 10.0;
 const ROW_PAD: f32 = 8.0;
-const ROW_RADIUS: f32 = 12.0;
+/// A grouped card around its run of rows: padding, corner, a row's corner
+/// and the gap between cards (gpui-m3's grouped menu, as on the desktop menu).
+const GROUP_PAD: f32 = 4.0;
+const GROUP_RADIUS: f32 = 18.0;
+const GROUP_ROW_RADIUS: f32 = 14.0;
+const GROUP_GAP: f32 = 4.0;
 const ROW_GAP: f32 = 12.0;
 const GLYPH_PX: f32 = 16.0;
 const HEADER_ICON_PX: f32 = 20.0;
@@ -133,10 +137,27 @@ fn row_height(row: &Row) -> f32 {
     if row.unavailable.is_some() { UNAVAILABLE_ROW_H } else { MENU_ROW_H }
 }
 
-/// Natural height of a page: padding, the header and every row (with its
-/// separator space), before the screen clamp.
+/// Natural height of a page: padding, the header, every row, and the grouped
+/// cards' padding and gaps, before the screen clamp.
 fn page_height(rows: &[Row], header: bool) -> f32 {
-    MENU_PAD * 2.0 + if header { MENU_HEADER_H } else { 0.0 } + rows.iter().map(row_height).sum::<f32>() + rows.iter().filter(|r| r.sep).count() as f32 * MENU_SEPARATOR_H
+    let cards = group_ranges(rows).len() as f32;
+    MENU_PAD * 2.0 + if header { MENU_HEADER_H } else { 0.0 } + rows.iter().map(row_height).sum::<f32>() + cards * GROUP_PAD * 2.0 + (cards - 1.0).max(0.0) * GROUP_GAP
+}
+
+/// The row runs between separators: each is one grouped card.
+fn group_ranges(rows: &[Row]) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    for (i, row) in rows.iter().enumerate().skip(1) {
+        if row.sep {
+            out.push(start..i);
+            start = i;
+        }
+    }
+    if start < rows.len() {
+        out.push(start..rows.len());
+    }
+    out
 }
 
 /// The `(incoming, outgoing)` left offsets of the two drill-in pages,
@@ -595,11 +616,11 @@ impl DockMenu {
 impl DockMenu {
     fn render_rows(&self, rows: Vec<Row>, palette: &mandara_theme::MandaraPalette, interactive: bool, tag: &'static str, cx: &mut Context<Self>) -> gpui::Div {
         let accent = readable(palette.primary, palette);
-        let mut list = div().flex().flex_col();
+        // The rows of one group share a card (the m3 grouped menu's surface).
+        let mut groups: Vec<Vec<gpui::AnyElement>> = vec![Vec::new()];
         for (i, r) in rows.into_iter().enumerate() {
-            if r.sep {
-                // Grouped by space, not a divider line.
-                list = list.child(div().h(px(MENU_SEPARATOR_H)));
+            if i > 0 && r.sep {
+                groups.push(Vec::new());
             }
             let confirm = self.confirming && r.action == MenuAction::EmptyTrash;
             let label: SharedString = if confirm { tf("Empty Trash? {n} items are deleted forever — click again", &[("n", &self.facts.trash_items)]).into() } else { r.label.clone() };
@@ -612,12 +633,12 @@ impl DockMenu {
             let action = r.action.clone();
             let submenu = r.action == MenuAction::Options;
             let seat = if danger { palette.urgent_coral.with_alpha(SEAT_TINT).hsla() } else { palette.surface_container_high.hsla() };
-            list = list.child(
+            groups.last_mut().expect("a group was started").push(
                 div()
                     .id((tag, i))
                     .h(px(row_height(&r)))
                     .px(px(ROW_PAD))
-                    .rounded(px(crate::style::radius(ROW_RADIUS)))
+                    .rounded(px(crate::style::radius(GROUP_ROW_RADIUS)))
                     .row()
                     .items_center()
                     .gap(px(ROW_GAP))
@@ -671,10 +692,13 @@ impl DockMenu {
                                 .child(icon(crate::bidi::dir_icon("chevron-right"), GLYPH_PX, palette.on_surface_variant)),
                         )
                     })
-                    .when(clickable, |el| el.on_click(cx.listener(move |this, _, window, cx| this.run(action.clone(), window, cx)))),
+                    .when(clickable, |el| el.on_click(cx.listener(move |this, _, window, cx| this.run(action.clone(), window, cx))))
+                    .into_any_element(),
             );
         }
-        list
+        div().flex().flex_col().gap(px(GROUP_GAP)).children(groups.into_iter().map(|rows| {
+            div().flex().flex_col().p(px(GROUP_PAD)).rounded(px(crate::style::radius(GROUP_RADIUS))).bg(palette.surface_container.hsla()).children(rows)
+        }))
     }
 }
 
@@ -816,7 +840,7 @@ impl Render for DockMenu {
                     .h(px(h))
                     .opacity(p)
                     .rounded(px(crate::style::radius(MENU_RADIUS)))
-                    .bg(palette.surface_container.hsla())
+                    .bg(crate::desktop_menu::glass(&palette).hsla())
                     .clip_rounded()
                     .shadow(shadow)
                     .p(px(MENU_PAD))
