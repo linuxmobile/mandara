@@ -208,7 +208,7 @@ const BADGE_DOT_PX: f32 = 4.0;
 
 /// The month slide: a soft, barely-underdamped spring, the distance a month
 /// travels, how much it fades on the way and when it rests.
-const SLIDE: SpringConfig = SpringConfig::new(240.0, 28.0, 1.0);
+fn slide_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 const SLIDE_PX: f32 = 30.0;
 const SLIDE_FADE: f32 = 0.9;
 const SLIDE_REST: f32 = 0.002;
@@ -276,7 +276,7 @@ thread_local! {
             view: days::month_start(today),
             selected: today,
             hold: false,
-            slide: SpringValue::new(0.0, SLIDE).with_rest_epsilon(SLIDE_REST),
+            slide: SpringValue::new(0.0, slide_spring()).with_rest_epsilon(SLIDE_REST),
             clock: FrameClock::new(),
             wheel: 0.0,
             wheel_at: None,

@@ -54,7 +54,8 @@ const RIM_ALPHA: f32 = 0.16;
 /// The pause button's tint while the recording is paused.
 const PAUSED_TINT_ALPHA: f32 = 0.16;
 /// Motion: the pill rises and springs in.
-const APPEAR: SpringConfig = SpringConfig::new(360.0, 26.0, 1.0);
+/// The recording pill is a small surface: M3 spatial fast.
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 const RISE_PX: f32 = 10.0;
 
 /// Surface size for the pill and its edge's slack.
@@ -162,7 +163,7 @@ impl RecordingPillView {
             let clock = rec.read(cx).clock.clone();
             cx.observe(&clock, |_, _, cx| cx.notify()).detach();
         }
-        Self { appear: SpringValue::new(0.0, APPEAR), clock: FrameClock::default(), mask: InputMaskRegistry::new() }
+        Self { appear: SpringValue::new(0.0, appear_spring()), clock: FrameClock::default(), mask: InputMaskRegistry::new() }
     }
 }
 

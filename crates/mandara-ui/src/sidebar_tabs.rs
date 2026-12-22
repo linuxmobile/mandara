@@ -154,7 +154,9 @@ impl<V: Clone> CardPool<V> {
 const SLIDE_PX: f32 = 28.0;
 /// Below this progress the outgoing tab is considered gone.
 const SETTLED: f32 = 0.999;
-const TAB_SPRING: SpringConfig = SpringConfig::GENTLE;
+/// The tab content settling and the selected tab's strip: M3 spatial
+/// default and fast.
+fn tab_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 // Strip.
 const TAB_PAD_X_PX: f32 = 12.0;
 const TAB_COMPACT_PAD_X_PX: f32 = 9.0;
@@ -178,7 +180,7 @@ const SCROLL_MARGIN_PX: f32 = 18.0;
 const SCROLL_EPSILON_PX: f32 = 0.5;
 /// A press moving further than this pans the strip instead of clicking.
 const PAN_THRESHOLD_PX: f32 = 4.0;
-const STRIP_SPRING: SpringConfig = SpringConfig::new(300.0, 30.0, 1.0);
+fn strip_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 /// Spare width a label row needs before idle tabs shrink to icons
 /// (rounding of measured text).
 const LABEL_SLACK_PX: f32 = 2.0;
@@ -336,7 +338,7 @@ impl Default for SidebarTabs {
 
 impl SidebarTabs {
     pub fn new() -> Self {
-        let mut anim = SpringValue::new(1.0, TAB_SPRING);
+        let mut anim = SpringValue::new(1.0, tab_spring());
         anim.snap_to(1.0);
         Self {
             sel: Sel::Tab(String::new()),
@@ -353,7 +355,7 @@ impl SidebarTabs {
             pending_open: true,
             seen_request: 0,
             strip_scroll: None,
-            strip_pos: SpringValue::new(0.0, STRIP_SPRING),
+            strip_pos: SpringValue::new(0.0, strip_spring()),
             strip_animating: false,
             reveal: None,
             pan: None,

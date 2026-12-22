@@ -71,8 +71,9 @@ const HIDDEN_EPSILON: f32 = 0.002;
 /// surface needs one to draw the panel underneath).
 const HANDOFF_FRAMES: u8 = 2;
 /// Card fade and controls reveal.
-const APPEAR_SPRING: SpringConfig = SpringConfig::new(320.0, 30.0, 1.0);
-const HOVER_SPRING: SpringConfig = SpringConfig::SNAPPY;
+/// M3 spatial springs: the window appears on the default, hover on the fast.
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
+fn hover_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 
 /// What a card floats out of, and where it goes.
 #[derive(Copy, Clone, Debug, Default)]
@@ -227,7 +228,7 @@ impl FloatingView {
         let (spring, _) = crate::shell::panel_spring(&cfg);
         let mut bounds = SpringValue::new(start, spring);
         bounds.set_target(target);
-        let mut appear = SpringValue::new(if shown { 1.0 } else { 0.0 }, APPEAR_SPRING);
+        let mut appear = SpringValue::new(if shown { 1.0 } else { 0.0 }, appear_spring());
         appear.set_target(1.0);
         panel_cx.set_progress(appear.value());
         let capture = crate::panel_capture::Owner::new(self.output.clone(), cx);
@@ -242,7 +243,7 @@ impl FloatingView {
             origin,
             content,
             appear,
-            hover: SpringValue::new(0.0, HOVER_SPRING),
+            hover: SpringValue::new(0.0, hover_spring()),
             hovered: false,
             leaving: None,
         });

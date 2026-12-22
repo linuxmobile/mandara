@@ -83,7 +83,7 @@ impl Default for PluginModal {
             folder_discovery: Default::default(),
             target: None,
             open: false,
-            appear: SpringValue::new(0.0, APPEAR_SPRING),
+            appear: SpringValue::new(0.0, appear_spring()),
             clock: FrameClock::new(),
             focus: None,
             confirm_uninstall: false,
@@ -111,7 +111,7 @@ impl PluginModal {
 
 /// Entrance: lively, a touch of overshoot. Exit: critically damped so the
 /// card never flashes back past zero.
-const APPEAR_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 const EXIT_STIFFNESS: f32 = 520.0;
 /// Scrim opacity when fully open (light themes get a softer dim).
 const SCRIM_DARK: f32 = 0.62;
@@ -703,7 +703,7 @@ impl StudioView {
             self.recorder_row.new_visit();
         }
         self.modal.open = true;
-        self.modal.appear.set_config(APPEAR_SPRING);
+        self.modal.appear.set_config(appear_spring());
         self.error = None;
         let focus = self.modal.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         focus.focus(window, cx);

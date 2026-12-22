@@ -82,12 +82,11 @@ const LEAVE_SLACK_PX: f32 = 24.0;
 const MAX_RESULTS: usize = 48;
 const SEARCH_H: f32 = 52.0;
 const PAD: f32 = 14.0;
-/// Slightly under-damped (ζ ≈ 0.6) so the drawer springs up with a touch of
-/// overshoot (`[panels] spring` overrides it, as for panels).
-const DRAWER_SPRING: SpringConfig = SpringConfig::new(320.0, 21.5, 1.0);
-/// The selection highlight (and the grouped list's scroll) following the
-/// selection: quick and barely overshooting.
-const HIGHLIGHT_SPRING: SpringConfig = SpringConfig::new(520.0, 38.0, 1.0);
+/// The launcher drawer is a whole-screen transition (M3 spatial slow, and
+/// `[panels] spring` can override it); the highlight and scroll chase it on
+/// the fast one.
+fn drawer_spring() -> SpringConfig { mandara_core::spring::spatial_slow() }
+fn highlight_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 /// Closing: critically damped, quicker than the opening.
 const CLOSE_STIFFNESS: f32 = 420.0;
 /// Open progress (0–1) resolution: invisible below ~half a pixel of travel.
@@ -1780,22 +1779,22 @@ impl LauncherView {
             selected: 0,
             wheel: 0.0,
             wheel_hold: false,
-            rest: SpringValue::new(gpui::Bounds::default(), DRAWER_SPRING),
-            open: SpringValue::new(0.0, DRAWER_SPRING).with_rest_epsilon(OPEN_REST_EPSILON),
+            rest: SpringValue::new(gpui::Bounds::default(), drawer_spring()),
+            open: SpringValue::new(0.0, drawer_spring()).with_rest_epsilon(OPEN_REST_EPSILON),
             placed: false,
-            highlight: SpringValue::new(0.0, HIGHLIGHT_SPRING),
+            highlight: SpringValue::new(0.0, highlight_spring()),
             look: config(cx).read(cx).get().launcher.look.clone(),
             sections: Vec::new(),
-            list_scroll: SpringValue::new(0.0, HIGHLIGHT_SPRING),
+            list_scroll: SpringValue::new(0.0, highlight_spring()),
             grid_scroll: gpui::UniformListScrollHandle::new(),
             grid_cols: 0,
             category: None,
             categories: Vec::new(),
-            reflow: SpringValue::new(1.0, launcher_looks::REFLOW_SPRING),
+            reflow: SpringValue::new(1.0, launcher_looks::reflow_spring()),
             reflow_from: Default::default(),
             cascade: (1.0, (0.0, -1.0)),
             mode: None,
-            card_h: SpringValue::new(0.0, launcher_looks::CARD_SPRING),
+            card_h: SpringValue::new(0.0, launcher_looks::card_spring()),
             field_px: text::BODY + 1.0,
             icons: IconLedger::default(),
             scale: window.scale_factor(),
@@ -2709,7 +2708,7 @@ impl Render for LauncherView {
         let full_h = place.rect.h;
         // Springs: the panels' spring (or the user's own), the panels'
         // animation style; reduced motion snaps (inside the step).
-        let (spring, custom) = crate::shell::spring_for(DRAWER_SPRING, &cfg.panels.spring);
+        let (spring, custom) = crate::shell::spring_for(drawer_spring(), &cfg.panels.spring);
         let instant = cfg.panels.animation == PanelAnimation::None;
         if !self.placed {
             tracing::debug!(target: "mandara::launcher", "first frame {:.1} ms after opening ({:?} on {:?})", self.created.elapsed().as_secs_f32() * 1000.0, look.position, self.output);

@@ -131,9 +131,11 @@ const LABEL_FADE: (f32, f32) = (0.5, 0.5);
 const CLOSED_EPSILON: f32 = 0.01;
 /// Slide overshoot cap (springy entrance without flying off).
 const SLIDE_OVERSHOOT: f32 = 1.2;
-const OPEN_SPRING: SpringConfig = SpringConfig::new(280.0, 22.0, 1.0);
+/// M3 springs: the menu opens on the default spatial one, its corner
+/// morph and the cards answering it on the fast one.
+fn open_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 const CLOSE_STIFFNESS: f32 = 420.0;
-const RADIUS_SPRING: SpringConfig = SpringConfig::new(420.0, 26.0, 1.0);
+fn radius_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 // Cards (logical px at full size; `CardsGrid::fit` shrinks them on small
 // screens). Corner radii pressed, resting and selected, before the corner
 // scale and the corner family of Themes → Components.
@@ -160,7 +162,7 @@ const CARD_RISE_PX: f32 = 28.0;
 const CARD_STAGGER_S: f32 = 0.045;
 const CARD_STAGGER_MAX_S: f32 = 0.3;
 /// A card's entrance: a quick pop that overshoots a little.
-const CARD_SPRING: SpringConfig = SpringConfig::new(340.0, 21.0, 1.0);
+fn card_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 /// The selected card's icon plate over its fill, and a resting card's
 /// elevation (a share of the panels', only while shadows are on).
 const CARD_PLATE_ALPHA: f32 = 0.18;
@@ -819,8 +821,8 @@ impl SessionView {
             shell,
             focus,
             identity: me(),
-            radii: entries.iter().map(|_| SpringValue::new(rest, RADIUS_SPRING)).collect(),
-            appear: entries.iter().map(|_| SpringValue::new(0.0, CARD_SPRING)).collect(),
+            radii: entries.iter().map(|_| SpringValue::new(rest, radius_spring())).collect(),
+            appear: entries.iter().map(|_| SpringValue::new(0.0, card_spring())).collect(),
             shown_at: None,
             labels: entries.iter().map(|e| SharedString::from(entry_label(e))).collect(),
             icons: entries.iter().map(|e| SharedString::from(entry_icon(e))).collect(),
@@ -829,7 +831,7 @@ impl SessionView {
             pressed: None,
             holding: None,
             touch_hold: false,
-            slide: SpringValue::new(0.0, OPEN_SPRING),
+            slide: SpringValue::new(0.0, open_spring()),
             clock: FrameClock::new(),
             closing: false,
             entered: false,
@@ -958,7 +960,7 @@ impl Render for SessionView {
         let poster = menu.style == SessionMenuStyle::Poster;
 
         // Springs.
-        self.slide.set_config(if self.closing { SpringConfig::critical(CLOSE_STIFFNESS) } else { OPEN_SPRING });
+        self.slide.set_config(if self.closing { SpringConfig::critical(CLOSE_STIFFNESS) } else { open_spring() });
         self.slide.set_target(if self.closing { 0.0 } else { 1.0 });
         let (pressed_r, rest_r, focused_r) = if poster {
             (POSTER_RADIUS_PRESSED_PX, POSTER_RADIUS_PILL_PX, POSTER_RADIUS_SELECTED_PX)
@@ -993,7 +995,7 @@ impl Render for SessionView {
                     a.set_config(SpringConfig::critical(CLOSE_STIFFNESS));
                     a.set_target(0.0);
                 } else if since >= session_cards::entrance_delay(i, CARD_STAGGER_S, CARD_STAGGER_MAX_S, reduce) {
-                    a.set_config(CARD_SPRING);
+                    a.set_config(card_spring());
                     a.set_target(1.0);
                 } else {
                     // Still waiting for its turn.

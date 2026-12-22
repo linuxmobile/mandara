@@ -18,7 +18,8 @@ use mandara_core::{InputMaskRegistry, SpringConfig, SpringValue};
 use crate::hub::Hub;
 
 /// Reveal / hide spring (a touch softer than chip hovers).
-const REVEAL_SPRING: SpringConfig = SpringConfig::new(320.0, 30.0, 1.0);
+/// The bar revealing and hiding: M3 spatial default.
+fn reveal_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// How long the bar peeks out after a workspace / tag switch.
 const WORKSPACE_PEEK: Duration = Duration::from_millis(1200);
 /// Shown fraction below which the reveal strip is offered.
@@ -175,7 +176,7 @@ impl AutoHide {
             }
         })
         .detach();
-        Self { shown: SpringValue::new(1.0, REVEAL_SPRING), hovering: false, hide_task: None, peek_until: None, last_active: None, covered: false, fullscreen: false }
+        Self { shown: SpringValue::new(1.0, reveal_spring()), hovering: false, hide_task: None, peek_until: None, last_active: None, covered: false, fullscreen: false }
     }
 
     /// Sets the spring target for this frame.

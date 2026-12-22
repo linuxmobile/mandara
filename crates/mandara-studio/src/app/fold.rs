@@ -64,7 +64,7 @@ pub(super) fn preview_of<'a>(labels: impl IntoIterator<Item = &'a str>) -> Strin
 /// A disclosure's morph spring: the bar panel's stiffness and damping, so a
 /// section grows the way a panel pours out of the bar — a hint of overshoot
 /// opening, landing shut without one (an exit target) closing.
-const REVEAL_SPRING: SpringConfig = SpringConfig::new(300.0, 23.0, 1.0);
+fn reveal_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Body content starts revealing at this morph progress, fully revealed
 /// when the morph completes: the shell panels' own content window.
 const REVEAL_START: f32 = 0.25;
@@ -85,7 +85,7 @@ impl RevealAnim {
     /// At rest in `open`: a disclosure first seen this session (a page
     /// switch, a search result) never animates on arrival.
     fn seated(open: bool) -> Self {
-        Self { value: SpringValue::new(if open { 1.0 } else { 0.0 }, REVEAL_SPRING), height: Rc::new(Cell::new(0.0)) }
+        Self { value: SpringValue::new(if open { 1.0 } else { 0.0 }, reveal_spring()), height: Rc::new(Cell::new(0.0)) }
     }
 
     /// Heads the spring at `open`, keeping position and velocity, so

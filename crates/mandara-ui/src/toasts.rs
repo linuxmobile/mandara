@@ -90,9 +90,12 @@ const SIZE_TOLERANCE_PX: f32 = 2.0;
 const WAKE_SLACK: Duration = Duration::from_millis(30);
 /// A sent `Expire` that changed nothing is sent again after this long.
 const EXPIRE_RESEND: Duration = Duration::from_secs(2);
-const PRESENCE_SPRING: SpringConfig = SpringConfig::new(320.0, 26.0, 1.0);
-/// A speech bubble pops in with a little overshoot.
-const BUBBLE_PRESENCE_SPRING: SpringConfig = SpringConfig::new(360.0, 17.0, 1.0);
+/// Notification surfaces use M3 spatial springs: the small bubble is the
+/// faster one, a toast the default. Stacked toasts make room on the default.
+fn presence_spring() -> SpringConfig {
+    if crate::style::ink_bubbles() { mandara_core::spring::spatial_fast() } else { mandara_core::spring::spatial_default() }
+}
+fn slot_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// A speech bubble's tail: how far it reaches past the bubble's side, its
 /// base along the side, how far down (or up) the side it starts, and how
 /// far its tip leans toward the corner, before scaling.
@@ -100,7 +103,6 @@ const TAIL_REACH_PX: f32 = 15.0;
 const TAIL_BASE_PX: f32 = 22.0;
 const TAIL_FROM_PX: f32 = 14.0;
 const TAIL_LEAN_PX: f32 = 7.0;
-const SLOT_SPRING: SpringConfig = SpringConfig::new(300.0, 28.0, 1.0);
 /// Swiping a toast away: the pointer travels this far before the toast
 /// follows it, and past this share of its width the toast flies off (hidden,
 /// still in the notification list); a shorter swipe springs back.
@@ -446,11 +448,11 @@ struct Item {
 
 impl Item {
     fn new(n: Notification, now: Instant, reduce: bool) -> Self {
-        let spring = if crate::style::ink_bubbles() { BUBBLE_PRESENCE_SPRING } else { PRESENCE_SPRING };
+        let spring = presence_spring();
         let mut presence = SpringValue::new(0.0, spring);
         presence.set_instant(reduce);
         presence.set_target(1.0);
-        let mut slot = SpringValue::new(0.0, SLOT_SPRING);
+        let mut slot = SpringValue::new(0.0, slot_spring());
         slot.set_instant(reduce);
         let mut swipe = Swipe::default();
         swipe.motion.set_instant(reduce);

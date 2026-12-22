@@ -25,7 +25,8 @@ pub(super) const ZONES: usize = MAIN_ZONES + 2 * GROUPS;
 const GROUPS: usize = 3;
 
 /// Reveal / hide spring of an unpinned side bar (the bar auto-hide's feel).
-const REVEAL_SPRING: SpringConfig = SpringConfig::new(320.0, 30.0, 1.0);
+/// The side bars revealing: M3 spatial default.
+fn reveal_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Shown fraction below which a hidden side bar offers its reveal strip.
 const STRIP_BELOW: f32 = 0.5;
 /// Alpha of the pill / island wash behind side bar items at strength 1.
@@ -93,7 +94,7 @@ impl SideBar {
             groups: [SpringValue::new(zero, spring), SpringValue::new(zero, spring), SpringValue::new(zero, spring)],
             backdrop: SpringValue::new(zero, spring),
             pill_radius: SpringValue::new(px(INITIAL_PILL_RADIUS_PX), spring),
-            shown: SpringValue::new(0.0, REVEAL_SPRING),
+            shown: SpringValue::new(0.0, reveal_spring()),
             hovering: false,
             hide_task: None,
             reveal_task: None,

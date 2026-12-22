@@ -216,15 +216,17 @@ const SHADOW_BLUR_PX: f32 = 10.0;
 /// OKLCH lightness of the shadow's ink (a near-black).
 const SHADOW_LIGHTNESS: f32 = 0.08;
 /// The hover glow's spring: quick and settled, no overshoot to speak of.
-const GLOW_SPRING: SpringConfig = SpringConfig::new(320.0, 34.0, 1.0);
+/// M3 springs: the glow behind the menu is ink (effects), the page slide is
+/// spatial and its crossfade is the fast effects spring.
+fn glow_spring() -> SpringConfig { mandara_core::spring::effects_default() }
 /// M3E DefaultSpatial (ζ 0.8, stiffness 380): a page switch's slide, and
 /// the rail indicator travelling with it, may overshoot slightly. Damping
 /// is 2 · 0.8 · √380 ≈ 31.2.
-const PAGE_SLIDE_SPRING: SpringConfig = SpringConfig::new(380.0, 31.2, 1.0);
+fn page_slide_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// M3E FastEffects (ζ 1, stiffness 3800): a page switch's crossfade never
 /// overshoots. Critical damping is 2 · √3800 ≈ 123.3, so 124 sits just
 /// past it.
-const PAGE_FADE_SPRING: SpringConfig = SpringConfig::new(3800.0, 124.0, 1.0);
+fn page_fade_spring() -> SpringConfig { mandara_core::spring::effects_fast() }
 /// A page-switch fraction with no visible slide left, so the springs stop
 /// requesting frames there.
 const PAGE_REST: f32 = 0.002;
@@ -311,8 +313,8 @@ struct PageTransition {
 impl PageTransition {
     fn new() -> Self {
         Self {
-            slide: SpringValue::new(0.0, PAGE_SLIDE_SPRING).with_rest_epsilon(PAGE_REST),
-            fade: SpringValue::new(0.0, PAGE_FADE_SPRING).with_rest_epsilon(PAGE_REST),
+            slide: SpringValue::new(0.0, page_slide_spring()).with_rest_epsilon(PAGE_REST),
+            fade: SpringValue::new(0.0, page_fade_spring()).with_rest_epsilon(PAGE_REST),
             clock: FrameClock::new(),
             last_progress: 0.0,
         }
@@ -927,7 +929,7 @@ impl Glow {
     }
 
     fn aim(&mut self, key: &'static str, on: bool) {
-        self.springs.entry(key).or_insert_with(|| SpringValue::new(0.0, GLOW_SPRING)).set_target(if on { 1.0 } else { 0.0 });
+        self.springs.entry(key).or_insert_with(|| SpringValue::new(0.0, glow_spring())).set_target(if on { 1.0 } else { 0.0 });
     }
 
     /// Advances every moving spring one frame; whether any still moves.

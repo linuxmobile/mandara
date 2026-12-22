@@ -123,11 +123,12 @@ pub mod defaults {
     pub const LEAVE_DELAY_MS: u32 = 320;
     /// Panel action messages (the original 4 s `TOAST`).
     pub const TOAST_MS: u32 = 4000;
-    /// Shipped springs of the drop-down panels and the sidebar.
-    pub const PANEL_SPRING_STIFFNESS: f32 = 300.0;
-    pub const PANEL_SPRING_DAMPING: f32 = 23.0;
-    pub const SIDEBAR_SPRING_STIFFNESS: f32 = 260.0;
-    pub const SIDEBAR_SPRING_DAMPING: f32 = 25.0;
+    /// Shipped springs of the drop-down panels and the sidebar: Material 3
+    /// Expressive's spatial default (damping ratio 0.8, stiffness 380).
+    pub const PANEL_SPRING_STIFFNESS: f32 = 380.0;
+    pub const PANEL_SPRING_DAMPING: f32 = 31.2;
+    pub const SIDEBAR_SPRING_STIFFNESS: f32 = 380.0;
+    pub const SIDEBAR_SPRING_DAMPING: f32 = 31.2;
 }
 
 /// Where the bar's center zone sits.

@@ -111,8 +111,8 @@ const LAYOUT_HOVER: (f32, f32) = (0.10, 0.08);
 /// Gap between the tag strip, layout pill and keymode badge.
 const STRIP_GAP_PX: f32 = 6.0;
 
-const FAST: SpringConfig = SpringConfig::new(420.0, 32.0, 1.0);
-const SLOW: SpringConfig = SpringConfig::new(170.0, 24.0, 1.0);
+fn fast() -> SpringConfig { mandara_core::spring::spatial_fast() }
+fn slow() -> SpringConfig { mandara_core::spring::spatial_slow() }
 /// The indicator rests once within a quarter pixel of its target.
 const WORM_REST_PX: f32 = 0.25;
 /// The lead edge is "moving right" past this much travel.
@@ -175,7 +175,7 @@ struct Blob {
 impl Blob {
     /// A dot at `at`, about to grow.
     fn seed(pill: usize, at: f32) -> Self {
-        Self { pill: Some(pill), start: SpringValue::new(at, FAST), end: SpringValue::new(at, FAST) }
+        Self { pill: Some(pill), start: SpringValue::new(at, fast()), end: SpringValue::new(at, fast()) }
     }
 
     fn span(&self) -> (f32, f32) {
@@ -204,11 +204,11 @@ impl Blob {
         let ds = self.start.target() - self.start.value();
         let de = self.end.target() - self.end.value();
         let (start, end) = if ds > WORM_DIRECTION_PX && de > WORM_DIRECTION_PX {
-            (SLOW, FAST)
+            (slow(), fast())
         } else if ds < -WORM_DIRECTION_PX && de < -WORM_DIRECTION_PX {
-            (FAST, SLOW)
+            (fast(), slow())
         } else {
-            (FAST, FAST)
+            (fast(), fast())
         };
         self.start.set_config(start);
         self.end.set_config(end);
@@ -1002,7 +1002,7 @@ pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, mandara_i18n::tk("Workspaces"), mandara_i18n::tk("Tags / workspaces with their apps"),Some(Zone::Left)), |window, cx, panel_cx| {
         let liquid = Rc::new(RefCell::new(Liquid::new()));
         // MangoWM layout pill: (layout shown, pop spring, clock).
-        let layout_anim = Rc::new(RefCell::new((String::new(), SpringValue::new(1.0, FAST), FrameClock::new())));
+        let layout_anim = Rc::new(RefCell::new((String::new(), SpringValue::new(1.0, fast()), FrameClock::new())));
         let monitor: SharedString = panel_cx.monitor().to_string().into();
         let bar = domain_view(Domains::NAVIGATION.union(Domains::CLIENTS).union(Domains::KEYBOARD),
             None,

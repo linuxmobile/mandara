@@ -74,10 +74,10 @@ const RING_FILL_ALPHA: f32 = 0.12;
 const MINIMIZED_ALPHA: f32 = 0.7;
 /// Bounds of the preview width setting, logical px.
 const THUMB_W_RANGE: (f32, f32) = (120.0, 480.0);
-/// Selection highlight spring (snappy, slightly under-damped).
-const HIGHLIGHT_SPRING: SpringConfig = SpringConfig::new(520.0, 34.0, 1.0);
-/// Panel scale-in spring.
-const OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
+/// M3 spatial springs: the highlight chases the selection quickly, the
+/// switcher itself opens on the default.
+fn highlight_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
+fn open_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Panel starts at this scale and grows to 1.
 const OPEN_SCALE_FROM: f32 = 0.94;
 /// After the overlay has the keyboard this long without ever seeing a
@@ -538,9 +538,9 @@ impl SwitcherView {
             closing: false,
             snap_close: false,
             committed: None,
-            open: SpringValue::new(0.0, OPEN_SPRING),
-            hx: SpringValue::new(0.0, HIGHLIGHT_SPRING),
-            hy: SpringValue::new(0.0, HIGHLIGHT_SPRING),
+            open: SpringValue::new(0.0, open_spring()),
+            hx: SpringValue::new(0.0, highlight_spring()),
+            hy: SpringValue::new(0.0, highlight_spring()),
             clock: FrameClock::new(),
         }
     }

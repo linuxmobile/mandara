@@ -68,13 +68,14 @@ pub use model::{Item, Kind, drop_index, magnification, reorder};
 
 pub const ID: &str = "dock";
 
-/// Fallback scale spring when `spring_feel` is not yet applied (tests).
-const SCALE_SPRING: SpringConfig = SpringConfig::new(440.0, 30.0, 1.0);
-/// `[dock.motion]` springs: an icon popping in (ζ ≈ 0.63), a critically
-/// damped glide (Fade, and neighbours making room), indicator marks
-/// (critically damped, so a fourth dot never flickers in) and the slide of
-/// a reordered icon.
-const ARRIVE_SPRING: SpringConfig = SpringConfig::new(420.0, 26.0, 1.0);
+/// Magnification, arrival and hover use M3 spatial fast (small, lively
+/// movement); `[dock.motion]` `spring_feel` can override the magnification.
+fn scale_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
+/// `[dock.motion]` springs: an icon popping in and the hover plate use the
+/// M3 fast spatial spring. The glide (Fade, and neighbours making room) and
+/// the indicator marks stay critically damped on purpose: a faded icon and a
+/// fourth dot must never overshoot into a flicker or a stray dot.
+fn arrive_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 const GLIDE_SPRING: SpringConfig = SpringConfig::new(300.0, 34.64, 1.0);
 const MARKS_SPRING: SpringConfig = SpringConfig::new(400.0, 40.0, 1.0);
 /// Visible resolutions of those springs: settle when `|x−target| < 0.01`
@@ -138,8 +139,8 @@ const INDICATOR_RUNNING_ALPHA: f32 = 0.92;
 const HIGHLIGHT_PAD_FRAC: f32 = 0.5;
 const HIGHLIGHT_PAD_PX: (f32, f32) = (2.0, 6.0);
 const HIGHLIGHT_ALPHA: (f32, f32) = (0.12, 0.09);
-/// The hover spring (lift and highlight): quick, barely overshooting.
-const HOVER_SPRING: SpringConfig = SpringConfig::new(440.0, 30.0, 1.0);
+/// The hover spring (lift and highlight): M3 spatial fast.
+fn hover_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 const HOVER_EPSILON: f32 = 0.01;
 /// Badges: size, overlap with the icon's corner, padding, text.
 const BADGE_PX: f32 = 18.0;
@@ -558,11 +559,11 @@ struct SlotMotion {
 impl SlotMotion {
     fn new(presence: f32, marks: f32, minimized: u8) -> Self {
         Self {
-            scale: SpringValue::new(1.0, SCALE_SPRING).with_rest_epsilon(SCALE_EPSILON),
-            presence: SpringValue::new(presence, ARRIVE_SPRING).with_rest_epsilon(PRESENCE_EPSILON),
+            scale: SpringValue::new(1.0, scale_spring()).with_rest_epsilon(SCALE_EPSILON),
+            presence: SpringValue::new(presence, arrive_spring()).with_rest_epsilon(PRESENCE_EPSILON),
             marks: SpringValue::new(marks, MARKS_SPRING).with_rest_epsilon(MARKS_EPSILON),
-            shift: SpringValue::new(0.0, SCALE_SPRING).with_rest_epsilon(SHIFT_EPSILON),
-            hover: SpringValue::new(0.0, HOVER_SPRING).with_rest_epsilon(HOVER_EPSILON),
+            shift: SpringValue::new(0.0, scale_spring()).with_rest_epsilon(SHIFT_EPSILON),
+            hover: SpringValue::new(0.0, hover_spring()).with_rest_epsilon(HOVER_EPSILON),
             minimized,
             minimized_at: None,
         }
@@ -1312,7 +1313,7 @@ impl Render for DockView {
         let attention_t = now.duration_since(self.clock_epoch()).as_secs_f32() * pace;
         let gap_spring = feel_gap(feel);
         let scale_spring = feel_scale(feel);
-        let (presence_spring, shift_spring) = if motion.items == ItemMotion::Spring { (ARRIVE_SPRING, gap_spring) } else { (GLIDE_SPRING, GLIDE_SPRING) };
+        let (presence_spring, shift_spring) = if motion.items == ItemMotion::Spring { (arrive_spring(), gap_spring) } else { (GLIDE_SPRING, GLIDE_SPRING) };
         let instant_items = reduce || hidden || feel.instant() || motion.items == ItemMotion::None;
         let instant_marks = reduce || hidden || feel.instant() || motion.indicator == IndicatorMotion::None;
         let mut frames = std::mem::take(&mut self.frames);

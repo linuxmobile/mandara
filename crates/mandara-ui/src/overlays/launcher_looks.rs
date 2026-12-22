@@ -62,7 +62,9 @@ pub(super) const GRID_COLUMNS_MAX: usize = 10;
 /// from just above or below instead of flying across the grid).
 const REFLOW_MAX_ROWS: f32 = 1.5;
 /// The reflow: quick, a hint of overshoot.
-pub(super) const REFLOW_SPRING: SpringConfig = SpringConfig::new(420.0, 32.0, 1.0);
+/// The launcher's layout reflowing and its cards expanding: M3 spatial
+/// default and fast.
+pub(super) fn reflow_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Category chips row.
 pub(super) const CHIPS_H: f32 = 30.0;
 const CHIP_PAD: f32 = 12.0;
@@ -102,7 +104,7 @@ const MODE_STAGGER: f32 = 0.08;
 /// Choreography travel of a grid tile cascading in, in px.
 const TILE_CASCADE_PX: f32 = 14.0;
 /// The results card grows with a stiffer spring than the bar pops.
-pub(super) const CARD_SPRING: SpringConfig = SpringConfig::new(560.0, 44.0, 1.0);
+pub(super) fn card_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 /// Selected-row and hover fills.
 const SELECTED_ALPHA: f32 = 0.16;
 const HOVER_ALPHA: f32 = 0.07;
@@ -714,7 +716,7 @@ impl LauncherView {
         let card_target = if show { CARD_PAD * 2.0 + content_h + hints_h } else { 0.0 };
 
         // Springs.
-        let (spring, custom) = crate::shell::spring_for(super::DRAWER_SPRING, &cfg.panels.spring);
+        let (spring, custom) = crate::shell::spring_for(super::drawer_spring(), &cfg.panels.spring);
         let instant = cfg.panels.animation == PanelAnimation::None;
         if !self.placed {
             tracing::debug!(target: "mandara::launcher", "first frame {:.1} ms after opening (beacon on {:?})", self.created.elapsed().as_secs_f32() * 1000.0, self.output);

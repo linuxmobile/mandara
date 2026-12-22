@@ -60,7 +60,9 @@ const MAX_DOTS: usize = 28;
 /// Database rows shown before the list scrolls.
 const MAX_ROWS: usize = 4;
 const SHAKE: SpringConfig = SpringConfig::new(620.0, 13.0, 1.0);
-const APPEAR: SpringConfig = SpringConfig::new(300.0, 23.0, 1.0);
+/// The dialog opens on M3's default spatial spring; a wrong password still
+/// shakes on its own stiff one.
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 const CLOSE_STIFFNESS: f32 = 420.0;
 const FLASH_STIFFNESS: f32 = 90.0;
 /// Kick given to the shake spring: still locked / empty submit.
@@ -332,7 +334,7 @@ impl KeepassDialog {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         first_frame::guard("KeePassXC prompt", window, cx, |this| this.first.drawn(), |this, cx| this.cancel(cx));
-        let mut appear = SpringValue::new(0.0, APPEAR);
+        let mut appear = SpringValue::new(0.0, appear_spring());
         appear.set_target(1.0);
         let blink = cx.spawn(async move |this, cx| {
             loop {
@@ -595,7 +597,7 @@ impl Render for KeepassDialog {
         }
         let p = mandara_core::frame_palette(window, cx);
         let f = crate::fonts::fonts(cx);
-        self.appear.set_config(if self.closing { SpringConfig::critical(CLOSE_STIFFNESS) } else { APPEAR });
+        self.appear.set_config(if self.closing { SpringConfig::critical(CLOSE_STIFFNESS) } else { appear_spring() });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
         let dt = self.clock.tick(Instant::now());
         let mut moving = self.appear.step(dt);

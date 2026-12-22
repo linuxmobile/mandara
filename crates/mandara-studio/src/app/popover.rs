@@ -26,7 +26,7 @@ pub const MARGIN_PX: f32 = SPACE_10_PX;
 const SLIDE_PX: f32 = SPACE_8_PX;
 /// Opening: quick with a hint of give; closing: critically damped, so it
 /// never flashes back past zero.
-const OPEN_SPRING: SpringConfig = SpringConfig::new(520.0, 34.0, 1.0);
+fn open_spring() -> SpringConfig { mandara_core::spring::spatial_fast() }
 const CLOSE_STIFFNESS: f32 = 640.0;
 /// Shadow under the popover (offset down and blur), kept tight: a wide
 /// translucent shadow becomes a halo under compositor blur.
@@ -95,14 +95,14 @@ pub struct Appear {
 
 impl Default for Appear {
     fn default() -> Self {
-        Self { open: false, value: SpringValue::new(0.0, OPEN_SPRING), clock: FrameClock::new() }
+        Self { open: false, value: SpringValue::new(0.0, open_spring()), clock: FrameClock::new() }
     }
 }
 
 impl Appear {
     pub fn open(&mut self) {
         self.open = true;
-        self.value.set_config(OPEN_SPRING);
+        self.value.set_config(open_spring());
     }
 
     pub fn close(&mut self) {

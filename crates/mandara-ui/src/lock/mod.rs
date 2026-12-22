@@ -131,7 +131,7 @@ const MAX_PASSWORD: usize = 512;
 // so locking and logging in look like one screen.
 use mandara_config::login_layout as L;
 const SHAKE: SpringConfig = SpringConfig::new(620.0, 13.0, 1.0);
-const REVEAL: SpringConfig = SpringConfig::new(170.0, 22.0, 1.0);
+fn reveal_spring() -> SpringConfig { mandara_core::spring::spatial_slow() }
 const EXIT: SpringConfig = SpringConfig::new(240.0, 31.0, 1.0);
 /// Scrim alpha per unit of `lock.dim` at the top and bottom of the screen.
 const SCRIM_TOP: f32 = 0.97;
@@ -559,7 +559,7 @@ impl LockScreen {
         wallpaper: Option<PathBuf>,
         deadline: Option<Instant>,
     ) -> Self {
-        let mut reveal = SpringValue::new(0.0, REVEAL);
+        let mut reveal = SpringValue::new(0.0, reveal_spring());
         reveal.set_target(1.0);
         let mut flash = SpringValue::new(0.0, SpringConfig::critical(90.0));
         let mut text = TextPainter::new();

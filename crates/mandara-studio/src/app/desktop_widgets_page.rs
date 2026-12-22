@@ -94,7 +94,7 @@ const EDITOR_MAX_W_PX: f32 = 760.0;
 const EDITOR_TAB_H_PX: f32 = DIM_40_PX;
 /// The settings sheet's entrance: lively, a touch of overshoot, like the
 /// plugin modal's appear spring.
-const SHEET_OPEN_SPRING: SpringConfig = SpringConfig::new(420.0, 30.0, 1.0);
+fn sheet_open_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// The sheet's exit: critically damped at this stiffness, so it never
 /// flashes back past zero while fading out.
 const SHEET_EXIT_STIFFNESS: f32 = 520.0;
@@ -222,10 +222,10 @@ impl Default for PageState {
             editing: false,
             tab: EditorTab::default(),
             list_scroll: None,
-            sheet: SpringValue::new(0.0, SHEET_OPEN_SPRING),
+            sheet: SpringValue::new(0.0, sheet_open_spring()),
             sheet_clock: FrameClock::new(),
             sheet_open: false,
-            face: SpringValue::new(0.0, SHEET_OPEN_SPRING),
+            face: SpringValue::new(0.0, sheet_open_spring()),
             face_clock: FrameClock::new(),
         }
     }
@@ -363,8 +363,8 @@ impl StudioView {
         s.selected = Some(id.to_string());
         s.editing = true;
         s.sheet_open = true;
-        s.sheet = SpringValue::new(0.0, SHEET_OPEN_SPRING);
-        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.sheet = SpringValue::new(0.0, sheet_open_spring());
+        s.face = SpringValue::new(0.0, sheet_open_spring());
         s.tab = EditorTab::Place;
         s.list_scroll = None;
         cx.notify();
@@ -383,8 +383,8 @@ impl StudioView {
         s.selected = Some(id.to_string());
         s.editing = true;
         s.sheet_open = true;
-        s.sheet = SpringValue::new(0.0, SHEET_OPEN_SPRING);
-        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.sheet = SpringValue::new(0.0, sheet_open_spring());
+        s.face = SpringValue::new(0.0, sheet_open_spring());
         s.tab = EditorTab::Place;
         self.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
         cx.notify();
@@ -417,7 +417,7 @@ impl StudioView {
         let Some(next) = step_index(at, dir, items.len()) else { return };
         let s = cx.global_mut::<PageState>();
         s.selected = Some(items[next].id.clone());
-        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+        s.face = SpringValue::new(0.0, sheet_open_spring());
         self.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
         cx.notify();
     }
@@ -1292,7 +1292,7 @@ impl StudioView {
                         this.content_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
                         let s = cx.global_mut::<PageState>();
                         s.tab = value;
-                        s.face = SpringValue::new(0.0, SHEET_OPEN_SPRING);
+                        s.face = SpringValue::new(0.0, sheet_open_spring());
                         cx.notify();
                     })),
             );

@@ -210,11 +210,11 @@ const INITIAL_PANEL_H: f32 = PAD * 2.0 + HEADER_ROW_H + BLOCK_GAP + EYEBROW_H + 
 const SIZE_EPSILON_PX: f32 = 0.5;
 /// M3E DefaultSpatial (ζ 0.8, stiffness 380): the tray drill-in's slide and
 /// height morph may overshoot slightly. Damping is 2 · 0.8 · √380 ≈ 31.2.
-const PAGE_SPRING: SpringConfig = SpringConfig::new(380.0, 31.2, 1.0);
+fn page_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// M3E FastEffects (ζ 1, stiffness 3800): the drill-in's crossfade never
 /// overshoots. Critical damping is 2 · √3800 ≈ 123.3, so 124 sits just
 /// past it.
-const FADE_SPRING: SpringConfig = SpringConfig::new(3800.0, 124.0, 1.0);
+fn fade_spring() -> SpringConfig { mandara_core::spring::effects_fast() }
 /// A drill-in fraction with no visible slide left (under a pixel on
 /// screen), so the springs stop requesting frames there.
 const PAGE_REST: f32 = 0.002;
@@ -1851,9 +1851,9 @@ impl PageAnim {
             target_deep: false,
             shallow_state: None,
             deep_state: None,
-            slide: SpringValue::new(0.0, PAGE_SPRING).with_rest_epsilon(PAGE_REST),
-            fade: SpringValue::new(0.0, FADE_SPRING).with_rest_epsilon(PAGE_REST),
-            height: SpringValue::new(INITIAL_PANEL_H, PAGE_SPRING).with_rest_epsilon(SIZE_EPSILON_PX),
+            slide: SpringValue::new(0.0, page_spring()).with_rest_epsilon(PAGE_REST),
+            fade: SpringValue::new(0.0, fade_spring()).with_rest_epsilon(PAGE_REST),
+            height: SpringValue::new(INITIAL_PANEL_H, page_spring()).with_rest_epsilon(SIZE_EPSILON_PX),
             clock: FrameClock::new(),
             initialized: false,
         }

@@ -73,7 +73,8 @@ const GONE: f32 = 0.01;
 /// Longest PIN BlueZ takes.
 const PIN_MAX_CHARS: usize = 16;
 const PASSKEY_DIGITS: usize = 6;
-const APPEAR: SpringConfig = SpringConfig::new(300.0, 23.0, 1.0);
+/// The pairing card opens on M3's default spatial spring.
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 const DISAPPEAR_STIFFNESS: f32 = 420.0;
 
 /// Shell-wide state.
@@ -209,7 +210,7 @@ impl PairingDialog {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         first_frame::guard("bluetooth pairing", window, cx, |this| this.first.drawn(), |this, cx| this.answer(false, cx));
-        let mut appear = SpringValue::new(0.0, APPEAR);
+        let mut appear = SpringValue::new(0.0, appear_spring());
         appear.set_target(1.0);
         Self { request, agent, input: String::new(), focus, appear, clock: FrameClock::new(), closing: false, answered: false, first: FirstFrame::new(expected) }
     }
@@ -333,7 +334,7 @@ impl Render for PairingDialog {
         }
         let p = mandara_core::frame_palette(window, cx);
         let f = crate::fonts::fonts(cx);
-        self.appear.set_config(if self.closing { SpringConfig::critical(DISAPPEAR_STIFFNESS) } else { APPEAR });
+        self.appear.set_config(if self.closing { SpringConfig::critical(DISAPPEAR_STIFFNESS) } else { appear_spring() });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
         let moving = self.appear.step(self.clock.tick(Instant::now()));
         if self.closing && self.appear.value() <= GONE {

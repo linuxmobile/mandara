@@ -45,7 +45,9 @@ const CARET_BLINK: Duration = Duration::from_millis(530);
 /// The demo's fake check.
 const DEMO_CHECK_DELAY: Duration = Duration::from_millis(600);
 const SHAKE: SpringConfig = SpringConfig::new(620.0, 13.0, 1.0);
-const APPEAR: SpringConfig = SpringConfig::new(300.0, 23.0, 1.0);
+/// The dialog opens on M3's default spatial spring; a wrong password still
+/// shakes on its own stiff one.
+fn appear_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Kick given to the shake spring: wrong password / empty submit.
 const SHAKE_WRONG: f32 = -2400.0;
 const SHAKE_EMPTY: f32 = -1400.0;
@@ -223,7 +225,7 @@ impl KeyringDialog {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         first_frame::guard("keyring prompt", window, cx, |this| this.first.drawn(), |this, cx| this.cancel(cx));
-        let mut appear = SpringValue::new(0.0, APPEAR);
+        let mut appear = SpringValue::new(0.0, appear_spring());
         appear.set_target(1.0);
         let blink = cx.spawn(async move |this, cx| {
             loop {
@@ -411,7 +413,7 @@ impl Render for KeyringDialog {
         }
         let p = mandara_core::frame_palette(window, cx);
         let f = crate::fonts::fonts(cx);
-        self.appear.set_config(if self.closing { SpringConfig::critical(420.0) } else { APPEAR });
+        self.appear.set_config(if self.closing { SpringConfig::critical(420.0) } else { appear_spring() });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
         let dt = self.clock.tick(Instant::now());
         let mut moving = self.appear.step(dt);

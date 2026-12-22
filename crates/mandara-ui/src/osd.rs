@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
 use gpui::{App, AppContext as _, Context, Div, Entity, FontWeight, Global, IntoElement, ParentElement, PathBuilder, Render, SharedString, Styled, Window, WindowHandle, canvas, div, point, prelude::FluentBuilder as _, px};
 use mandara_config::{OsdPosition, ShellConfig};
-use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui};
+use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringValue, SurfaceRole, ToGpui};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginRegistry};
 use mandara_services::AudioState;
@@ -129,9 +129,6 @@ const MARGIN_Y: f32 = 26.0;
 const EDGE_GAP: f32 = 30.0;
 /// Scale bounds.
 const SCALE_RANGE: (f32, f32) = (0.6, 1.8);
-/// Slightly under-damped: the pill lands with a soft bounce.
-const PRESENCE_SPRING: SpringConfig = SpringConfig::new(380.0, 24.0, 1.0);
-const LEVEL_SPRING: SpringConfig = SpringConfig::new(520.0, 40.0, 1.0);
 /// Icon for custom OSDs that name no (known) icon.
 const CUSTOM_ICON: &str = "bell";
 
@@ -734,7 +731,7 @@ impl OsdView {
             cx.observe(&o, |_, _, cx| cx.notify()).detach();
         }
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
-        Self { presence: SpringValue::new(0.0, PRESENCE_SPRING), level: SpringValue::new(0.0, LEVEL_SPRING), clock: FrameClock::new(), mask: InputMaskRegistry::new(), last_kind: None, wave_phase: 0.0 }
+        Self { presence: SpringValue::new(0.0, mandara_core::spring::spatial_default()), level: SpringValue::new(0.0, mandara_core::spring::spatial_fast()), clock: FrameClock::new(), mask: InputMaskRegistry::new(), last_kind: None, wave_phase: 0.0 }
     }
 }
 

@@ -25,7 +25,7 @@ use mandara_i18n::{t, tf, tk, tr};
 use mandara_theme::{Color, MandaraPalette};
 
 use super::{
-    CLOSE_STIFFNESS, CONTENT_ENTRANCE_PX, CONTENT_PARALLAX_PX, DIM_MAX, DRAWER_SPRING, Item, LauncherView, LEAVE_SLACK_PX, MIN_ROWS, ROW_CASCADE_PX, Run, format_number, launcher_origin, prefers_focus, running_window_for,
+    CLOSE_STIFFNESS, CONTENT_ENTRANCE_PX, CONTENT_PARALLAX_PX, DIM_MAX, Item, LauncherView, LEAVE_SLACK_PX, MIN_ROWS, ROW_CASCADE_PX, Run, format_number, launcher_origin, prefers_focus, running_window_for,
 };
 use crate::bidi::Bidi as _;
 use super::launcher_looks::{GridGeom, follow, grid_geom, list_layout};
@@ -845,7 +845,7 @@ impl LauncherView {
         let full_h = POSTER_PAD * 2.0 + fixed_h + results_h + BLOCK_GAP * (block_count as f32 - 1.0);
         let place = crate::launcher_place::for_config_with_bar(&cfg, (sw, sh), full_h, bar_here, bar_span, button);
         let full_h = place.rect.h;
-        let (spring, custom) = crate::shell::spring_for(DRAWER_SPRING, &cfg.panels.spring);
+        let (spring, custom) = crate::shell::spring_for(super::drawer_spring(), &cfg.panels.spring);
         let instant = cfg.panels.animation == mandara_config::surfaces::PanelAnimation::None;
         if !self.placed {
             self.rest.snap_to(place.rect.to_bounds());

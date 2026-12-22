@@ -2117,7 +2117,7 @@ const UNREADABLE_ALPHA: f32 = 0.6;
 /// Progress fractions are shown as whole percents.
 const PERCENT: f32 = 100.0;
 
-const PICKER_SPRING: SpringConfig = SpringConfig::new(320.0, 22.0, 1.0);
+fn picker_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
 /// Focused card width; neighbours shrink to `SMALL_W` (all 16:10).
 /// Carousel side-tile width at size 1.0; the focused tile is
 /// `picker_focus` times wider.
@@ -2307,7 +2307,7 @@ impl PickerView {
         let all = list(&directory(cx));
         let current = config(cx).read(cx).get().wallpaper.path.clone();
         let selected = current.and_then(|c| all.iter().position(|p| *p == c)).unwrap_or(0);
-        let mut offset = SpringValue::new(selected as f32, PICKER_SPRING);
+        let mut offset = SpringValue::new(selected as f32, picker_spring());
         offset.set_target(selected as f32);
         // No local wallpapers: browse Wallhaven instead (only with the
         // opt-in Wallhaven plugin on; otherwise no request is ever made).
@@ -2323,7 +2323,7 @@ impl PickerView {
             query: String::new(),
             selected,
             offset,
-            appear: SpringValue::new(0.0, PICKER_SPRING),
+            appear: SpringValue::new(0.0, picker_spring()),
             clock: FrameClock::new(),
             closing: false,
             first: FirstFrame::new(expected),
@@ -2376,7 +2376,7 @@ impl PickerView {
         self.source = source;
         self.query.clear();
         self.selected = 0;
-        self.offset = SpringValue::new(0.0, PICKER_SPRING);
+        self.offset = SpringValue::new(0.0, picker_spring());
         self.online = Online::default();
         match source {
             Source::Local => {
@@ -2427,7 +2427,7 @@ impl PickerView {
                             this.all.clear();
                             this.online.walls.clear();
                             this.selected = 0;
-                            this.offset = SpringValue::new(0.0, PICKER_SPRING);
+                            this.offset = SpringValue::new(0.0, picker_spring());
                             // A further page only adds slots; a new search
                             // fills the old ones with other wallpapers.
                             this.presses.changed();
@@ -2564,7 +2564,7 @@ impl PickerView {
         let selected = keep.and_then(|k| self.shown.iter().position(|&i| i == k));
         self.selected = selected.unwrap_or(0);
         if selected.is_none() {
-            self.offset = SpringValue::new(0.0, PICKER_SPRING);
+            self.offset = SpringValue::new(0.0, picker_spring());
         }
     }
 
@@ -3916,7 +3916,7 @@ impl Render for PickerView {
         let f = fonts(cx);
         let cfg = config(cx).read(cx).snapshot();
         // Exit without overshoot; the entrance keeps its spring.
-        self.appear.set_config(if self.closing { SpringConfig::critical(420.0) } else { PICKER_SPRING });
+        self.appear.set_config(if self.closing { SpringConfig::critical(420.0) } else { picker_spring() });
         self.appear.set_target(if self.closing { 0.0 } else { 1.0 });
         self.offset.set_target(self.selected as f32);
         let dt = self.clock.tick(Instant::now());

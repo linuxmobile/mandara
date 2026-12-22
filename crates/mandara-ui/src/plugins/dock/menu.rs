@@ -67,15 +67,12 @@ const SEAT_TINT: f32 = 0.55;
 const HOVER_ALPHA: f32 = 0.07;
 const DISABLED_ALPHA: f32 = 0.45;
 const MENU_TITLE_CHARS: usize = 34;
-const OPEN_SPRING: SpringConfig = SpringConfig::new(460.0, 32.0, 1.0);
-/// M3E DefaultSpatial (ζ 0.8, stiffness 380): the Options drill-in's slide
-/// and card-height morph may overshoot slightly. Damping is
-/// 2 · 0.8 · √380 ≈ 31.2.
-const PAGE_SPRING: SpringConfig = SpringConfig::new(380.0, 31.2, 1.0);
-/// M3E FastEffects (ζ 1, stiffness 3800): the drill-in's crossfade never
-/// overshoots. Critical damping is 2 · √3800 ≈ 123.3, so 124 sits just
-/// past it.
-const FADE_SPRING: SpringConfig = SpringConfig::new(3800.0, 124.0, 1.0);
+/// M3 springs: the menu opens on the default spatial spring, the Options
+/// drill-in slides and morphs on it too, and its crossfade uses the effects
+/// spring (never overshooting).
+fn open_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
+fn page_spring() -> SpringConfig { mandara_core::spring::spatial_default() }
+fn fade_spring() -> SpringConfig { mandara_core::spring::effects_fast() }
 /// A drill-in fraction with no visible slide or height left (under a
 /// pixel on screen), so the springs stop requesting frames there.
 const PAGE_REST: f32 = 0.002;
@@ -909,7 +906,7 @@ pub fn open(item: Item, space: bool, force: bool, monitor: String, anchor: (f32,
         cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
-            DockMenu { item, monitor, anchor, position: cfg.position, facts, options: false, focus, sheet: Sheet::new(OPEN_SPRING), slide: SpringValue::new(0.0, PAGE_SPRING).with_rest_epsilon(PAGE_REST), fade: SpringValue::new(0.0, FADE_SPRING).with_rest_epsilon(PAGE_REST), clock: FrameClock::new(), space, confirming: false }
+            DockMenu { item, monitor, anchor, position: cfg.position, facts, options: false, focus, sheet: Sheet::new(open_spring()), slide: SpringValue::new(0.0, page_spring()).with_rest_epsilon(PAGE_REST), fade: SpringValue::new(0.0, fade_spring()).with_rest_epsilon(PAGE_REST), clock: FrameClock::new(), space, confirming: false }
         })
     });
     match handle {
