@@ -655,11 +655,13 @@ pub fn glass(palette: &MandaraPalette) -> Color {
 /// menu grows out of where it was opened instead of fading in place.
 fn bloom<E: IntoElement + Styled + 'static>(rect: (f32, f32, f32, f32), at: (f32, f32), p: f32, radius: f32, fade: f32, card: E) -> gpui::AnyElement {
     use crate::style::ClipRounded as _;
+    let (x, y, _, _) = rect;
     let s = p.clamp(0.0, 1.0);
     if s >= 1.0 {
-        return card.opacity(fade.clamp(0.0, 1.0)).into_any_element();
+        // At rest the card keeps its place: the menu sits at the pointer, not
+        // in the root's top-left corner.
+        return card.absolute().left(px(x)).top(px(y)).opacity(fade.clamp(0.0, 1.0)).into_any_element();
     }
-    let (x, y, _, _) = rect;
     let (bx, by, bw, bh) = crate::plugins::dock::sheet::grow_from((at.0, at.1, 0.0, 0.0), rect, s);
     let r = crate::style::radius(radius) * s + BLOOM_RADIUS * (1.0 - s);
     div()
