@@ -471,6 +471,12 @@ pub const GROUP_TILE_PX: f32 = 36.0;
 pub const GROUP_TILE_RADIUS_PX: f32 = 12.0;
 /// Vertical padding inside a group, above its first and below its last row.
 pub const GROUP_PAD_Y_PX: f32 = 6.0;
+/// Inset of a highlighted grouped row from the group's edge, so the group's
+/// rounded corner never clips the highlight.
+pub const GROUP_ROW_INSET_PX: f32 = 6.0;
+/// A highlighted grouped row's corner radius: the group's less the inset, so
+/// the two corners share a centre and the highlight nests exactly.
+pub const GROUP_ROW_RADIUS_PX: f32 = GROUP_RADIUS_PX - GROUP_ROW_INSET_PX;
 /// The widest trailing value (a path, a build) before it ends in an ellipsis.
 pub const GROUP_VALUE_MAX_W_PX: f32 = 420.0;
 /// The gap between a group's header and its surface.

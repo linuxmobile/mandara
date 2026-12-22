@@ -561,6 +561,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Device highlights stay inside their card.** In Studio → Audio & media,
+  the current output or input device's tinted row is now inset and rounded,
+  so the card's corner no longer cuts it.
 - **A lost app theme backup no longer warns forever.** When the saved copy of
   one of your app theme files is gone, Mandara now takes back the theme file it
   wrote (or keeps the one you edited) and stops retrying it on every theme sync.

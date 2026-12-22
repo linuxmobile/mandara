@@ -456,8 +456,12 @@ impl StudioView {
                 div()
                     .id(SharedString::from(format!("dev-{kind}-{n}")))
                     .min_h(px(M3_ROW_MIN_H_PX))
-                    .px(px(GROUP_ROW_PAD_X_PX))
+                    // Inset and rounded like the group, so the state layer is
+                    // never cut by the group's own rounded corner.
+                    .mx(px(GROUP_ROW_INSET_PX))
+                    .px(px(GROUP_ROW_PAD_X_PX - GROUP_ROW_INSET_PX))
                     .py(px(GROUP_ROW_PAD_Y_PX))
+                    .rounded(px(GROUP_ROW_RADIUS_PX))
                     .row()
                     .items_center()
                     .gap(px(GROUP_ROW_GAP_PX))
