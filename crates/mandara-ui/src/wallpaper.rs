@@ -911,8 +911,7 @@ pub enum Framing {
     /// What the thumbnail shows when drawn covering the picture's box (the
     /// wallpaper's [`THUMB_W`]:[`THUMB_H`] middle, cropped again): the
     /// thumbnail stands in for the picture while it is made, and the two
-    /// cross-fade without the framing jumping (Rays' focused ray, Arc's
-    /// preview).
+    /// cross-fade without the framing jumping (Arc's preview).
     Thumbnail,
 }
 
@@ -3518,7 +3517,9 @@ impl PickerView {
             // they are ready: each ray is a window on the wallpaper as the
             // desktop will draw it.
             let (bw, bh) = picker_size(f.sw * RAYS_DETAIL, f.sh * RAYS_DETAIL, window.scale_factor());
-            let detail_job = bh | PICKER_JOB | FRAMED_JOB;
+            // The output's framing (not the thumbnail's): the ray shows the
+            // wallpaper as the desktop fills the output.
+            let detail_job = bh | PICKER_JOB;
             let reach = rays.reach();
             // The rays on screen are drawn around the spring; their
             // thumbnails come first, then those around the selection it is
