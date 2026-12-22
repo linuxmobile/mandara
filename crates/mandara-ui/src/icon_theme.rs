@@ -303,6 +303,13 @@ fn lookup_any_size(dir: &Path, name: &str) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
+/// Whether `name` is a file path rather than a theme icon name. An AppImage's
+/// desktop entry often points straight at its icon file, inside a mount that
+/// is gone once the app exits.
+pub fn is_path(name: &str) -> bool {
+    name.starts_with('/') || name.starts_with("~/")
+}
+
 /// Resolves an icon name in `theme` (or the user's GTK theme). With
 /// `prefer_symbolic`, a monochrome `-symbolic` variant wins when available.
 pub fn resolve(name: &str, theme: Option<&str>, prefer_symbolic: bool) -> Option<ResolvedIcon> {
@@ -431,6 +438,12 @@ mod tests {
     fn absolute_paths_and_empty_names() {
         assert!(resolve("", None, true).is_none());
         assert!(resolve("/nonexistent/icon.svg", None, false).is_none());
+    }
+
+    #[test]
+    fn paths_and_theme_names_are_told_apart() {
+        assert!(is_path("/usr/share/icons/foo.png") && is_path("~/Applications/foo.png"));
+        assert!(!is_path("zed") && !is_path("org.example.App"));
     }
 
     #[test]

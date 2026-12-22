@@ -564,6 +564,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **AppImage apps get their Dux icon.** When a desktop entry's icon is a file
+  path (an AppImage's, often inside a mount that is gone), the shell now looks
+  the app up in the icon theme by its desktop id first, so the generated icon
+  is used instead of the raw file.
 - **Mouse and Touchpad stack, and the mouse folds away.** Studio → Input now
   puts the two cards in one full-width column instead of squeezing them side
   by side, and the Mouse card collapses to its header when no mouse is

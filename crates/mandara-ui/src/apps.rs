@@ -263,6 +263,19 @@ fn discovery_theme(theme: Option<&str>, desktop: impl FnOnce() -> Option<String>
     theme.filter(|theme| !theme.is_empty()).map(str::to_owned).or_else(desktop).unwrap_or_else(|| "hicolor".into())
 }
 
+/// The icon a desktop entry shows. `Icon=` wins when it is a theme name; when
+/// it is a file path (an AppImage's), the theme's icon for the entry's own id
+/// comes first, since Dux publishes the app under that id and the file may be
+/// unreadable (a mount that is gone).
+fn app_icon(icon: &str, id: &str, theme: Option<&str>) -> Option<crate::icon_theme::ResolvedIcon> {
+    if crate::icon_theme::is_path(icon)
+        && let Some(themed) = crate::icon_theme::resolve(id, theme, false)
+    {
+        return Some(themed);
+    }
+    crate::icon_theme::resolve(icon, theme, false)
+}
+
 #[cfg(test)]
 fn discover_in(roots: &[PathBuf]) -> Vec<App> {
     discover_in_for(roots, mandara_i18n::language(), None)
@@ -290,12 +303,13 @@ pub(crate) fn discover_in_for(roots: &[PathBuf], language: mandara_i18n::Lang, t
             let (Some(name), Some(exec)) = (localized(&map, "Name", lang), map.get("Exec")) else { continue };
             // English keywords stay searchable next to the translated ones.
             let keywords = [map.get("Keywords"), map.get(&format!("Keywords[{lang}]"))].into_iter().flatten().cloned().collect::<Vec<_>>().join(";");
+            let icon = map.get("Icon").and_then(|icon| app_icon(icon, &id, theme).map(|icon| icon.path));
             apps.push(App {
                 id,
                 name: name.clone(),
                 comment: localized(&map, "Comment", lang).or_else(|| localized(&map, "GenericName", lang)).cloned().unwrap_or_default(),
                 exec: exec.clone(),
-                icon: map.get("Icon").and_then(|icon| crate::icon_theme::resolve(icon, theme, false).map(|icon| icon.path)),
+                icon,
                 keywords: keywords.replace(';', " "),
                 terminal: flag("Terminal"),
                 wm_class: map.get("StartupWMClass").filter(|c| !c.is_empty()).cloned(),
@@ -345,11 +359,16 @@ pub(crate) fn icon_from_index(index: &EntryIndex, app_id: &str, theme: Option<&s
     // segment ("studio") would match unrelated apps (`com.obsproject.Studio`).
     let last = (!key.contains('.')).then(|| key.clone());
     let icons = &index.icons;
-    let names: Vec<String> = [icons.get(&key).cloned(), last.as_ref().and_then(|l| icons.get(l).cloned()), Some(app_id.to_string()), Some(key.clone())]
-        .into_iter()
-        .flatten()
-        .collect();
-    names.iter().find_map(|n| crate::icon_theme::resolve(n, theme, prefer_symbolic))
+    let stored: Vec<String> = [icons.get(&key).cloned(), last.as_ref().and_then(|l| icons.get(l).cloned())].into_iter().flatten().collect();
+    icon_candidates(stored, app_id, &key).iter().find_map(|n| crate::icon_theme::resolve(n, theme, prefer_symbolic))
+}
+
+/// Icon names to try for an app, in order: its entries' `Icon=` names, the app
+/// id itself and its lowercased form, then any `Icon=` that is a file path (a
+/// themed icon lives under the id, and an AppImage's file may be gone).
+fn icon_candidates(stored: Vec<String>, app_id: &str, key: &str) -> Vec<String> {
+    let (paths, names): (Vec<String>, Vec<String>) = stored.into_iter().partition(|n| crate::icon_theme::is_path(n));
+    names.into_iter().chain([app_id.to_string(), key.to_string()]).chain(paths).collect()
 }
 
 /// The real name of a window's app from its desktop entry (matched like
@@ -783,6 +802,13 @@ mod tests {
         assert_eq!(map["Name"], "Zed");
         assert_eq!(strip_field_codes(&map["Exec"]), "zed");
         assert_eq!(strip_field_codes("echo 100%% %f"), "echo 100%");
+    }
+
+    #[test]
+    fn a_path_icon_never_shadows_the_apps_own_name() {
+        let path = "/tmp/.mount_App/icon.png".to_string();
+        assert_eq!(icon_candidates(vec![path.clone()], "org.example.App", "org.example.app"), ["org.example.App", "org.example.app", path.as_str()]);
+        assert_eq!(icon_candidates(vec!["dev.zed.Zed".into()], "zed", "zed"), ["dev.zed.Zed", "zed", "zed"]);
     }
 
     #[test]
