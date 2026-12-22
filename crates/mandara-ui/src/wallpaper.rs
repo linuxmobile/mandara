@@ -2906,7 +2906,8 @@ impl LargeShown {
 const RAYS_OPEN: f32 = 0.55;
 /// Rays: the theme-coloured backdrop the seams between rays show.
 const RAYS_SCRIM: f32 = 1.0;
-/// Rays: the focused ray's picture is made at this share of its device size.
+/// Rays: the rays' pictures are made at this share of the output's device
+/// size.
 const RAYS_DETAIL: f32 = 0.8;
 /// Rays: opacity of the rays beside the focused one, how much each further
 /// one loses, and the least any keeps.
@@ -2982,6 +2983,20 @@ fn side_alpha(rel: f32, side: f32, fade: f32, min: f32) -> f32 {
     if d <= 1.0 { 1.0 - (1.0 - side) * d } else { (side - fade * (d - 1.0)).max(min) }
 }
 
+/// How a wallpaper's fill mode maps onto a ray, a window on the output.
+/// The large picture is already the output's framing, so it fills the box;
+/// the thumbnail is a cover crop, so it covers it. Center and Tile show the
+/// same centre crop (their natural size is not known here).
+fn fill_fit(fill: mandara_config::desktop::WallpaperFill, stand_in: bool) -> ObjectFit {
+    use mandara_config::desktop::WallpaperFill;
+    match fill {
+        WallpaperFill::Cover | WallpaperFill::Center | WallpaperFill::Tile if stand_in => ObjectFit::Cover,
+        WallpaperFill::Cover | WallpaperFill::Center | WallpaperFill::Tile => ObjectFit::Fill,
+        WallpaperFill::Contain => ObjectFit::Contain,
+        WallpaperFill::Stretch => ObjectFit::Fill,
+    }
+}
+
 /// What the Rays and Arc layers draw from, per frame.
 struct PickerFrame<'a> {
     sw: f32,
@@ -2994,6 +3009,8 @@ struct PickerFrame<'a> {
     palette: &'a mandara_theme::MandaraPalette,
     current: Option<&'a Path>,
     names: bool,
+    /// How the desktop fills the output, so the Rays preview it the same way.
+    fill: mandara_config::desktop::WallpaperFill,
 }
 
 /// What becomes of the picker's retry wake-up, armed for `armed`, when the
@@ -3496,11 +3513,11 @@ impl PickerView {
         let mut out = vec![div().absolute().inset_0().bg(frame_color(f.palette).with_alpha(RAYS_SCRIM * f.alpha).hsla()).into_any_element()];
         let rays = fan::Rays::new(f.sw, f.sh, f.size, RAYS_OPEN + (1.0 - RAYS_OPEN) * f.alpha, f.rtl);
         if !self.shown.is_empty() {
-            // The focused ray's picture, made for its size at rest and framed
-            // as its thumbnail, which stands in for it until it is ready.
-            let rest = fan::Rays::new(f.sw, f.sh, f.size, 1.0, f.rtl);
-            let (_, _, fw, fh) = rest.frame(rest.span(0.0));
-            let (bw, bh) = picker_size(fw * RAYS_DETAIL, fh * RAYS_DETAIL, window.scale_factor());
+            // The rays' pictures are the output's box at the picker's scale,
+            // framed as their thumbnail, which stands in for them until
+            // they are ready: each ray is a window on the wallpaper as the
+            // desktop will draw it.
+            let (bw, bh) = picker_size(f.sw * RAYS_DETAIL, f.sh * RAYS_DETAIL, window.scale_factor());
             let detail_job = bh | PICKER_JOB | FRAMED_JOB;
             let reach = rays.reach();
             // The rays on screen are drawn around the spring; their
@@ -3573,8 +3590,8 @@ impl PickerView {
                         .w(px(w))
                         .h(px(h))
                         .opacity(alpha)
-                        .when_some(thumb.zip(under), |el, ((p, _), under)| el.child(img(p).absolute().inset_0().size_full().object_fit(ObjectFit::Cover).opacity(under)))
-                        .when_some(detail, |el, (p, _)| el.child(img(p).absolute().inset_0().size_full().object_fit(ObjectFit::Cover).opacity(over)));
+                        .when_some(thumb.zip(under), |el, ((p, _), under)| el.child(img(p).absolute().left(px(-x)).top(px(-y)).w(px(f.sw)).h(px(f.sh)).object_fit(fill_fit(f.fill, true)).opacity(under)))
+                        .when_some(detail, |el, (p, _)| el.child(img(p).absolute().left(px(-x)).top(px(-y)).w(px(f.sw)).h(px(f.sh)).object_fit(fill_fit(f.fill, false)).opacity(over)));
                     out.push(fan::cut(picture, rays.cuts(span)).into_any_element());
                 }
                 marks.extend(self.marks(path, unreadable, e > 0.5, rays.anchor(span, RAYS_BADGE_AT), alpha, f.palette));
@@ -4024,7 +4041,7 @@ impl Render for PickerView {
         let mut cards: Vec<AnyElement> = Vec::new();
         let mut layer: Vec<AnyElement> = Vec::new();
         if matches!(style, mandara_config::PickerStyle::Rays | mandara_config::PickerStyle::Arc) {
-            let frame = PickerFrame { sw, sh, size, offset, alpha: shown_alpha, rtl: mandara_i18n::language().is_rtl(), palette: &palette, current: current.as_deref(), names: cfg.wallpaper.picker_names };
+            let frame = PickerFrame { sw, sh, size, offset, alpha: shown_alpha, rtl: mandara_i18n::language().is_rtl(), palette: &palette, current: current.as_deref(), names: cfg.wallpaper.picker_names, fill: cfg.wallpaper.fill };
             layer = if style == mandara_config::PickerStyle::Rays { self.rays_layer(&frame, window, cx) } else { self.arc_layer(&frame, window, cx) };
         }
         if style == mandara_config::PickerStyle::Slices && !self.shown.is_empty() {
