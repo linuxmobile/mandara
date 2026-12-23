@@ -633,7 +633,7 @@ impl FrameStream {
                     }
                 })();
                 if let Err(e) = result {
-                    let _ = tx.try_send(StreamEvent::Error(e));
+                    let _ = send(&tx, &s, StreamEvent::Error(e));
                     if h.swap(false, Ordering::SeqCst) {
                         notify();
                     }
