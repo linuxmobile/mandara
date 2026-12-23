@@ -102,21 +102,45 @@ const DISABLED_OPACITY: f32 = 0.45;
 thread_local! {
     /// The running or last finished job (survives panels and chips).
     static ACTIVE: RefCell<Option<Job>> = const { RefCell::new(None) };
-    /// Cargo crates to update after the current system job finishes.
-    static FOLLOW_UP_CARGO: RefCell<Vec<mandara_services::updates::CargoTarget>> =
-        const { RefCell::new(Vec::new()) };
+    /// Generation of the job in [`ACTIVE`]. A finished job's callback keeps
+    /// this until a later job starts, so its Cargo follow-up stays its own.
+    static ACTIVE_GEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Next job generation.
+    static NEXT_GEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Cargo crates queued for one job generation.
+    static FOLLOW_UP_CARGO: RefCell<Option<(u64, Vec<mandara_services::updates::CargoTarget>)>> =
+        const { RefCell::new(None) };
+    /// A successful system job still owes a package check after Cargo ends.
+    static REFRESH_AFTER_CARGO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 pub(super) fn set_follow_up_cargo(packages: Vec<mandara_services::updates::CargoTarget>) {
-    FOLLOW_UP_CARGO.with(|slot| *slot.borrow_mut() = packages);
+    let generation = ACTIVE_GEN.with(std::cell::Cell::get);
+    FOLLOW_UP_CARGO.with(|slot| *slot.borrow_mut() = Some((generation, packages)));
 }
 
 pub(super) fn clear_follow_up_cargo() {
-    FOLLOW_UP_CARGO.with(|slot| slot.borrow_mut().clear());
+    FOLLOW_UP_CARGO.with(|slot| *slot.borrow_mut() = None);
 }
 
-fn take_follow_up_cargo() -> Vec<mandara_services::updates::CargoTarget> {
-    FOLLOW_UP_CARGO.with(|slot| std::mem::take(&mut *slot.borrow_mut()))
+fn take_follow_up_cargo(generation: u64) -> Vec<mandara_services::updates::CargoTarget> {
+    FOLLOW_UP_CARGO.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.as_ref().is_some_and(|(owner, _)| *owner == generation) {
+            slot.take().map(|(_, packages)| packages).unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    })
+}
+
+fn clear_follow_up_cargo_for(generation: u64) {
+    FOLLOW_UP_CARGO.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if slot.as_ref().is_some_and(|(owner, _)| *owner == generation) {
+            *slot = None;
+        }
+    });
 }
 
 /// The current job, if any.
@@ -126,7 +150,38 @@ pub(super) fn active() -> Option<Job> {
 
 /// Whether a job is running now.
 pub(super) fn running() -> bool {
-    active().is_some_and(|j| !j.finished())
+    PENDING.load(Ordering::Acquire)
+        || active().is_some_and(|j| !j.finished())
+        // A finished system job still owns its Cargo follow-up until the
+        // completion callback takes it. A new request must not clear that.
+        || follow_up_pending()
+}
+
+fn follow_up_pending() -> bool {
+    let generation = ACTIVE_GEN.with(std::cell::Cell::get);
+    FOLLOW_UP_CARGO.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|(owner, packages)| *owner == generation && !packages.is_empty())
+    })
+}
+
+/// Holds the job slot for a lookup that will start a job when it finishes.
+pub(super) fn reserve() -> Result<(), String> {
+    if running() || PENDING.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+        return Err(t("An update is already running").to_string());
+    }
+    Ok(())
+}
+
+/// Releases a reservation that did not become a job.
+pub(super) fn cancel_reservation() {
+    PENDING.store(false, Ordering::Release);
+}
+
+/// Starts a request that already holds the slot.
+pub(super) fn start_reserved(request: Request, cx: &mut App) -> Result<(), String> {
+    start_inner(request, cx)
 }
 
 /// Starts `request` unless a job is running.
@@ -138,8 +193,19 @@ pub(super) fn start(request: Request, cx: &mut App) -> Result<(), String> {
     let ping: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
         let _ = tx.try_send(());
     });
-    let job = job::start(request, sysupdate::launcher(), ping);
+    let job = job::start(request.clone(), sysupdate::launcher(), ping);
+    let generation = NEXT_GEN.with(|next| {
+        let generation = next.get().wrapping_add(1);
+        next.set(generation);
+        generation
+    });
     ACTIVE.with(|a| *a.borrow_mut() = Some(job.clone()));
+    ACTIVE_GEN.with(|active| active.set(generation));
+    if !matches!(request, Request::Cargo { .. })
+        && let Some(m) = alive()
+    {
+        m.borrow_mut().held_restart = None;
+    }
     if let Some(m) = alive() {
         let mut mb = m.borrow_mut();
         mb.log_open = false;
@@ -156,7 +222,7 @@ pub(super) fn start(request: Request, cx: &mut App) -> Result<(), String> {
             cx.background_executor().timer(job::REDRAW_EVERY).await;
         }
         // The worker ended (its ping went with it).
-        cx.update(|cx| finished(&job, cx));
+        cx.update(|cx| finished(&job, generation, cx));
     })
     .detach();
     if let Some(m) = alive() {
@@ -167,18 +233,29 @@ pub(super) fn start(request: Request, cx: &mut App) -> Result<(), String> {
 
 /// After a job: refresh the package lists (or generations), and tell the
 /// user if no panel shows the summary.
-fn finished(job: &Job, cx: &mut App) {
+fn finished(job: &Job, generation: u64, cx: &mut App) {
     let Some(f) = job.with(|s| s.finished.clone()) else {
         return;
     };
     let nix = job.with(|s| matches!(s.request, Request::Nix { .. }));
+    let cargo_job = job.with(|s| matches!(s.request, Request::Cargo { .. }));
     let done = matches!(f.outcome, JobOutcome::Done { .. }) && !nix;
     let cargo = if done {
-        take_follow_up_cargo()
+        take_follow_up_cargo(generation)
     } else {
-        clear_follow_up_cargo();
+        clear_follow_up_cargo_for(generation);
         Vec::new()
     };
+    if cargo_job {
+        let owed = REFRESH_AFTER_CARGO.with(|flag| flag.replace(false));
+        // A Cargo job refreshes when it succeeds. After a system job it
+        // also refreshes if Cargo fails, so the system list is not stale.
+        if (owed || done)
+            && let Some(m) = alive()
+        {
+            super::start_check(&m, None, cx);
+        }
+    }
     if let Some(m) = alive() {
         {
             let mut mb = m.borrow_mut();
@@ -186,23 +263,37 @@ fn finished(job: &Job, cx: &mut App) {
                 mb.nix.free();
             }
         }
-        if done && cargo.is_empty() {
+        if done && cargo.is_empty() && !cargo_job {
             super::start_check(&m, None, cx);
         }
         let open = m.borrow().open_panels > 0;
+        if !cargo.is_empty() {
+            // Cargo replaces this card. Keep the system restart warning
+            // through the Cargo job and after it finishes.
+            m.borrow_mut().held_restart = f.restart.clone();
+            REFRESH_AFTER_CARGO.with(|flag| flag.set(done));
+        }
         notify(&m, cx);
         if !cargo.is_empty()
             && let Err(e) = start(Request::Cargo { packages: cargo }, cx)
         {
             tracing::warn!("updates: cargo follow-up: {e}");
+            REFRESH_AFTER_CARGO.with(|flag| flag.set(false));
+            if done {
+                super::start_check(&m, None, cx);
+            }
         }
         if open {
             return;
         }
-    } else if !cargo.is_empty()
-        && let Err(e) = start(Request::Cargo { packages: cargo }, cx)
-    {
-        tracing::warn!("updates: cargo follow-up: {e}");
+    } else if !cargo.is_empty() {
+        match start(Request::Cargo { packages: cargo }, cx) {
+            Err(e) => {
+                tracing::warn!("updates: cargo follow-up: {e}");
+                REFRESH_AFTER_CARGO.with(|flag| flag.set(false));
+            }
+            Ok(()) => REFRESH_AFTER_CARGO.with(|flag| flag.set(done)),
+        }
     }
     let request = job.with(|s| s.request.clone());
     let (summary, body) = summary_text(&request, &f);
@@ -596,7 +687,29 @@ fn running_strip(
                 .into_any_element(),
         );
     }
-    let below = if log_open { vec![(log_box(m, palette, cx), LOG_H)] } else { Vec::new() };
+    let mut below: Vec<(AnyElement, f32)> = Vec::new();
+    let held = matches!(s.request, Request::Cargo { .. }).then(|| m.borrow().held_restart.clone()).flatten();
+    if let Some(reason) = held {
+        let warn = readable(palette.warning_amber, palette);
+        below.push((
+            div()
+                .h(px(BANNER_H))
+                .flex_none()
+                .px(px(BANNER_PAD_X_PX))
+                .rounded(px(crate::style::radius(super::PKG_BLOCK_RADIUS)))
+                .bg(warn.with_alpha(alpha(TINT_FILL, palette)).hsla())
+                .row()
+                .items_center()
+                .gap(px(INLINE_GAP_PX))
+                .child(icon("refresh", SMALL_ICON_PX, warn))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).child(tf("Restart to finish: {reason}", &[("reason", &reason)]))),
+            ),
+            BANNER_H,
+        ));
+    }
+    if log_open {
+        below.push((log_box(m, palette, cx), LOG_H));
+    }
     JobParts { strip, strip_h, below, footer, finished: None }
 }
 
@@ -668,7 +781,8 @@ fn finished_strip(
     let restart = f
         .restart
         .clone()
-        .filter(|_| !matches!(f.outcome, JobOutcome::Failed(_)));
+        .or_else(|| matches!(s.request, Request::Cargo { .. }).then(|| m.borrow().held_restart.clone()).flatten())
+        .filter(|_| !matches!(f.outcome, JobOutcome::Failed(_)) || matches!(s.request, Request::Cargo { .. }));
     if let Some(reason) = restart {
         let warn = readable(palette.warning_amber, palette);
         let banner = div()
@@ -1770,6 +1884,18 @@ mod tests {
         assert!(!nix_allowed(&model, NixAction::SwitchTo(4)));
         model.borrow_mut().nix.availability.as_mut().unwrap().generations = None;
         assert!(nix_allowed(&model, NixAction::SwitchTo(4)));
+    }
+
+    #[test]
+    fn a_cargo_follow_up_stays_with_the_job_that_queued_it() {
+        ACTIVE_GEN.with(|active| active.set(4));
+        set_follow_up_cargo(vec![mandara_services::updates::CargoTarget {
+            name: "ripgrep".into(),
+            options: Default::default(),
+        }]);
+        assert!(take_follow_up_cargo(3).is_empty());
+        assert_eq!(take_follow_up_cargo(4).len(), 1);
+        assert!(take_follow_up_cargo(4).is_empty());
     }
 
     #[test]

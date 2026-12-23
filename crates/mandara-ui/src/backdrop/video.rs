@@ -460,7 +460,8 @@ impl Clip {
         self.clock = Clock::default();
         self.idle_since = None;
         self.wake = None;
-        self.route = None;
+        // Keep the route so a settings change during the pause can clear a
+        // failed copy when the clip starts again.
     }
 }
 
@@ -523,10 +524,17 @@ impl Videos {
                     clip.release();
                 }
                 clip.idle_since = None;
+                if playback_changed(clip.route, video) {
+                    clip.copy_failed = false;
+                    clip.route = Some((video.codec, video.decode));
+                }
                 continue;
             }
             if clip.stream.is_some() && playback_changed(clip.route, video) {
                 clip.release();
+                clip.copy_failed = false;
+            }
+            if clip.stream.is_none() && playback_changed(clip.route, video) {
                 clip.copy_failed = false;
             }
             if clip.stream.is_none() {
