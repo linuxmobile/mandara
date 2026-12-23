@@ -580,6 +580,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Fetch opens from the launcher.** The Fetch entry in the launcher now opens the poster window; it used to ask for a panel Fetch does not have, so clicking it did nothing.
 - **The screenshot toolbar steps aside while you select over it.** While a drag's selection covers the toolbar, it hides so the area you're choosing stays visible, and it comes back when you let go.
 - **Picking a colour works with a panel open.** The eyedropper closes the panel at once (as the screenshot tool does) instead of waiting a fixed moment on its closing animation, so neither the frozen frame nor the picker sits under a panel that is still there.
 - **The dock menu matches the other context menus.** Its rows are grouped into the same tonal cards as the desktop menu, on the same glass surface instead of a flat fill.
@@ -764,6 +765,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Improved
 
+- **Fetch's poster moves.** The theme palette's dots are Material 3 Expressive shapes now, each running the library's loading transform a step after its neighbour, and the live figures count up to every new sample instead of jumping straight to it.
 - **Menus grow out of where you click.** The desktop context menu now blooms
   from the click point instead of fading in place, and its rows arrive one
   after another.

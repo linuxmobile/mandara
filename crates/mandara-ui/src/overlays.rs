@@ -298,6 +298,7 @@ fn plugin_line(id: &str) -> String {
     match id {
         "session" => "session menu open".into(),
         "wallpaper" => "wallpaper picker open".into(),
+        crate::plugins::fetch::ID => "fetch open".into(),
         crate::plugins::wallpaper_generator::ID => "studio wallpaper".into(),
         "quick-settings" => "sidebar open".into(),
         "keyboard-layout" | "workspaces" | "active-window" => format!("studio plugins/{id}"),
@@ -3305,6 +3306,13 @@ mod tests {
         // A web search is always offered last.
         let results = search("zzqx unlikely words", &[], &index);
         assert!(effect(&results[results.len() - 1..], "").starts_with("url: https://duckduckgo.com/?q=zzqx%20unlikely%20words"));
+    }
+
+    #[test]
+    fn launcher_entries_open_what_has_no_panel() {
+        // Fetch's bar item has no panel: its launcher entry must open the
+        // poster window, not ask for a panel that does not exist.
+        assert_eq!(plugin_line(crate::plugins::fetch::ID), "fetch open");
     }
 
     #[test]

@@ -147,13 +147,24 @@ const THEME_WORD_PX: f32 = 25.0;
 const THEME_W_PX: f32 = 240.0;
 /// Glyph advance of the all-caps theme name as a share of its size.
 const THEME_CHAR_W: f32 = 1.18;
-/// A palette dot's diameter (the sunny dots' shape box is a step larger,
-/// since a cookie's body sits inside its box).
-const DOT_PX: f32 = 11.0;
-/// See [`DOT_PX`].
-const DOT_SUNNY_PX: f32 = 18.0;
+/// A palette shape's box: the M3E shapes fill it, so every dot reads the
+/// same size whatever its outline.
+const DOT_PX: f32 = 18.0;
 /// The gap between palette dots.
 const DOT_GAP_PX: f32 = 8.0;
+/// Seconds one palette shape takes to become the next. The chain never
+/// rests, so the row is always in motion instead of ticking once a cycle.
+const DOT_MORPH_S: f32 = 0.9;
+/// Frames per second the palette morphs at (the loading indicator's rate:
+/// continuous at small sizes, and it drops to 4 fps in a background window).
+const DOT_FPS: f32 = 15.0;
+/// The shapes the palette dots cycle through: the M3E loading sequence, one
+/// step apart per dot, so the row ripples instead of pulsing as one.
+const DOT_SEQUENCE: [gpui_m3::ShapeName; 7] = gpui_m3::shapes::LOADING_SEQUENCE;
+/// The spring a live figure counts up with: critically damped, so a number
+/// never overshoots its value, at a pace that shows each integer of a small
+/// percentage instead of flashing from 0 to the sample.
+const COUNT_SPRING: gpui_m3::motion::Spring = gpui_m3::motion::Spring { stiffness: 200.0, damping_ratio: 1.0 };
 /// The footer actions' height: the oversized pill of the reference posters.
 const BUTTON_H_PX: f32 = 38.0;
 /// The footer actions' horizontal padding.
@@ -864,21 +875,31 @@ impl FetchView {
     }
 }
 
-/// A bare filled shape (the strip's decorative sunny, the palette dots):
-/// the shared core outline painted into its box, without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
-    div().relative().size(px(side)).flex_none().child(
-        canvas(
-            move |_, _, _| {},
-            move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
-            },
-        )
-        .absolute()
-        .inset_0(),
-    )
+/// One live figure counting up: from zero on its first paint, then from
+/// wherever the last sample left it, so a refresh reads as the numbers
+/// rolling instead of a jump.
+fn counted(id: impl Into<gpui::ElementId>, value: Option<f32>, window: &mut Window, cx: &mut App) -> Option<f32> {
+    let target = value?;
+    Some(gpui_m3::motion::animate_from(id, COUNT_SPRING, [0.0], [target], window, cx)[0])
+}
+
+/// One palette dot's shape at clock `t`: the M3E loading transform, each dot
+/// a step after its neighbour, so the row ripples instead of pulsing as one.
+/// The cosine ease hands each shape straight to the next: constant motion,
+/// with no dwell between steps.
+fn dot_morph(index: usize, t: f32) -> gpui_m3::Morph {
+    let step = t / DOT_MORPH_S + index as f32;
+    let turn = step as usize;
+    let progress = 0.5 - 0.5 * (std::f32::consts::PI * step.fract()).cos();
+    let count = DOT_SEQUENCE.len();
+    gpui_m3::Morph {
+        from: DOT_SEQUENCE[turn % count],
+        to: DOT_SEQUENCE[(turn + 1) % count],
+        t: progress,
+        // A quarter turn per morph, as the loading indicator adds.
+        rotation: (turn % 4) as f32 * std::f32::consts::FRAC_PI_2 + progress * std::f32::consts::FRAC_PI_2,
+        toward: None,
+    }
 }
 
 /// One giant numeral column: shape badge, mono label, black figure,
@@ -1108,17 +1129,23 @@ impl Render for FetchView {
         let cpu_sub = id.map(|i| i.cpu.clone()).unwrap_or_default();
         let gpu_sub = id.map(|i| i.gpu.clone()).unwrap_or_default();
         let mem_sub = format!("{} / {}", format_bytes(self.data.mem_used), format_bytes(self.data.mem_total));
+        let (cpu, mem, gpu) = (
+            counted("fetch-count-cpu", self.data.cpu, window, cx),
+            counted("fetch-count-memory", self.data.mem, window, cx),
+            counted("fetch-count-gpu", self.data.gpu, window, cx),
+        );
+        let percent = |v: Option<f32>| v.map(|v| percent_text(v).to_string());
         let numerals = div()
             .flex()
             .flex_wrap()
             .gap(px(SECTION_GAP_PX))
-            .child(numeral_col("cpu", BADGE_CPU, TURN_CPU, "CPU", self.data.cpu.map(|v| percent_text(v).to_string()), cpu_sub, &p, numeral_px, &f.mono, &f.display))
-            .child(numeral_col("memory", BADGE_MEMORY, TURN_MEMORY, "Memory", self.data.mem.map(|v| percent_text(v).to_string()), mem_sub, &p, numeral_px, &f.mono, &f.display))
-            .child(numeral_col("monitor", BADGE_GPU, TURN_GPU, "GPU", self.data.gpu.map(|v| percent_text(v).to_string()), gpu_sub, &p, numeral_px, &f.mono, &f.display));
+            .child(numeral_col("cpu", BADGE_CPU, TURN_CPU, "CPU", percent(cpu), cpu_sub, &p, numeral_px, &f.mono, &f.display))
+            .child(numeral_col("memory", BADGE_MEMORY, TURN_MEMORY, "Memory", percent(mem), mem_sub, &p, numeral_px, &f.mono, &f.display))
+            .child(numeral_col("monitor", BADGE_GPU, TURN_GPU, "GPU", percent(gpu), gpu_sub, &p, numeral_px, &f.mono, &f.display));
 
-        let strip = strip_section(&p, &self.data, &f.mono);
+        let strip = strip_section(&p, &self.data, &f.mono, window, cx);
 
-        let rows = rows_section(&p, id, scale_pct, &self.data, &f.mono);
+        let rows = rows_section(&p, id, scale_pct, &self.data, &f.mono, window, cx);
 
         let footer = div()
             .flex()
@@ -1177,10 +1204,12 @@ impl Render for FetchView {
 /// The full-bleed primary strip: the giant temperature, its statement
 /// pill, a cropped sunny shape, and the battery block. Absent when
 /// neither figure exists (a desktop without sensors shows no strip).
-fn strip_section(p: &MandaraPalette, data: &FetchData, mono: &gpui::SharedString) -> Option<Div> {
+fn strip_section(p: &MandaraPalette, data: &FetchData, mono: &gpui::SharedString, window: &mut Window, cx: &mut App) -> Option<Div> {
     if data.temp_c.is_none() && data.battery.is_none() {
         return None;
     }
+    let temp = counted("fetch-count-temp", data.temp_c, window, cx);
+    let battery = counted("fetch-count-battery", data.battery.map(|b| b.percent as f32), window, cx);
     let on_tint = p.on_primary.with_alpha(0.75);
     let temp_block = div().flex().flex_col().child(
         div()
@@ -1190,7 +1219,7 @@ fn strip_section(p: &MandaraPalette, data: &FetchData, mono: &gpui::SharedString
             .text_color(on_tint.hsla())
             .child(t("Temperature").to_uppercase()),
     );
-    let temp_block = match data.temp_c {
+    let temp_block = match temp {
         Some(temp) => temp_block.child(
             div()
                 .flex()
@@ -1247,7 +1276,7 @@ fn strip_section(p: &MandaraPalette, data: &FetchData, mono: &gpui::SharedString
                     .font_weight(FontWeight::BLACK)
                     .font_features(tabular_nums())
                     .text_color(p.on_primary.hsla())
-                    .child(format!("{}%", b.percent)),
+                    .child(format!("{}%", battery.unwrap_or(b.percent as f32).round() as i64)),
             )
             .child(
                 div()
@@ -1267,11 +1296,17 @@ fn strip_section(p: &MandaraPalette, data: &FetchData, mono: &gpui::SharedString
             .overflow_hidden()
             .rounded(px(STRIP_RADIUS_PX))
             .bg(p.primary.hsla())
-            .child(shape_div(
-                mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 },
-                STRIP_SUNNY_PX,
-                p.on_primary.with_alpha(STRIP_SUNNY_ALPHA),
-            ).absolute().right(px(-STRIP_SUNNY_BLEED_PX)).top(px(-STRIP_SUNNY_BLEED_PX)))
+            .child(
+                div()
+                    .absolute()
+                    .right(px(-STRIP_SUNNY_BLEED_PX))
+                    .top(px(-STRIP_SUNNY_BLEED_PX))
+                    .child(
+                        gpui_m3::Shape::new(gpui_m3::ShapeName::Sunny)
+                            .size(px(STRIP_SUNNY_PX))
+                            .color(p.on_primary.with_alpha(STRIP_SUNNY_ALPHA).hsla()),
+                    ),
+            )
             .child(
                 div()
                     .relative()
@@ -1310,7 +1345,7 @@ fn statement_pill(p: &MandaraPalette, gpu_temp: Option<f32>) -> Div {
 
 /// Identity cells (label over value, two columns) beside the theme
 /// block: the palette's name as the word, its eight colours as dots.
-fn rows_section(p: &MandaraPalette, id: Option<&Identity>, scale_pct: i64, data: &FetchData, mono: &gpui::SharedString) -> Div {
+fn rows_section(p: &MandaraPalette, id: Option<&Identity>, scale_pct: i64, data: &FetchData, mono: &gpui::SharedString, window: &mut Window, cx: &mut App) -> Div {
     let cell = |label: &'static str, value: String| {
         div()
             .w(px(ROW_CELL_W_PX))
@@ -1382,15 +1417,21 @@ fn rows_section(p: &MandaraPalette, id: Option<&Identity>, scale_pct: i64, data:
         p.success_emerald,
         p.warning_amber,
     ];
+    let clock = gpui_m3::motion::continuous_at(DOT_FPS, window, cx);
     let dot_row = dots.into_iter().enumerate().fold(
         div().flex().items_center().gap(px(DOT_GAP_PX)),
         |row, (i, c)| {
-            let dot = if i % 2 == 1 {
-                shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, DOT_SUNNY_PX, c).into_any_element()
-            } else {
-                div().size(px(DOT_PX)).rounded_full().bg(c.hsla()).flex_none().into_any_element()
-            };
-            row.child(dot)
+            let morph = dot_morph(i, clock);
+            row.child(
+                div().relative().size(px(DOT_PX)).flex_none().child(
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, _, window, _| morph.paint(bounds, c.hsla(), window),
+                    )
+                    .absolute()
+                    .inset_0(),
+                ),
+            )
         },
     );
     let theme_word = if p.name.is_empty() { t("Theme").to_string() } else { p.name.to_string().to_uppercase() };
@@ -1483,6 +1524,17 @@ mod tests {
         assert_eq!(uptime_clock(23_214), "06:26:54");
         assert_eq!(uptime_clock(3 * 3600 + 12 * 60), "03:12:00");
         assert_eq!(uptime_clock(90_061), "25:01:01");
+    }
+
+    #[test]
+    fn palette_shapes_ripple_through_the_loading_sequence() {
+        assert_eq!(dot_morph(0, 0.0).from, DOT_SEQUENCE[0]);
+        assert_eq!(dot_morph(1, 0.0).from, DOT_SEQUENCE[1], "neighbours are a step apart");
+        let start = dot_morph(0, 0.05).t;
+        let mid = dot_morph(0, DOT_MORPH_S * 0.6).t;
+        assert!(start < mid, "the morph advances with the clock: {start} → {mid}");
+        assert!(mid < 1.0, "the morph stays inside its step: {mid}");
+        assert_eq!(dot_morph(0, DOT_MORPH_S).rotation, std::f32::consts::FRAC_PI_2, "each step adds a quarter turn");
     }
 
     #[test]
