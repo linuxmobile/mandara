@@ -3246,8 +3246,9 @@ fn slices_jobs(list: JobList, selected: usize, drawn: &Drawn, shown: bool, reach
 /// (the thumbnail stands in for it until then).
 fn rays_jobs(list: JobList, selected: usize, near: usize, reach: isize, detail: (u32, u32)) -> Vec<Job> {
     let mut jobs = Vec::new();
-    list.around(&mut jobs, selected, 1, detail.0, detail.1);
-    list.around(&mut jobs, selected, reach, 0, 0);
+    // Every drawn ray gets the output-framed picture, not only the focus:
+    // a ray fits its own box, which zooms the wallpaper.
+    list.around(&mut jobs, selected, reach, detail.0, detail.1);
     list.around(&mut jobs, near, reach, 0, 0);
     if near == selected {
         jobs.push(list.job(selected, detail.0, detail.1));
@@ -3545,7 +3546,7 @@ impl PickerView {
                 let (x, y, w, h) = rays.frame(span);
                 let e = (1.0 - rel.abs()).clamp(0.0, 1.0);
                 let thumb = thumbs.get(path);
-                let detail = thumbs.get_at(path, bw, detail_job).filter(|_| e > 0.0);
+                let detail = thumbs.get_at(path, bw, detail_job);
                 for p in thumb.into_iter().chain(detail) {
                     self.retained.mark(p);
                 }
@@ -3583,7 +3584,11 @@ impl PickerView {
                     );
                 }
                 if thumb.is_some() || detail.is_some() {
-                    let (under, over) = crossfade(detail_drawn, e, alpha);
+                    // The output-framed picture is the whole picture once
+                    // drawn; the thumbnail only stands in before that (its
+                    // framing is not the output's, so blending the two
+                    // would show both).
+                    let (under, over) = if detail_drawn { (None, 1.0) } else { (Some(1.0), 0.0) };
                     let picture = div()
                         .absolute()
                         .left(px(x))
