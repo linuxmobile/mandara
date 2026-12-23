@@ -77,6 +77,9 @@ assets/plugins/breaks/icon.svg
 assets/plugins/brightness/cover.png
 assets/plugins/brightness/icon.png
 assets/plugins/brightness/icon.svg
+assets/plugins/bubble/cover.png
+assets/plugins/bubble/icon.png
+assets/plugins/bubble/icon.svg
 assets/plugins/ci/cover.png
 assets/plugins/ci/icon.png
 assets/plugins/ci/icon.svg

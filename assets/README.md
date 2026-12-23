@@ -28,7 +28,7 @@ so small lettering stays clean.
 
 ## Plugins
 
-The 88 artwork entries below cover 87 of Mandara’s 88 built-in plugins and the Moon phase example. Taskbar uses the pinned and running applications’ own icons. Each SVG has a 512-unit viewBox; each icon PNG is 256×256. Covers are 1600×900. Screenshot covers retain the supplied panel content and proportions; the other covers are illustrations.
+The 89 artwork entries below cover 88 of Mandara’s 89 built-in plugins and the Moon phase example. Taskbar uses the pinned and running applications’ own icons. Each SVG has a 512-unit viewBox; each icon PNG is 256×256. Covers are 1600×900. Screenshot covers retain the supplied panel content and proportions; the other covers are illustrations.
 
 | Preview                                                                                                                                                                                        | Files                                                                                                                                                                        | Notes                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -121,6 +121,7 @@ The 88 artwork entries below cover 87 of Mandara’s 88 built-in plugins and the
 | <img src="plugins/motion/icon.png" width="40" alt="Motion icon"> <img src="plugins/motion/cover.png" width="128" alt="Motion cover"> | **Motion** · [SVG](plugins/motion/icon.svg) · [256 PNG](plugins/motion/icon.png) · [Cover](plugins/motion/cover.png) | Corniche · illustration |
 | <img src="plugins/date-time/icon.png" width="40" alt="Date, time & location icon"> <img src="plugins/date-time/cover.png" width="128" alt="Date, time & location cover"> | **Date, time & location** · [SVG](plugins/date-time/icon.svg) · [256 PNG](plugins/date-time/icon.png) · [Cover](plugins/date-time/cover.png) | Twilight · illustration |
 | <img src="plugins/shortcuts/icon.png" width="40" alt="Keyboard shortcuts icon"> <img src="plugins/shortcuts/cover.png" width="128" alt="Keyboard shortcuts cover"> | **Keyboard shortcuts** · [SVG](plugins/shortcuts/icon.svg) · [256 PNG](plugins/shortcuts/icon.png) · [Cover](plugins/shortcuts/cover.png) | Obsidian · illustration |
+| <img src="plugins/bubble/icon.png" width="40" alt="Bubble chat icon"> <img src="plugins/bubble/cover.png" width="128" alt="Bubble chat cover"> | **Bubble chat** · [SVG](plugins/bubble/icon.svg) · [256 PNG](plugins/bubble/icon.png) · [Cover](plugins/bubble/cover.png) | Corniche · cream speech bubble with gold typing dots · illustration |
 ## Launcher alternatives
 
 Studio → Launcher → Button icon includes thirteen colour SVG alternatives.

@@ -140,6 +140,9 @@ fn sync(cx: &mut App) {
     if !is_on(super::tray::ID, cx) {
         super::tray::stop(cx);
     }
+    if !is_on(super::bubble::ID, cx) {
+        super::bubble::stop(cx);
+    }
     if !is_on(super::soundscapes::ID, cx) {
         super::soundscapes::stop();
     }
@@ -174,6 +177,7 @@ mod tests {
         "backups",
         "boot-look",
         "breaks",
+        "bubble",
         "ci",
         "color-picker",
         "containers",

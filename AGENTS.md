@@ -55,7 +55,7 @@ Zed's GPU-accelerated UI framework.
   previews live, and Studio's CPU and memory never count against the
   shell's.
 - **Everything is a plugin.** Bar items, panels and sidebar cards are
-  plugins: 88 built-in plugins compiled into the shell, and third-party ones
+  plugins: 89 built-in plugins compiled into the shell, and third-party ones
   written in Rust, compiled to WebAssembly and run sandboxed.
 - **Ready-made desktops.** Studio offers 19 bar presets and 19 Looks, with
   light and dark palettes and live settings across 33 pages.
@@ -87,7 +87,8 @@ Zed's GPU-accelerated UI framework.
 | `crates/mandara-version` | Build identity: component versions, content hashes, git revision, source fingerprint. |
 | `vendor/gpui_wgpu` | GPUI's wgpu renderer, vendored with Mandara's patches (GPU memory, fonts, colour emoji, Vulkan first, rounded clipping). Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_wgpu/MANDARA-PATCHES.md) and marked `Mandara patch` in the source. |
 | `vendor/gpui_linux` | GPUI's Linux platform (Wayland client), vendored with Mandara's touchscreen patch: the seat's `wl_touch` feeds GPUI's own touch events. Every change is listed in [`MANDARA-PATCHES.md`](vendor/gpui_linux/MANDARA-PATCHES.md) and marked `Mandara patch` in the source. |
-| `vendor/gpui` | GPUI core, vendored for rounded content masks (a rounded element whose overflow is hidden or clipped clips its children to its rounded shape), for `.hover()` on elements without an `.id()` (upstream only repaints when something else re-renders the view), and with only the image decoders its `ImageFormat` names ([`MANDARA-PATCHES.md`](vendor/gpui/MANDARA-PATCHES.md)). |
+| `vendor/gpui` | GPUI core, vendored for rounded content masks (a rounded element whose overflow is hidden or clipped clips its children to its rounded shape), for `.hover()` on elements without an `.id()` (upstream only repaints when something else re-renders the view), for variable-font axis settings on text styles, and with only the image decoders its `ImageFormat` names ([`MANDARA-PATCHES.md`](vendor/gpui/MANDARA-PATCHES.md)). |
+| `vendor/cosmic-text` | cosmic-text, the shaping and layout engine under GPUI's text system, vendored with Mandara's variation-axis passthrough so width, optical size, grade, roundness, slant and font-specific axes reach shaping and rasterization ([`MANDARA-PATCHES.md`](vendor/cosmic-text/MANDARA-PATCHES.md)). |
 | `vendor/pure-onnx-ocr` | The PaddleOCR engine behind text recognition, vendored with an unchanged `src/` and a manifest that stops it turning on every codec of the `image` crate ([`MANDARA-PATCHES.md`](vendor/pure-onnx-ocr/MANDARA-PATCHES.md)). |
 | `xtask` | `cargo xtask`: versioning, fingerprinted builds, packaging, artwork, delta updates, the resource budget and the demo sandbox. |
 | `tools/mandara-delta` | The delta-update format and CLI, outside the workspace so plugin authors can `cargo install` it alone. |

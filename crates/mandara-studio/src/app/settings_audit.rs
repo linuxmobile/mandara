@@ -381,6 +381,7 @@ pub(super) fn changed_value(s: &Setting, current: &Value) -> Option<Value> {
             Some(Value::from(v))
         }
         Control::Choice(choices) => choices.iter().map(|(raw, _)| registry::choice_value(raw)).find(|v| v != current && !v.is_null()),
+        Control::Placement => crate::registry::PLACEMENTS.iter().find(|id| Some(**id) != current.as_str()).map(|id| Value::from(*id)),
         Control::Text { .. } | Control::OptionalText { .. } | Control::Font { .. } => Some(Value::from(format!("{}-audit", current.as_str().unwrap_or("x")))),
         Control::List { .. } => Some(Value::from(vec!["audit.example"])),
         Control::Time => Some(Value::from(if current.as_str() == Some("06:15") { "06:45" } else { "06:15" })),

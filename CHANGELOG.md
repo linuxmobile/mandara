@@ -11,6 +11,8 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **Every variable-font axis.** Text can now be drawn at any axis of a variable font, not just weight: width, optical size, grade, roundness, slant and font-specific axes, with the same fallbacks and per-style caching as before. Bubble chat's font settings use it.
+- **Bubble chat.** A new opt-in plugin shows what you type in floating Material 3 Expressive chat bubbles. Super+Shift+B gives the bubble the keyboard without moving it from your window, and Escape or the same shortcut gives it back, with an OSD saying which. The font (Google Sans Flex's weight, slant, size and OpenType features), corner radius, opacity, width, position and display duration are settings in Studio. `mandara msg bubble toggle|show|preview|hide|focus|unfocus|clear|send|status` drives it too.
 - **Material 3 Expressive color.** The palette generator now follows the full Material color system: all ten scheme styles, the complete role set (including the 2026 dim accents) for the Material widgets, and three contrast levels (Standard, Medium and High) in Studio. A theme's old high-contrast toggle is read as High.
 - **Dux Icons, built in.** Your icon theme is now generated from your
   palette inside Mandara: apps sit on Material tiles, folders and file types

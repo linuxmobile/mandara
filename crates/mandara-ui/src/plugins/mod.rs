@@ -89,6 +89,7 @@ pub mod share;
 pub mod keybinds;
 pub mod progress;
 pub mod breaks;
+pub mod bubble;
 pub mod presentation;
 pub mod feeds;
 pub mod reddit;
@@ -247,6 +248,7 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     keybinds::register(registry);
     progress::register(registry);
     breaks::register(registry);
+    bubble::register(registry);
     presentation::register(registry);
     // Third-party / development plugins from the plugin directories.
     external::register(registry);

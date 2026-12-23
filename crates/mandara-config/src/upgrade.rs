@@ -65,8 +65,9 @@ pub const PLUGIN_DEFAULTS_VERSION: u32 = 1;
 /// The `[integrations]` defaults this build ships.
 pub const INTEGRATIONS_VERSION: u32 = 1;
 /// The key defaults this build ships: 1 added the hardware keys, 2 Alt+V
-/// for the clipboard and the Print keys for screenshots.
-pub const KEYBIND_DEFAULTS_VERSION: u32 = 2;
+/// for the clipboard and the Print keys for screenshots, 3 Super+Shift+B
+/// for the bubble chat.
+pub const KEYBIND_DEFAULTS_VERSION: u32 = 3;
 /// The window-rule defaults this build ships: 1 floats the Fetch poster
 /// window (`org.mandara.fetch`), as Studio has always floated.
 pub const WINDOW_RULES_VERSION: u32 = 1;

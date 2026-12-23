@@ -44,6 +44,10 @@ pub fn derived_metas() -> Vec<SettingMeta> {
                     meta.kind = "value-enum".into();
                     meta.values = choices.iter().map(|(value, _)| serde_json::from_str(value).unwrap_or_else(|_| serde_json::Value::from(*value))).collect();
                 }
+                Control::Placement => {
+                    meta.kind = "value-enum".into();
+                    meta.values = crate::registry::PLACEMENTS.iter().map(|value| serde_json::Value::from(*value)).collect();
+                }
                 Control::Text { .. }
                 | Control::OptionalText { .. }
                 | Control::Icon

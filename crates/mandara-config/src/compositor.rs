@@ -1141,6 +1141,8 @@ pub fn default_keybinds() -> Vec<Keybind> {
         Keybind::new(&["super"], "space", M("launcher toggle".into())),
         Keybind::new(&["super", "alt"], "space", M("launcher toggle".into())),
         Keybind::new(&["super"], "b", M("sidebar toggle".into())),
+        // Bubble chat: the typing overlay's focus / unfocus key.
+        Keybind::new(&["super", "shift"], "b", M("bubble focus".into())),
         Keybind::new(&["super", "shift"], "e", M("session menu toggle".into())),
         Keybind::new(&["ctrl", "alt"], "Delete", M("session menu toggle".into())),
         Keybind::new(&["super", "shift"], "s", M("screenshot region".into())),
@@ -1191,6 +1193,7 @@ pub fn added_keybinds() -> Vec<(u32, Keybind)> {
         (2, Keybind::new(&[], "Print", M("screenshot screen".into()))),
         (2, Keybind::new(&["ctrl"], "Print", M("screenshot region".into()))),
         (2, Keybind::new(&["alt"], "Print", M("screenshot window".into()))),
+        (3, Keybind::new(&["super", "shift"], "b", M("bubble focus".into()))),
     ]
 }
 

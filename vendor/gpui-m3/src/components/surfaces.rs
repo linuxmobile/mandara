@@ -1443,6 +1443,8 @@ pub struct Bubble {
     kind: BubbleKind,
     max_width: Length,
     padding: (Pixels, Pixels),
+    radius: Option<Pixels>,
+    background: Option<Hsla>,
     entrance: Option<(ElementId, f32)>,
     children: Vec<AnyElement>,
 }
@@ -1458,9 +1460,25 @@ impl Bubble {
             kind,
             max_width: px(420.).into(),
             padding: (px(14.), px(10.)),
+            radius: None,
+            background: None,
             entrance: None,
             children: Vec::new(),
         }
+    }
+
+    /// Corner radius of the rounded corners (20 px by default); the tail
+    /// corner keeps its own tight radius.
+    pub fn radius(mut self, radius: Pixels) -> Self {
+        self.radius = Some(radius);
+        self
+    }
+
+    /// Background override, e.g. a translucent container; the text keeps its
+    /// kind's color.
+    pub fn bg(mut self, background: Hsla) -> Self {
+        self.background = Some(background);
+        self
     }
 
     /// Maximum width (420 px by default).
@@ -1498,19 +1516,12 @@ impl ParentElement for Bubble {
 impl RenderOnce for Bubble {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let s = *Theme::of(cx);
-        let (bg, fg, r) = match self.kind {
-            BubbleKind::User => (
-                s.primary_container,
-                s.on_primary_container,
-                [20., 20., 4., 20.],
-            ),
-            BubbleKind::Notice => (
-                s.tertiary_container,
-                s.on_tertiary_container,
-                [4., 20., 20., 20.],
-            ),
-            BubbleKind::Error => (s.tertiary_container, s.error, [4., 20., 20., 20.]),
+        let (bg, fg) = match self.kind {
+            BubbleKind::User => (s.primary_container, s.on_primary_container),
+            BubbleKind::Notice => (s.tertiary_container, s.on_tertiary_container),
+            BubbleKind::Error => (s.tertiary_container, s.error),
         };
+        let bg = self.background.unwrap_or(bg);
         // GPUI cannot scale an element, so the entrance rounds every corner fully, fades in and
         // slides 8 px from the tail side while the spring settles.
         let p = match &self.entrance {
@@ -1519,7 +1530,13 @@ impl RenderOnce for Bubble {
             }
             None => 1.,
         };
-        let r = r.map(|corner| corner + (20. - corner) * (1. - p).clamp(0., 1.));
+        let round = self.radius.map(f32::from).unwrap_or(20.);
+        let tail = 4.;
+        let target = match self.kind {
+            BubbleKind::User => [round, round, tail, round],
+            BubbleKind::Notice | BubbleKind::Error => [tail, round, round, round],
+        };
+        let r = target.map(|corner| corner + (20. - corner) * (1. - p).clamp(0., 1.));
         let slide = (1. - p) * 8.;
         div()
             .relative()

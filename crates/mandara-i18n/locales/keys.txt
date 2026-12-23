@@ -295,6 +295,7 @@ A wave spreads from the pointer or the centre
 A website or feed address
 A wide rail of flower buttons and tiles inside a screen frame
 A work desk along the bottom: focus timer in the middle, tasks, notes and system load in zones of their own
+A zero with a slash (zero)
 A “Mandara” Kvantum theme in ~/.cache/mandara/themes/kvantum
 A “Mandara” color scheme in ~/.config/wezterm/colors
 A “Mandara” editor theme
@@ -378,6 +379,7 @@ Add a header to use text settings with this layout.
 Add a hook
 Add a layout to manage them here; the first one is the default.
 Add a layout: search “arabic”, “german”, “dvorak”…
+Add a line to the bubble chat
 Add a local vdir calendar folder (vdirsyncer / khal)
 Add a look from a file (checked strictly; nothing in it is run)
 Add a match
@@ -1060,6 +1062,10 @@ Brutalist soft
 Btrfs filesystem
 Btrfs scrub validates data and metadata
 Bubble
+Bubble chat
+Bubble chat · Font
+Bubble width
+Bubbles kept
 Buffer
 Bugs and ideas on GitHub
 Build
@@ -1487,6 +1493,7 @@ Clone or init one in your project folders
 Close
 Close delay
 Close shelves; their items can be restored until the cache limit evicts them (--empty: delete them now)
+Close the bubble chat
 Close the screenshot tool
 Close the screenshot tool · Esc
 Close the shortcuts cheatsheet
@@ -2113,6 +2120,7 @@ Display as
 Display brightness
 Display configuration isn't available
 Display controls are busy; try again in a moment
+Display duration
 Display font
 Display manager
 Display name
@@ -2121,6 +2129,7 @@ Displays
 Dissolve
 Distance from the edge
 Distance from the middle to the items; it grows on its own when many items need room
+Distance from the screen edge
 Distance from the screen edge (floating styles and the floating frame)
 Distant coast
 Distro logo
@@ -2314,6 +2323,8 @@ Empty Trash
 Empty Trash? {n} items are deleted forever — click again
 Empty Trash…
 Empty bar space clicks through to windows
+Empty the bubble chat
+Empty the bubbles
 Empty the shelf
 Empty uses the provider's local address; an existing Ollama address is preserved
 Empty uses this computer's name
@@ -2423,6 +2434,7 @@ Every display is off
 Every display that can dim, with its brightness in percent
 Every edit in Studio, newest first. Undo one, or go back to before it.
 Every entry's name beside its icon, or a narrow icon-only column
+Every figure the same width (tnum)
 Every folder Mandara found, with what it made of it: start here when a plugin doesn't show up.
 Every keyboard shortcut, Mandara's and your compositor's, in one searchable sheet
 Every monitor
@@ -2497,6 +2509,7 @@ Expressive
 Expressive springs may overshoot; Standard stays calm with no visible bounce (colour and fades are the same in both)
 Expressive: the whole screen framed, round buttons, a scalloped rail and a minimal clock.
 Extend
+Extended features
 External brightness
 External monitor brightness is off
 External monitor brightness is off (Studio → Displays)
@@ -2715,6 +2728,7 @@ Flush with the edge
 Flush with the screen edge, or floating clear of the edges and the bar (sidebar and power dock)
 Focus
 Focus / cycle windows
+Focus / unfocus
 Focus a window (by id from `window list`)
 Focus and close windows
 Focus and cycle its windows, or minimize and restore
@@ -2725,6 +2739,7 @@ Focus session {count} done
 Focus the running window, or always start another instance. Shift+Enter or Ctrl+Enter always launches; desktop actions always launch
 Focus timer with breaks and session tracking
 Focus {direction}
+Focused
 Focused app
 Focused display
 Focused opacity
@@ -2772,6 +2787,7 @@ Follows which window has focus
 Follows your desktop
 Font
 Font families, size and weight, and syncing them to your apps
+Font size
 Fontconfig
 Fontconfig aliases are in place, though syncing other desktop targets failed: {error}
 Fontconfig aliases were updated, but font settings changed during authorization. Review the banner above to finish syncing.
@@ -2977,6 +2993,9 @@ Give the calendar address or folder
 Give the edge to the new setting
 Give the file's full path
 Give the item a name
+Give the keyboard back to your window, keeping the bubble on screen
+Give the keyboard to the bubble chat (opening it if needed), or give it back
+Give the keyboard to the bubble or back to your window
 Give the output you hear its own preset (own), or let it use the main one (shared)
 Give the preset a name
 Give the profile a name
@@ -3005,6 +3024,14 @@ Google
 Google Authenticator export codes aren't supported yet; export accounts one by one
 Google Calendar answered HTTP {code}
 Google Calendar did not answer for any calendar
+Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none
+Google Sans Flex's optical-size axis (opsz): larger sizes get finer details
+Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest
+Google Sans Flex's slant
+Google Sans Flex's slant axis (slnt), in degrees
+Google Sans Flex's weight axis
+Google Sans Flex's width axis (wdth): 100 is normal, below it is narrower
+Google Sans Flex, at this size
 Google answered something unreadable
 Google offered no calendars to read
 Google rejected the account's access token
@@ -3013,6 +3040,7 @@ Google sign-in finished without a refresh token; try connecting again
 Google's Material Design product sounds as a desktop theme
 Google, CalDAV, ICS subscriptions and local folders. Sign-in stays in your browser and your keyring; nothing secret is written to the config file.
 Grace period after the pointer leaves
+Grade
 Gradient angle
 Gradient group tabs
 Grain
@@ -3206,6 +3234,7 @@ How fast a long title scrolls in the bar (it stays still with reduced motion)
 How fast the dock slides in and out
 How folders and file types are drawn
 How images that don't match the screen are placed
+How long a bubble stays after its last change; the newest stays while you type
 How long a key is held before it repeats
 How long a panel's result message (stopped, copied, failed…) stays up
 How long a slideshow change takes
@@ -3256,6 +3285,7 @@ How often to look for updates while the chip is in the bar
 How often to re-render, in milliseconds (0 = only after events).
 How often transfer rates are measured
 How panels appear
+How round each bubble is
 How see-through the main menu's glass is
 How slideshow changes look: the desktop's transition or their own, with a length in ms
 How snappy magnification, press and bounce feel (Crisp is the default)
@@ -3547,6 +3577,7 @@ It runs the program directly with its arguments, never through a shell. Quote an
 It shows nothing: its bar item, panel, sidebar card, desktop widgets, Studio tabs and launcher results are all empty
 It's Mandara's {example} example, republished unchanged
 It's the unchanged plugin template (still named {name})
+Italic
 Item capsules
 Item inset
 Item padding
@@ -3573,6 +3604,7 @@ Jobs load on demand — one request
 Join
 Join a hidden network
 Join a saved network automatically, or not
+Join letter pairs like fi and fl; off also disables contextual alternates
 Join the bar
 Join the docker group (sudo usermod -aG docker $USER), then log out and back in
 Join the top bar and the side bars into one frame, or let them float apart
@@ -3789,6 +3821,7 @@ Level meter
 Libraries & fonts (shared files)
 LibreTranslate
 Lift
+Ligatures
 Light
 Light & dark
 Light / dark
@@ -3819,6 +3852,7 @@ Limited mode shows comments as one list, without scores or replies' structure
 Line
 Line colour
 Line density
+Line height
 Line thickness
 Line weight
 Line {line}
@@ -3964,6 +3998,7 @@ Long break every
 Long break length
 Longer copies aren't recorded
 Longer names end in an ellipsis
+Longer text wraps inside it
 Longer titles are cut short with an ellipsis
 Longitude
 Look
@@ -4334,6 +4369,7 @@ Month and weekday names: auto follows the interface, or a locale such as en_GB, 
 Monthly window
 Moon
 More
+More OpenType tags, comma-separated: frac, sups, subs, ordn, dlig, pnum, lnum… a leading - or a =0 turns one off
 More actions
 More like this
 More than one API key matches this server; save the key again
@@ -5007,6 +5043,7 @@ Obsidian
 Ocean
 Of all pending
 Of shell sounds only
+Of the bubble behind its text
 Of this limit
 Of today
 Off
@@ -5038,6 +5075,7 @@ Offline mode is on (Studio → Privacy)
 Offline mode, and what the privacy indicators watch and ignore
 Old cache files
 Old generations cleaned up
+Older ones fall off the top
 Oldest complete turns leave the in-memory transcript at this limit; AnythingLLM manages context on its server
 Oldest first
 Ollama
@@ -5088,6 +5126,7 @@ One line per result
 One lookup with the method above; IP lookups send your address to ipapi.co
 One note's full Markdown text
 One notification for what is new, at most every 30 minutes, and never while the panel is open
+One of Google Sans Flex's alternate styles (ss01, ss02, ss09)
 One of choices: plain strings or { value, label } tables
 One of your settings as JSON: the user's value, or the declared default.
 One outlined group with fine dividers; the chosen option is tinted
@@ -5182,6 +5221,8 @@ Open the annotation editor instead of saving at once
 Open the app
 Open the app picker over the dock to add apps by searching
 Open the app you want to exclude, then come back here
+Open the bubble chat focused, or close it
+Open the bubble chat with the keyboard
 Open the calendar
 Open the clock panel's calendar on a day or month
 Open the desktop's right-click menu at a point of a display (logical px)
@@ -5241,6 +5282,7 @@ Opt-in
 Opt-in: a fresh wallpaper every few hours. Missed runs never pile up; older files are cleaned up.
 Opt-in: push the Families above to fontconfig, GTK, Qt, KDE and browsers. Off restores what Mandara changed
 Optical drive
+Optical size
 Optimized blur
 Option
 Optional
@@ -6442,6 +6484,7 @@ Screen edge
 Screen edge the capture toolbar sits on
 Screen edge the dock sits on (a side bar's edge is taken: the dock moves to the bottom there)
 Screen frame
+Screen margin
 Screen power ✓
 Screen recorder
 Screen recording
@@ -6625,6 +6668,9 @@ Sessions
 Sessions appear here while OpenCode runs locally
 Sessions before a long break
 Set
+Set 1
+Set 2
+Set 9
 Set DHCP or a static address; DNS servers comma-separated (applies on reconnect)
 Set a layer's volume or the master volume (0–100)
 Set a password now
@@ -6798,6 +6844,7 @@ Show over fullscreen apps
 Show over fullscreen windows
 Show previews
 Show running apps
+Show sample bubbles without taking the keyboard
 Show seconds
 Show stopped containers
 Show suggested and recent apps in Dock
@@ -6835,6 +6882,7 @@ Shown while the theme is light; empty uses the main wallpaper
 Shows it for a few seconds without locking
 Shows on: {displays}
 Shows only while a player is loaded.
+Shows sample bubbles where they will appear, without taking the keyboard
 Shows the exact plan first: every file it changes and every command it runs
 Shows the most pressing of: an event soon, a low battery, unread notifications, what plays.
 Shows the new recording in your file manager
@@ -6914,6 +6962,7 @@ Slanted
 Slanted HUD
 Slash
 Slash commands
+Slashed zero
 Sleep
 Sleep after
 Sleep means
@@ -7007,6 +7056,7 @@ Space above and below each item's content
 Space between a floating bar and its panels
 Space between a panel's edge and its content (unset: none for the edge frame, a little for floating styles)
 Space between a separate side bar and the screen edge, and around the groups at its ends
+Space between lines, as a multiple of the font size
 Space between the items and the bar's long edges; larger turns items into tiles on the bar
 Space between the left bar's items and its long edges (unset: Item size)
 Space between the right bar's items and its long edges (unset: Item size)
@@ -7077,6 +7127,7 @@ Start the Docker or Podman service (for Podman: systemctl --user enable --now po
 Start the ambient mix
 Start the next phase automatically
 Start the usual station when Mandara starts
+Start typing…
 Start when sharing the screen
 Start where the last region was
 Start with a lowercase letter or an underscore
@@ -7191,6 +7242,7 @@ Studio → Plugins → CI status
 Studio → Plugins → OpenCode Go
 Style
 Styles
+Stylistic set
 Subfolder (optional)
 Subfolder · optional
 Subscribe in Feeds: {site}
@@ -7308,6 +7360,7 @@ Tabbed
 Tablet
 Tabs
 Tabs and buttons above the cards, or pinned at the bottom
+Tabular numbers
 Tag & layout studio
 Tag the repository
 Tag {id}
@@ -8031,6 +8084,7 @@ This is an old (type 1) AppImage, which Mandara can't read safely. Download a ne
 This is an older version ({new}) than the one installed ({old}).
 This is how the screen fades before locking
 This is not an OPML file
+This is the bubble by Mandara
 This is the running configuration
 This isn't NixOS
 This isn't a sound theme (no index.theme with sounds)
@@ -8339,6 +8393,7 @@ Type a database password in Mandara's dialog
 Type a natural language shell command…
 Type a word — the strip is what Enter does
 Type in the overview
+Type something to add
 Type the PIN for {device} (often 0000 or 1234, or shown on its screen).
 Type the app password first
 Type the program to run
@@ -8394,6 +8449,7 @@ Unexpected answer from the Qur'an service: {error}
 Unexpected argument {value}
 Unexpected reply from the engine: {error}
 Unexpected weather data: {error}
+Unfocused
 Unfocused opacity
 Unfocused window opacity
 Uninstall
@@ -8763,6 +8819,7 @@ Weekend
 Weekly budget
 Weekly window
 Weeks
+Weight
 Weight of bar text; items keep their own emphasis
 Weight of body text across the shell
 What Mandara can see
@@ -8799,6 +8856,7 @@ What the launcher shows for a query (apps, settings, commands, slash commands, s
 What the play button starts when no station is chosen yet
 What the record shortcut and `record start` capture
 What the shell uses, live
+What you type, in floating chat bubbles that keep the keyboard without taking it from your window
 What's in {version}
 What's new
 When
@@ -8832,6 +8890,7 @@ Where screen recordings go (empty: Videos/Recordings)
 Where screenshots are saved (empty: Pictures/Screenshots)
 Where settings come from
 Where the Beacon bar sits, as a share of the screen height from the top
+Where the bubbles sit on the screen
 Where the dock opens: on a screen side, or at the top or bottom center hanging from the bar there (one piece with it in the edge-frame styles), or from the screen edge where the bar isn't
 Where the launcher opens: in the middle of the screen or attached to the top / bottom edge at the left, middle or right (no argument: the current one)
 Where the middle group sits
@@ -8839,6 +8898,7 @@ Where the middle group sits along the edge
 Where the ring names its items
 Whether Mandara's pairing agent is registered with BlueZ
 Whether presentation mode is on, for how long, and what it will restore (JSON)
+Whether the bubble chat is open and focused, and its text (JSON)
 Whether the hotspot runs, and its network name
 Which AUR helper updates AUR packages, as you; its sudo asks through Mandara's password dialog. Automatic prefers paru, then yay
 Which app has focus, per day; needs the Screen time plugin. Stays on this computer
@@ -9675,6 +9735,7 @@ what to change
 what to do
 what to do (default: status)
 what to list
+what to show
 what went wrong
 where the wallpapers come from
 where to write (never overwritten)

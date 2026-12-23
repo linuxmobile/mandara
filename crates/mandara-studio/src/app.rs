@@ -118,7 +118,7 @@ mod wallgen_page;
 pub mod wallpaper_page;
 
 use crate::perf::{self, PerfMonitor};
-use crate::registry::{self, Control, Section, Setting};
+use crate::registry::{self, Control, PLACEMENTS, Section, Setting};
 use crate::text_field::TextField;
 use crate::tokens::*;
 
@@ -606,6 +606,36 @@ impl StudioView {
                 let current = choice_current(&value);
                 let options = self.choice_options(setting, choices, &current, cfg);
                 self.chip_choice(setting, options, &current, room, p, cx)
+            }
+            Control::Placement => {
+                let current = value.as_str().unwrap_or_default().to_string();
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(SPACE_4_PX))
+                    .children(PLACEMENTS.chunks(3).map(|row| {
+                        div()
+                            .row()
+                            .gap(px(SPACE_4_PX))
+                            .children(row.iter().map(|id| {
+                                let setting = setting.clone();
+                                let id = id.to_string();
+                                let on = id == current;
+                                div()
+                                    .id(SharedString::from(format!("place{}{}", setting.path, id)))
+                                    .size(px(DIM_30_PX))
+                                    .rounded(px(RADIUS_8_PX))
+                                    .cursor_pointer()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .when(on, |el| el.bg(p.primary.hsla()))
+                                    .when(!on, |el| el.bg(p.surface_container_high.hsla()))
+                                    .child(div().size(px(DIM_6_PX)).rounded_full().bg(if on { p.on_primary } else { p.on_surface_variant }.hsla()))
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.apply(&setting, Value::from(id.clone()), cx)))
+                            }))
+                    }))
+                    .into_any_element()
             }
             Control::RecorderBackends => self.recorder_backends_control(cfg, p, cx),
             Control::StashEdges => self.stash_edges_control(cfg, p, cx),

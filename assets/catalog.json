@@ -761,5 +761,13 @@
     "motif": "frame",
     "angle": 5,
     "panel": null
+  },
+  {
+    "id": "bubble",
+    "name": "Bubble chat",
+    "palette": "corniche",
+    "motif": "waves",
+    "angle": 6,
+    "panel": null
   }
 ]

@@ -373,6 +373,9 @@ pub enum Control {
     Command { button: &'static str, args: &'static [&'static str] },
     /// A list of strings, edited as comma-separated text.
     List { placeholder: &'static str },
+    /// A 3×3 placement (a corner, edge or the centre) edited as a grid of
+    /// nine cells; its values are [`PLACEMENTS`].
+    Placement,
     /// A font family from the searchable picker of installed fonts (any
     /// typed name is allowed too). `follows`: the setting an empty value
     /// falls back to (offered as "Default"); `None` = always set.
@@ -390,6 +393,9 @@ pub enum Control {
     /// values live under `/plugins/settings/stash/edge_*`).
     StashEdges,
 }
+
+/// The nine values a [`Control::Placement`] edits, in grid reading order.
+pub const PLACEMENTS: [&str; 9] = ["top-left", "top-center", "top-right", "middle-left", "center", "middle-right", "bottom-left", "bottom-center", "bottom-right"];
 
 impl Control {
     /// Whether the control edits a value (else it is a button or a status).
@@ -1428,6 +1434,46 @@ fn build() -> Vec<Setting> {
             Toggle,
             Value::from(true),
         ),
+        s(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/show", tk("Try it"), tk("Shows sample bubbles where they will appear, without taking the keyboard"), Command { button: tk("Preview"), args: &["bubble", "preview"] }),
+        s(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/focus", tk("Keyboard"), tk("Give the keyboard to the bubble or back to your window"), Command { button: tk("Focus / unfocus"), args: &["bubble", "focus"] }),
+        s(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/clear", tk("Clear"), tk("Empty the bubbles"), Command { button: tk("Clear"), args: &["bubble", "clear"] }),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/position", tk("Position"), tk("Where the bubbles sit on the screen"), Placement, Value::from("bottom-right")),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/margin", tk("Screen margin"), tk("Distance from the screen edge"), slider(0.0, 240.0, 4.0, " px"), Value::from(32)),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/max_width", tk("Bubble width"), tk("Longer text wraps inside it"), slider(180.0, 1400.0, 20.0, " px"), Value::from(560)),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/max_bubbles", tk("Bubbles kept"), tk("Older ones fall off the top"), slider(1.0, 20.0, 1.0, ""), Value::from(8)),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/opacity", tk("Opacity"), tk("Of the bubble behind its text"), slider(0.1, 1.0, 0.05, ""), Value::from(0.94)),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/corner_radius", tk("Corner radius"), tk("How round each bubble is"), slider(0.0, 40.0, 1.0, " px"), Value::from(18)),
+        sd(Plugins, tk("Bubble chat"), "/plugins/settings/bubble/display_seconds", tk("Display duration"), tk("How long a bubble stays after its last change; the newest stays while you type"), slider(0.5, 30.0, 0.5, " s"), Value::from(4)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/font_size", tk("Font size"), tk("Google Sans Flex, at this size"), slider(8.0, 48.0, 1.0, " px"), Value::from(17)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/font_weight", tk("Weight"), tk("Google Sans Flex's weight axis"), slider(100.0, 1000.0, 10.0, ""), Value::from(420)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/italic", tk("Italic"), tk("Google Sans Flex's slant"), Toggle, Value::from(false)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/line_height", tk("Line height"), tk("Space between lines, as a multiple of the font size"), slider(1.0, 2.0, 0.05, "×"), Value::from(1.35)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/tabular_numbers", tk("Tabular numbers"), tk("Every figure the same width (tnum)"), Toggle, Value::from(false)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/slashed_zero", tk("Slashed zero"), tk("A zero with a slash (zero)"), Toggle, Value::from(false)),
+        sd(
+            Plugins,
+            tk("Bubble chat · Font"),
+            "/plugins/settings/bubble/stylistic_set",
+            tk("Stylistic set"),
+            tk("One of Google Sans Flex's alternate styles (ss01, ss02, ss09)"),
+            Choice(const { &[("off", tk("Off")), ("ss01", tk("Set 1")), ("ss02", tk("Set 2")), ("ss09", tk("Set 9"))] }),
+            Value::from("off"),
+        ),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/ligatures", tk("Ligatures"), tk("Join letter pairs like fi and fl; off also disables contextual alternates"), Toggle, Value::from(true)),
+        sd(
+            Plugins,
+            tk("Bubble chat · Font"),
+            "/plugins/settings/bubble/features",
+            tk("Extended features"),
+            tk("More OpenType tags, comma-separated: frac, sups, subs, ordn, dlig, pnum, lnum… a leading - or a =0 turns one off"),
+            Text { placeholder: "frac, sups" },
+            Value::from(""),
+        ),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/width", tk("Width"), tk("Google Sans Flex's width axis (wdth): 100 is normal, below it is narrower"), slider(25.0, 151.0, 1.0, ""), Value::from(100)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/optical_size", tk("Optical size"), tk("Google Sans Flex's optical-size axis (opsz): larger sizes get finer details"), slider(1.0, 144.0, 1.0, ""), Value::from(18)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/grade", tk("Grade"), tk("Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none"), slider(-200.0, 200.0, 10.0, ""), Value::from(0)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/roundness", tk("Roundness"), tk("Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest"), slider(0.0, 100.0, 5.0, ""), Value::from(0)),
+        sd(Plugins, tk("Bubble chat · Font"), "/plugins/settings/bubble/slant", tk("Slant"), tk("Google Sans Flex's slant axis (slnt), in degrees"), slider(-10.0, 0.0, 0.5, "°"), Value::from(0)),
         sd(
             Plugins,
             tk("Presentation mode"),
