@@ -1143,6 +1143,9 @@ pub fn default_keybinds() -> Vec<Keybind> {
         Keybind::new(&["super"], "b", M("sidebar toggle".into())),
         // Bubble chat: the typing overlay's focus / unfocus key.
         Keybind::new(&["super", "shift"], "b", M("bubble focus".into())),
+        // Keystroke visualizer: show / hide. Super+Shift+K is a common
+        // window-manager bind, so this uses Super+Alt+K.
+        Keybind::new(&["super", "alt"], "k", M("keystroke toggle".into())),
         Keybind::new(&["super", "shift"], "e", M("session menu toggle".into())),
         Keybind::new(&["ctrl", "alt"], "Delete", M("session menu toggle".into())),
         Keybind::new(&["super", "shift"], "s", M("screenshot region".into())),
@@ -1194,6 +1197,8 @@ pub fn added_keybinds() -> Vec<(u32, Keybind)> {
         (2, Keybind::new(&["ctrl"], "Print", M("screenshot region".into()))),
         (2, Keybind::new(&["alt"], "Print", M("screenshot window".into()))),
         (3, Keybind::new(&["super", "shift"], "b", M("bubble focus".into()))),
+        (4, Keybind::new(&["super", "shift"], "k", M("keystroke toggle".into()))),
+        (5, Keybind::new(&["super", "alt"], "k", M("keystroke toggle".into()))),
     ]
 }
 

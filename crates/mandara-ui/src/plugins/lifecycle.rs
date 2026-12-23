@@ -143,6 +143,11 @@ fn sync(cx: &mut App) {
     if !is_on(super::bubble::ID, cx) {
         super::bubble::stop(cx);
     }
+    if is_on(super::keystroke::ID, cx) {
+        super::keystroke::start(cx);
+    } else {
+        super::keystroke::stop(cx);
+    }
     if !is_on(super::soundscapes::ID, cx) {
         super::soundscapes::stop();
     }
@@ -192,6 +197,7 @@ mod tests {
         "home-assistant",
         "icon-themes",
         "keybinds",
+        "keystroke",
         "local-ai",
         "mini-stats",
         "net-speed",

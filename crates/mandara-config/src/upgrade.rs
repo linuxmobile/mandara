@@ -66,8 +66,9 @@ pub const PLUGIN_DEFAULTS_VERSION: u32 = 1;
 pub const INTEGRATIONS_VERSION: u32 = 1;
 /// The key defaults this build ships: 1 added the hardware keys, 2 Alt+V
 /// for the clipboard and the Print keys for screenshots, 3 Super+Shift+B
-/// for the bubble chat.
-pub const KEYBIND_DEFAULTS_VERSION: u32 = 3;
+/// for the bubble chat, 4 Super+Shift+K for the keystroke visualizer (moved
+/// to Super+Alt+K in 5: window managers own Super+Shift+K).
+pub const KEYBIND_DEFAULTS_VERSION: u32 = 5;
 /// The window-rule defaults this build ships: 1 floats the Fetch poster
 /// window (`org.mandara.fetch`), as Studio has always floated.
 pub const WINDOW_RULES_VERSION: u32 = 1;
@@ -167,6 +168,13 @@ fn upgrade_keybinds(cfg: &mut ShellConfig) -> bool {
     let c = &mut cfg.compositor;
     if c.keybinds_version >= KEYBIND_DEFAULTS_VERSION {
         return false;
+    }
+    // Version 4's Super+Shift+K collided with a common window-manager bind;
+    // 5 moves it. Drop it when it is still the default, untouched.
+    if c.keybinds_version == 4 {
+        use crate::compositor::{BindAction, Keybind};
+        let old = Keybind::new(&["super", "shift"], "k", BindAction::Mandara("keystroke toggle".into()));
+        c.keybinds.retain(|bind| bind.chord() != old.chord() || bind.action != old.action);
     }
     let mut new = if c.keybinds_version < 1 { crate::compositor::hardware_keybinds() } else { Vec::new() };
     new.extend(crate::compositor::added_keybinds().into_iter().filter(|(since, _)| *since > c.keybinds_version).map(|(_, bind)| bind));
@@ -371,6 +379,19 @@ disabled = ["notes"]
         upgrade(&mut chosen);
         assert_eq!((chosen.lock.blur, chosen.lock.dim), (40.0, 0.35), "your own values stay");
         assert!(!upgrade(&mut cfg), "runs once");
+    }
+
+    #[test]
+    fn the_keystroke_bind_moves_off_super_shift_k() {
+        use crate::compositor::{BindAction, Keybind};
+        let old = Keybind::new(&["super", "shift"], "k", BindAction::Mandara("keystroke toggle".into()));
+        let mut cfg = ShellConfig::default();
+        cfg.compositor.keybinds = vec![old.clone()];
+        cfg.compositor.keybinds_version = 4;
+        assert!(upgrade(&mut cfg));
+        assert!(!cfg.compositor.keybinds.contains(&old), "the colliding bind is gone");
+        let new = Keybind::new(&["super", "alt"], "k", BindAction::Mandara("keystroke toggle".into()));
+        assert!(cfg.compositor.keybinds.contains(&new), "the new chord is added");
     }
 
     /// Issue #13: an install from before the media and brightness keys gets

@@ -387,6 +387,7 @@ apply to Ollama. IPC and the chat panel share one active reply.
 ```bash
 mandara msg keybinds toggle          # show, hide, list (every shortcut as JSON)
 mandara msg bubble toggle            # open/close; show, preview, hide, focus, unfocus, clear, send <text>, status
+mandara msg keystroke toggle         # show/hide; show, hide, preview, clear, status
 mandara msg breaks status            # now [short|long], skip, snooze [minutes], pause [minutes], resume
 mandara msg presentation toggle      # on, off, status
 mandara msg share clipboard          # text <text>, file <path>, screenshot, stop, status

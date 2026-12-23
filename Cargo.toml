@@ -108,6 +108,8 @@ wl-clipboard-rs = "0.9"
 # 0.8: the version GPUI's Linux platform (gpui_linux) links; 0.9 would be a
 # second copy of the bindings.
 xkbcommon = { version = "0.8", default-features = false }
+# Raw keyboard events for the keystroke visualizer (opt-in; reads /dev/input).
+evdev = "0.12"
 smallvec = { version = "1.16.4", features = ["union", "const_new"] }
 
 # Color science & imaging

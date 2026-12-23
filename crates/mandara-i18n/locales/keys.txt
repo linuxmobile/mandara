@@ -1539,6 +1539,7 @@ Colours, light and dark, shapes and app themes
 Column
 Columns
 Columns & outputs
+Combine held modifiers
 Comes back up
 Comic
 Comic burst
@@ -1576,6 +1577,7 @@ Completed ({count})
 Completed successfully
 Component missing
 Components
+Compose
 Compose project · {detail}
 Compositor
 Compositor (default: detected)
@@ -1847,6 +1849,7 @@ Critical notifications still pop up while do not disturb is on
 Critical only
 Critical · needs attention
 Ctrl
+Ctrl+A then Ctrl+B becomes Ctrl+A+B while Ctrl stays held
 Ctrl+Enter to send · Enter for a new line
 Ctrl+Shift
 Ctrl+V pastes
@@ -2266,6 +2269,7 @@ Each new one replaces the current wallpaper
 Each note is a Markdown file, each topic a folder in here — point it at a synced folder or an Obsidian vault (empty: Mandara's data folder)
 Each one is its own small surface, created only while it shows.
 Each preset sets the spring and how content enters; adjust either below
+Each press of the same key is its own cap; off counts them on one (×2)
 Each repair is safe: your compositor config only ever gets one include line, with a backup.
 Each sets the launcher's style, layout and placement together; change any setting below afterwards.
 Each shelf's view button switches between them
@@ -2325,6 +2329,8 @@ Empty Trash…
 Empty bar space clicks through to windows
 Empty the bubble chat
 Empty the bubbles
+Empty the key caps
+Empty the keystroke visualizer
 Empty the shelf
 Empty uses the provider's local address; an existing Ollama address is preserved
 Empty uses this computer's name
@@ -2436,6 +2442,7 @@ Every edit in Studio, newest first. Undo one, or go back to before it.
 Every entry's name beside its icon, or a narrow icon-only column
 Every figure the same width (tnum)
 Every folder Mandara found, with what it made of it: start here when a plugin doesn't show up.
+Every key you press, as key caps; reads your keyboards without grabbing them
 Every keyboard shortcut, Mandara's and your compositor's, in one searchable sheet
 Every monitor
 Every on-screen display kind and whether it is on
@@ -2751,6 +2758,7 @@ Focused workspace dim
 Fog
 Fog out there. Take it slow.
 Fold repeats
+Fold typed letters into one cap per word
 Folder
 Folder (empty for none)
 Folder (empty: Generated in your wallpaper folder)
@@ -3108,6 +3116,7 @@ Heavy and unhurried: surfaces glide in on a slant, content trailing like a sail
 Height
 Height in the center
 Height of each cell in the bar's task light
+Height of each key cap; its label scales with it
 Height on the screen
 Height when attached
 Helper
@@ -3136,6 +3145,7 @@ Hide on touch
 Hide other desktops' entries
 Hide steps
 Hide system accounts ({n})
+Hide the keystroke visualizer and empty it
 Hide when charged
 Hide when empty
 Hide when idle
@@ -3235,6 +3245,7 @@ How fast the dock slides in and out
 How folders and file types are drawn
 How images that don't match the screen are placed
 How long a bubble stays after its last change; the newest stays while you type
+How long a key cap stays after it is released
 How long a key is held before it repeats
 How long a panel's result message (stopped, copied, failed…) stays up
 How long a slideshow change takes
@@ -3258,6 +3269,7 @@ How many bars or dots the spectrum uses
 How many days ahead (default: the agenda length)
 How many entries of each kind the history holds
 How many folder levels below each one to look for repositories
+How many keys one combination holds when modifiers combine
 How many neighbours grow along
 How many notifications are waiting (never their content)
 How many of the first cities the bar chip shows (0 = just an icon)
@@ -3286,6 +3298,7 @@ How often to re-render, in milliseconds (0 = only after events).
 How often transfer rates are measured
 How panels appear
 How round each bubble is
+How round each key cap is
 How see-through the main menu's glass is
 How slideshow changes look: the desktop's transition or their own, with a length in ms
 How snappy magnification, press and bounce feel (Crisp is the default)
@@ -3437,6 +3450,7 @@ Inner padding
 Input
 Input device
 Ins
+Insert
 Inset the edge frame by the edge gap and side inset, with rounded ends; panels still pour out of it
 Inspecting
 Inspecting…
@@ -3699,6 +3713,7 @@ Kernel stays up
 Key
 Key bindings for Mandara and your compositor
 Key file…
+Key size
 Key {code}
 Keyboard
 Keyboard / mouse input
@@ -3721,6 +3736,9 @@ Keypad {key}
 Keyring
 Keyring prompter status; demo previews the unlock dialog; close cancels it
 Keyrings & passwords
+Keys kept
+Keystroke visualizer
+Keystroke visualizer · Font
 Kids
 Killed {name} ({pid})
 Kind
@@ -4000,6 +4018,7 @@ Longer copies aren't recorded
 Longer names end in an ellipsis
 Longer text wraps inside it
 Longer titles are cut short with an ellipsis
+Longer unified words split into another cap
 Longitude
 Look
 Look & Feel
@@ -4246,6 +4265,8 @@ Material You variant used for wallpaper themes
 Material You: a full tonal palette generated from the wallpaper, re-derived whenever it changes
 Material contrast level: Standard keeps the designed hierarchy, Medium widens separation, High reaches WCAG AAA (7:1)
 Max cities
+Max combined keys
+Max word length
 Maximize
 Maximize or restore a window
 Maximized to edges
@@ -5044,6 +5065,7 @@ Ocean
 Of all pending
 Of shell sounds only
 Of the bubble behind its text
+Of the key caps
 Of this limit
 Of today
 Off
@@ -5075,6 +5097,7 @@ Offline mode is on (Studio → Privacy)
 Offline mode, and what the privacy indicators watch and ignore
 Old cache files
 Old generations cleaned up
+Older ones fall off the start
 Older ones fall off the top
 Oldest complete turns leave the in-memory transcript at this limit; AnythingLLM manages context on its server
 Oldest first
@@ -5353,6 +5376,8 @@ Package: {package}
 Packages for the next boot
 Packaging badges
 Padding
+Page Down
+Page Up
 Page {page} of {pages}
 Pages
 Paint the mouse pointer into captures
@@ -5724,6 +5749,7 @@ Previous favourite station
 Previous track
 Previous window
 Primary
+Print Screen
 Print the live configuration
 Printing
 Prints and clears the per-view render statistics
@@ -6653,6 +6679,7 @@ Sensor {n}
 Sent to KeePassXC. It can't confirm the result without its Secret Service integration; if it's still locked, KeePassXC shows its own unlock screen.
 Sentence
 Separate buttons close together; the chosen one fills and rounds fully
+Separate repeated keys
 Separate side bars: a glass pill per group, one island, or a slab along the whole edge
 Separate up to 24 entity ids with spaces; empty shows the first available entities
 Separator style
@@ -6792,6 +6819,7 @@ Shortcuts restored.
 Shortcuts saved.
 Shorten the interval to five minutes while a limit is close to spent
 Show
+Show / hide
 Show / hide desktop widgets
 Show All Windows
 Show a badge on the chip when units have failed
@@ -6799,6 +6827,7 @@ Show a colour temperature for a few seconds (default 3, at most 10)
 Show a custom on-screen display (scripts, plugins)
 Show a filter in the clipboard panel (all, pinned, a kind or a collection), with an optional search
 Show a sample low or critical battery alert (nothing else happens)
+Show a sample of keys without reading the keyboard
 Show again
 Show all {count} apps
 Show an app under your own name (empty name restores it)
@@ -6839,6 +6868,7 @@ Show one topic (or all) in the card and panel
 Show only this tag / focus this workspace
 Show or hide every desktop widget at once (none is switched off)
 Show or hide one side bar
+Show or hide the keystroke visualizer
 Show or switch what a plugin's bar item shows: its icon or a live chip
 Show over fullscreen apps
 Show over fullscreen windows
@@ -6857,6 +6887,7 @@ Show the confirmation card for AppImages, Flatpaks and portable apps too (native
 Show the date
 Show the dock
 Show the hidden bar briefly when you change workspace or tag
+Show the keystroke visualizer
 Show the last app-theme export and any setup errors
 Show the minutes left next to the playing indicator
 Show the next slideshow wallpaper now
@@ -6883,6 +6914,7 @@ Shows it for a few seconds without locking
 Shows on: {displays}
 Shows only while a player is loaded.
 Shows sample bubbles where they will appear, without taking the keyboard
+Shows sample key caps where they will appear
 Shows the exact plan first: every file it changes and every command it runs
 Shows the most pressing of: an event soon, a low battery, unread notifications, what plays.
 Shows the new recording in your file manager
@@ -7296,6 +7328,7 @@ Switch on release
 Switch on the Screen time plugin to record your day
 Switch the interface language instantly
 Switch the login screen to {name}?
+Switch the overlay on or off
 Switch to
 Switch to a saved profile
 Switch to a theme preset (OKLCH crossfade)
@@ -8218,6 +8251,7 @@ Today's range next to the temperature
 Today's screen time per app
 Today's total
 Today's total, the last days and your top apps (needs the Screen time plugin)
+Toggle
 Toggle a home control or run a scene, script or button
 Toggle design
 Toggle floating
@@ -8452,6 +8486,7 @@ Unexpected weather data: {error}
 Unfocused
 Unfocused opacity
 Unfocused window opacity
+Unify words
 Uninstall
 Uninstall an app with its own package manager (system packages ask polkit); leftovers go to the Trash only with --purge-data
 Uninstall and clean up
@@ -8892,6 +8927,7 @@ Where settings come from
 Where the Beacon bar sits, as a share of the screen height from the top
 Where the bubbles sit on the screen
 Where the dock opens: on a screen side, or at the top or bottom center hanging from the bar there (one piece with it in the edge-frame styles), or from the screen edge where the bar isn't
+Where the key caps sit on the screen
 Where the launcher opens: in the middle of the screen or attached to the top / bottom edge at the left, middle or right (no argument: the current one)
 Where the middle group sits
 Where the middle group sits along the edge
@@ -8900,6 +8936,7 @@ Whether Mandara's pairing agent is registered with BlueZ
 Whether presentation mode is on, for how long, and what it will restore (JSON)
 Whether the bubble chat is open and focused, and its text (JSON)
 Whether the hotspot runs, and its network name
+Whether the visualizer is shown, its keyboards and entries (JSON)
 Which AUR helper updates AUR packages, as you; its sudo asks through Mandara's password dialog. Automatic prefers paru, then yay
 Which app has focus, per day; needs the Screen time plugin. Stays on this computer
 Which bootloader and splash this machine uses, where their files are, and the backups Boot look kept

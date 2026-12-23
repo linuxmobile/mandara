@@ -769,5 +769,13 @@
     "motif": "waves",
     "angle": 6,
     "panel": null
+  },
+  {
+    "id": "keystroke",
+    "name": "Keystroke visualizer",
+    "palette": "obsidian",
+    "motif": "keys",
+    "angle": -4,
+    "panel": null
   }
 ]

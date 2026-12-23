@@ -158,6 +158,9 @@ assets/plugins/keybinds/icon.svg
 assets/plugins/keyboard-layout/cover.png
 assets/plugins/keyboard-layout/icon.png
 assets/plugins/keyboard-layout/icon.svg
+assets/plugins/keystroke/cover.png
+assets/plugins/keystroke/icon.png
+assets/plugins/keystroke/icon.svg
 assets/plugins/language/cover.png
 assets/plugins/language/icon.png
 assets/plugins/language/icon.svg

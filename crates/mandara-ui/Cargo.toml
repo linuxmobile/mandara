@@ -62,6 +62,12 @@ resvg = { version = "0.46", default-features = false }
 # Feed picture cache file names (already linked by the services crate).
 sha2.workspace = true
 
+# Keystroke visualizer: raw keyboard events, translated with the session's
+# xkb layout (Linux-only, like evdev).
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev.workspace = true
+xkbcommon.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
 # tests/video_wallpaper.rs encodes its AV1 clip in pure Rust.

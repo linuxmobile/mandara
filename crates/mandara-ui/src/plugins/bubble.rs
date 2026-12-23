@@ -51,6 +51,8 @@ use mandara_theme::MandaraPalette;
 use serde_json::json;
 
 use super::fn_view;
+use super::placement::Position;
+use super::font_settings::{ITALIC_SLANT, OPTICAL_FONT_DEFAULT, StylisticSet, WIDTH_FONT_DEFAULT, parse_features};
 use crate::fonts::GOOGLE_SANS_FLEX;
 use crate::icons::icon;
 use crate::state::config;
@@ -94,94 +96,13 @@ const ROUNDNESS_DEFAULT: f64 = 0.0;
 const ROUNDNESS_RANGE: (f64, f64) = (0.0, 100.0);
 const SLANT_DEFAULT: f64 = 0.0;
 const SLANT_RANGE: (f64, f64) = (-10.0, 0.0);
-/// The slant the Italic switch asks for (Google Sans Flex's `slnt` limit).
-const ITALIC_SLANT: f64 = -10.0;
 /// Share of the opacity the typing pulse starts at.
 const PULSE_FROM: f32 = 0.6;
-/// Google Sans Flex's own defaults: axes left there are not sent, so most
-/// text keeps the shared font instance.
-const WIDTH_FONT_DEFAULT: f64 = 100.0;
-const OPTICAL_FONT_DEFAULT: f64 = 18.0;
 
 /// Bubble padding around its text, as shares of the font size.
 const PAD_X_SHARE: f32 = 0.72;
 const PAD_Y_SHARE: f32 = 0.42;
 const STACK_GAP_PX: f32 = 6.0;
-
-/// Where the stack sits on the output.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-pub enum Position {
-    TopLeft,
-    TopCenter,
-    TopRight,
-    MiddleLeft,
-    Center,
-    MiddleRight,
-    BottomLeft,
-    BottomCenter,
-    #[default]
-    BottomRight,
-}
-
-impl Position {
-    pub const ALL: [Position; 9] =
-        [Position::TopLeft, Position::TopCenter, Position::TopRight, Position::MiddleLeft, Position::Center, Position::MiddleRight, Position::BottomLeft, Position::BottomCenter, Position::BottomRight];
-
-    pub fn id(self) -> &'static str {
-        match self {
-            Position::TopLeft => "top-left",
-            Position::TopCenter => "top-center",
-            Position::TopRight => "top-right",
-            Position::MiddleLeft => "middle-left",
-            Position::Center => "center",
-            Position::MiddleRight => "middle-right",
-            Position::BottomLeft => "bottom-left",
-            Position::BottomCenter => "bottom-center",
-            Position::BottomRight => "bottom-right",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|p| p.id() == id)
-    }
-}
-
-/// The stylistic set a bubble may turn on: Google Sans Flex's `ss01`,
-/// `ss02` and `ss09`.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-pub enum StylisticSet {
-    #[default]
-    Off,
-    Ss01,
-    Ss02,
-    Ss09,
-}
-
-impl StylisticSet {
-    pub const ALL: [StylisticSet; 4] = [StylisticSet::Off, StylisticSet::Ss01, StylisticSet::Ss02, StylisticSet::Ss09];
-
-    pub fn id(self) -> &'static str {
-        match self {
-            StylisticSet::Off => "off",
-            StylisticSet::Ss01 => "ss01",
-            StylisticSet::Ss02 => "ss02",
-            StylisticSet::Ss09 => "ss09",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Self {
-        Self::ALL.into_iter().find(|s| s.id() == id).unwrap_or_default()
-    }
-
-    pub fn feature(self) -> Option<(&'static str, u32)> {
-        match self {
-            StylisticSet::Off => None,
-            StylisticSet::Ss01 => Some(("ss01", 1)),
-            StylisticSet::Ss02 => Some(("ss02", 1)),
-            StylisticSet::Ss09 => Some(("ss09", 1)),
-        }
-    }
-}
 
 /// The bubble's settings, read from `[plugins.settings.bubble]` and clamped.
 #[derive(Clone, Debug, PartialEq)]
@@ -315,28 +236,6 @@ impl Settings {
         }
         FontVariations::new(list)
     }
-}
-
-/// OpenType tags typed in the extended features setting: `frac`, `-dlig`,
-/// `ss03=2`, separated by commas or spaces.
-fn parse_features(text: &str) -> Vec<(String, u32)> {
-    text.split([',', ' '])
-        .filter_map(|part| {
-            let part = part.trim();
-            if part.is_empty() {
-                return None;
-            }
-            let (name, value) = match part.split_once('=') {
-                Some((name, value)) => (name.trim(), value.trim().parse().ok()?),
-                None => match part.strip_prefix('-') {
-                    Some(name) => (name, 0),
-                    None => (part, 1),
-                },
-            };
-            let name = name.trim_start_matches('+');
-            (name.len() == 4 && name.chars().all(|c| c.is_ascii_alphanumeric())).then(|| (name.to_string(), value))
-        })
-        .collect()
 }
 
 fn settings(cfg: &ShellConfig) -> Settings {
@@ -758,7 +657,7 @@ impl Render for BubbleView {
             Position::BottomCenter => root.justify_end().items_center(),
             Position::BottomRight => root.justify_end().items_end(),
         };
-        let left = matches!(position, Position::TopLeft | Position::MiddleLeft | Position::BottomLeft);
+        let left = position.left();
         let lines: Vec<(String, usize, u64)> = visible.into_iter().map(|line| (line.text.clone(), line.text.len(), line.serial)).collect();
         let count = lines.len();
         // The newest bubble's text springs back in after each key, so typing
@@ -1099,20 +998,6 @@ mod tests {
         assert_eq!(s.opacity, OPACITY_RANGE.1);
         assert_eq!(s.font_size, FONT_SIZE_RANGE.1);
         assert_eq!(s.position(), Position::BottomRight, "an unknown position falls back");
-    }
-
-    #[test]
-    fn every_position_round_trips() {
-        for position in Position::ALL {
-            assert_eq!(Position::from_id(position.id()), Some(position));
-        }
-    }
-
-    #[test]
-    fn extra_feature_tags_parse() {
-        let expected: Vec<(String, u32)> = vec![("frac".into(), 1), ("sups".into(), 1), ("dlig".into(), 0), ("ss03".into(), 2), ("ordn".into(), 1)];
-        assert_eq!(parse_features("frac, sups -dlig ss03=2 no +ordn"), expected);
-        assert!(parse_features("").is_empty());
     }
 
     #[test]

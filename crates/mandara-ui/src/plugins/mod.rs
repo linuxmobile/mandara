@@ -37,7 +37,9 @@ pub mod network;
 pub mod notes;
 pub mod notifications;
 pub mod panel_fx;
+mod placement;
 pub mod pomodoro;
+mod font_settings;
 pub mod privacy;
 pub mod processes;
 pub mod quick_settings;
@@ -90,6 +92,7 @@ pub mod keybinds;
 pub mod progress;
 pub mod breaks;
 pub mod bubble;
+pub mod keystroke;
 pub mod presentation;
 pub mod feeds;
 pub mod reddit;
@@ -249,6 +252,7 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     progress::register(registry);
     breaks::register(registry);
     bubble::register(registry);
+    keystroke::register(registry);
     presentation::register(registry);
     // Third-party / development plugins from the plugin directories.
     external::register(registry);
