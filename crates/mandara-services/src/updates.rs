@@ -531,6 +531,367 @@ fn vercmp(a: &str, b: &str) -> Option<std::cmp::Ordering> {
     out.trim().parse::<i32>().ok().map(|n| n.cmp(&0))
 }
 
+// ── Cargo installs ────────────────────────────────────────────────────────
+
+/// The cargo home: `$CARGO_HOME` (a relative path joins the current
+/// directory), else `~/.cargo`.
+pub fn cargo_home() -> Option<PathBuf> {
+    match std::env::var_os("CARGO_HOME") {
+        Some(dir) => {
+            let dir = PathBuf::from(dir);
+            Some(if dir.is_absolute() {
+                dir
+            } else {
+                std::env::current_dir().ok()?.join(dir)
+            })
+        }
+        None => std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cargo")),
+    }
+}
+
+/// The file `cargo install` keeps its records in (`$CARGO_HOME/.crates2.json`).
+pub fn crates2_path() -> Option<PathBuf> {
+    cargo_home().map(|home| home.join(".crates2.json"))
+}
+
+/// `cargo install`'s record file: `{"installs":{"{name} {version}
+/// (registry+{url})":{…}}}`. Only crates.io registry installs have a version
+/// here to compare; a git, path or private-registry install has none, and a
+/// same-named crate from another registry is never merged. When a name appears
+/// twice, overlapping binary sets keep the newer record; distinct binary sets
+/// are retained. Bounded by [`CARGO_MAX_INSTALLS`] accepted crates.io records.
+pub fn parse_crates2(text: &str) -> Result<Vec<InstalledCrate>, String> {
+    parse_crates2_inner(text, Some(CARGO_MAX_INSTALLS))
+}
+
+fn parse_crates2_inner(text: &str, max: Option<usize>) -> Result<Vec<InstalledCrate>, String> {
+    #[derive(Deserialize)]
+    struct File {
+        #[serde(default)]
+        installs: std::collections::BTreeMap<String, serde_json::Value>,
+    }
+    let file: File = serde_json::from_str(text).map_err(|e| {
+        tf(
+            "Could not read the cargo install list: {error}",
+            &[("error", &e)],
+        )
+    })?;
+    let mut out: Vec<InstalledCrate> = Vec::new();
+    let mut accepted = 0usize;
+    for (key, value) in file.installs {
+        let Some((head, source)) = key.rsplit_once(" (") else {
+            continue;
+        };
+        let registry = source.trim_end_matches(')');
+        if !CRATES_IO_REGISTRIES.contains(&registry) {
+            continue;
+        }
+        let Some((name, version)) = head.rsplit_once(' ') else {
+            continue;
+        };
+        let Ok(version) = semver::Version::parse(version) else {
+            continue;
+        };
+        if let Some(max) = max
+            && accepted == max
+        {
+            break;
+        }
+        accepted += 1;
+        let item = InstalledCrate {
+            name: name.to_string(),
+            version: version.to_string(),
+            options: recorded_options(&value),
+        };
+        let overlaps = |entry: &InstalledCrate| {
+            entry.name == name
+                && (entry.options.bins.is_empty()
+                    || item.options.bins.is_empty()
+                    || entry
+                        .options
+                        .bins
+                        .iter()
+                        .any(|b| item.options.bins.contains(b)))
+        };
+        if let Some(old) = out.iter_mut().find(|entry| overlaps(entry)) {
+            if semver::Version::parse(&old.version).is_ok_and(|o| version > o) {
+                let old_bins = old.options.bins.clone();
+                let new_bins = &item.options.bins;
+                let keep_old_bins: Vec<String> = if old_bins.is_empty() || new_bins.is_empty() {
+                    Vec::new()
+                } else {
+                    old_bins
+                        .into_iter()
+                        .filter(|b| !new_bins.contains(b))
+                        .collect()
+                };
+                if keep_old_bins.is_empty() {
+                    *old = item;
+                } else {
+                    let mut leftover = old.clone();
+                    leftover.options.bins = keep_old_bins;
+                    *old = item;
+                    out.push(leftover);
+                }
+            }
+        } else {
+            out.push(item);
+        }
+    }
+    out.sort_by(|a, b| (&a.name, &a.version).cmp(&(&b.name, &b.version)));
+    Ok(out)
+}
+
+/// The install options cargo records in a `.crates2.json` value.
+fn recorded_options(value: &serde_json::Value) -> CargoOptions {
+    let strings = |key: &str| -> Vec<String> {
+        value
+            .get(key)
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let flag = |key: &str| {
+        value
+            .get(key)
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false)
+    };
+    let text = |key: &str| {
+        value
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+    };
+    CargoOptions {
+        features: strings("features"),
+        all_features: flag("all_features"),
+        no_default_features: flag("no_default_features"),
+        bins: strings("bins"),
+        target: text("target"),
+        profile: text("profile"),
+    }
+}
+
+/// The crates.io sparse index path of `name`: 1 char `1/n`, 2 `2/n`,
+/// 3 `3/x/n`, 4 and more `xx/yy/n` (the registry's own layout; its names are
+/// ASCII).
+pub fn index_path(name: &str) -> Option<String> {
+    let name = name.to_ascii_lowercase();
+    if name.is_empty() || !name.is_ascii() {
+        return None;
+    }
+    Some(match name.len() {
+        1 => format!("1/{name}"),
+        2 => format!("2/{name}"),
+        3 => format!("3/{}/{name}", &name[..1]),
+        _ => format!("{}/{}/{name}", &name[..2], &name[2..4]),
+    })
+}
+
+/// One version line of a crate's sparse index entry.
+#[derive(Deserialize)]
+struct IndexVersion {
+    vers: String,
+    #[serde(default)]
+    yanked: bool,
+}
+
+/// The newest version a crate's sparse index offers: the highest non-yanked
+/// stable (non-pre-release) version, or `None` when the body lists none.
+pub fn parse_index_latest(text: &str) -> Option<semver::Version> {
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<IndexVersion>(line).ok())
+        .filter(|entry| !entry.yanked)
+        .filter_map(|entry| semver::Version::parse(&entry.vers).ok())
+        .filter(|version| version.pre.is_empty())
+        .max()
+}
+
+/// One crate's sparse index body: `Ok(Some(body))` when the registry answers,
+/// `Ok(None)` when the crate isn't on it (404), `Err` on a transport failure.
+fn fetch_index(agent: &ureq::Agent, name: &str) -> Result<Option<String>, ()> {
+    let Some(path) = index_path(name) else {
+        return Ok(None);
+    };
+    let url = format!("{CRATES_IO_INDEX}/{path}");
+    match agent
+        .get(&url)
+        .header(
+            "User-Agent",
+            concat!("mandara-shell/", env!("CARGO_PKG_VERSION")),
+        )
+        .call()
+    {
+        Ok(mut response) if response.status().is_success() => response
+            .body_mut()
+            .read_to_string()
+            .ok()
+            .map(Some)
+            .ok_or(()),
+        Ok(_) => Ok(None),
+        Err(ureq::Error::StatusCode(404)) => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
+/// A Cargo check and whether every crate on crates.io was actually read.
+struct CargoCheck {
+    packages: Vec<Package>,
+    partial: bool,
+}
+
+/// The cargo installs with a newer stable version on crates.io (blocking).
+/// A partial check is an error: an update started from it would report
+/// "up to date" for crates that were never checked.
+pub fn cargo_outdated() -> Result<Vec<Package>, String> {
+    cargo_outdated_from(crates2_path().as_deref(), true)
+}
+
+/// Cargo work for Update all. No install list means there is nothing to
+/// update, so a machine that never ran `cargo install` can still update
+/// the system and Flatpak. A list that exists and cannot be checked is
+/// still an error.
+pub fn cargo_outdated_for_all() -> Result<Vec<Package>, String> {
+    cargo_outdated_from(crates2_path().as_deref(), false)
+}
+
+fn cargo_outdated_from(path: Option<&Path>, required: bool) -> Result<Vec<Package>, String> {
+    if !required && path.is_none_or(|path| !path.is_file()) {
+        return Ok(Vec::new());
+    }
+    let check = cargo_check()?;
+    if check.partial {
+        return Err(t("crates.io could not be reached").to_string());
+    }
+    Ok(check.packages)
+}
+
+fn cargo_check() -> Result<CargoCheck, String> {
+    crate::offline::check()?;
+    let Some(path) = crates2_path() else {
+        return Err(t("No cargo home found (set CARGO_HOME)").to_string());
+    };
+    cargo_check_path(&path)
+}
+
+fn cargo_check_path(path: &Path) -> Result<CargoCheck, String> {
+    crate::offline::check()?;
+    let text = std::fs::read_to_string(path).map_err(|e| {
+        tf(
+            "Could not read the cargo install list: {error}",
+            &[("error", &e)],
+        )
+    })?;
+    let installed = parse_crates2(&text)?;
+    if installed.is_empty() {
+        return Ok(CargoCheck {
+            packages: Vec::new(),
+            partial: false,
+        });
+    }
+    let deadline = std::time::Instant::now() + CHECK_TIMEOUT;
+    let mut outdated = Vec::new();
+    let mut checked = 0usize;
+    let mut failed = 0usize;
+    for chunk in installed.chunks(CARGO_CONCURRENCY) {
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            failed += chunk.len();
+            continue;
+        }
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(remaining))
+            .build()
+            .into();
+        let handles: Vec<_> = chunk
+            .iter()
+            .map(|item| {
+                let agent = agent.clone();
+                let name = item.name.clone();
+                std::thread::spawn(move || fetch_index(&agent, &name))
+            })
+            .collect();
+        for (handle, installed_crate) in handles.into_iter().zip(chunk.iter()) {
+            let old = &installed_crate.version;
+            match handle.join() {
+                Ok(Ok(Some(body))) => {
+                    checked += 1;
+                    let Some(latest) = parse_index_latest(&body) else {
+                        continue;
+                    };
+                    let Ok(installed) = semver::Version::parse(old) else {
+                        continue;
+                    };
+                    if latest > installed {
+                        outdated.push(Package::cargo(
+                            &installed_crate.name,
+                            old,
+                            &latest.to_string(),
+                            installed_crate.options.clone(),
+                        ));
+                    }
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(())) | Err(_) => failed += 1,
+            }
+        }
+    }
+    if checked == 0 && failed > 0 {
+        return Err(t("crates.io could not be reached").to_string());
+    }
+    Ok(CargoCheck {
+        packages: outdated,
+        partial: failed > 0,
+    })
+}
+
+/// The binaries a crate still has recorded as installed, `None` when it
+/// is no longer installed: a cached report or a long-running check must not
+/// recreate a tool, or a binary, its owner removed.
+pub fn cargo_installed_bins(name: &str) -> Result<Option<Vec<String>>, String> {
+    let Some(path) = crates2_path() else {
+        return Ok(None);
+    };
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        tf(
+            "Could not read the cargo install list: {error}",
+            &[("error", &e)],
+        )
+    })?;
+    let installed = parse_crates2_inner(&text, None)?;
+    Ok(installed_bins(&installed, name))
+}
+
+fn installed_bins(installed: &[InstalledCrate], name: &str) -> Option<Vec<String>> {
+    let mut records = installed.iter().filter(|item| item.name == name).peekable();
+    records.peek()?;
+    Some(records.flat_map(|item| item.options.bins.iter().cloned()).collect())
+}
+
+/// A target of a cargo update: the crate name and its recorded options.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CargoTarget {
+    pub name: String,
+    #[serde(flatten)]
+    pub options: CargoOptions,
+}
+
+impl CargoTarget {
+    /// The target for one outdated crate as reported by a check.
+    pub fn from_package(package: &Package) -> Self {
+        Self {
+            name: package.name.clone(),
+            options: package.cargo.clone().unwrap_or_default(),
+        }
+    }
+}
+
 /// Checks every detected source (in parallel; blocking — call off the UI
 /// thread).
 pub fn check(opts: CheckOptions) -> CheckResult {
@@ -1105,6 +1466,20 @@ mod tests {
                 println!("  {} {} -> {}", p.name, p.old, p.new);
             }
         }
+    }
+
+    #[test]
+    fn update_all_treats_a_missing_cargo_list_as_no_work() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join(".crates2.json");
+        assert!(
+            cargo_outdated_from(Some(&missing), false)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(cargo_outdated_from(None, false).unwrap().is_empty());
+        std::fs::write(&missing, "not json").unwrap();
+        assert!(cargo_check_path(&missing).is_err());
     }
 
     #[test]
