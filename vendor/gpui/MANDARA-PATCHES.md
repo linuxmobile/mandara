@@ -442,3 +442,10 @@ bounds and output; the shaders skip the SDF when every radius is zero) and
 fixes a long-standing gap (the `ContentMask` doc comment always planned for
 "more complex shapes"). Upstreaming needs the Metal shaders and
 `gpui_apple`'s `ContentMask` literal updated the same way as `gpui_wgpu`'s.
+
+## 19. Variable-font axes (`style.rs`, `styled.rs`, `text_system.rs`, `text_system/font_variations.rs`)
+
+`Font` and `TextStyle` carry `FontVariations` (`wdth`, `opsz`, `GRAD`, `ROND`,
+`slnt`…) beside weight and style, with `.font_variations()` on `Styled`. The
+platform text system receives them per run; `gpui_wgpu` hands them to the
+patched cosmic-text and keeps them in its scaler coordinates.

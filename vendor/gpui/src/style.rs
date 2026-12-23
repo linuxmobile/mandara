@@ -7,7 +7,8 @@ use std::{
 use crate::{
     AbsoluteLength, App, Background, BackgroundTag, BorderStyle, Bounds, ContentMask, Corners,
     CornersRefinement, CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font,
-    FontFallbacks, FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point,
+    FontFallbacks, FontFeatures, FontStyle, FontVariations, FontWeight, GridLocation, Hsla,
+    Length, Pixels, Point,
     PointRefinement, Rgba, SharedString, Size, SizeRefinement, Styled, TextRun, Window, black, phi,
     point, px, quad, rems, size,
 };
@@ -445,6 +446,9 @@ pub struct TextStyle {
     /// The font features to use
     pub font_features: FontFeatures,
 
+    /// The variable-font axis settings to use
+    pub font_variations: FontVariations,
+
     /// The fallback fonts to use
     pub font_fallbacks: Option<FontFallbacks>,
 
@@ -489,6 +493,7 @@ impl Default for TextStyle {
             // todo(linux) make this configurable or choose better default
             font_family: ".SystemUIFont".into(),
             font_features: FontFeatures::default(),
+            font_variations: FontVariations::default(),
             font_fallbacks: None,
             font_size: rems(1.).into(),
             line_height: phi(),
@@ -544,6 +549,7 @@ impl TextStyle {
         Font {
             family: self.font_family.clone(),
             features: self.font_features.clone(),
+            variations: self.font_variations.clone(),
             fallbacks: self.font_fallbacks.clone(),
             weight: self.font_weight,
             style: self.font_style,
@@ -562,6 +568,7 @@ impl TextStyle {
             font: Font {
                 family: self.font_family.clone(),
                 features: self.font_features.clone(),
+                variations: self.font_variations.clone(),
                 fallbacks: self.font_fallbacks.clone(),
                 weight: self.font_weight,
                 style: self.font_style,

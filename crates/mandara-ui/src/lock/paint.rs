@@ -352,7 +352,7 @@ impl TextPainter {
 
     /// Whether face `id` has a glyph for `ch`.
     fn covers(&mut self, id: cosmic_text::fontdb::ID, ch: char) -> bool {
-        self.fonts.get_font(id, Weight::NORMAL).is_some_and(|font| font.as_swash().charmap().map(ch) != 0)
+        self.fonts.get_font(id, Weight::NORMAL, &cosmic_text::FontVariations::new()).is_some_and(|font| font.as_swash().charmap().map(ch) != 0)
     }
 
     /// The weight to ask `family` for: exact on a variable axis, else the
@@ -382,7 +382,7 @@ impl TextPainter {
         // any of the family's files to look for a weight axis.
         let exact = ids.iter().any(|(_, w)| *w == weight);
         let variable = !exact && ids.iter().any(|(id, _)| {
-            self.fonts.get_font(*id, Weight(weight)).is_some_and(|font| {
+            self.fonts.get_font(*id, Weight(weight), &cosmic_text::FontVariations::new()).is_some_and(|font| {
                 font.as_swash()
                     .variations()
                     .find_by_tag(u32::from_be_bytes(WGHT))
@@ -600,7 +600,7 @@ impl TextPainter {
             for glyph in run.glyphs {
                 let physical = glyph.physical((0.0, run.line_y), 1.0);
                 let ck = physical.cache_key;
-                let Some(handle) = fonts.get_font(ck.font_id, ck.font_weight) else { continue };
+                let Some(handle) = fonts.get_font(ck.font_id, ck.font_weight, &cosmic_text::FontVariations::new()) else { continue };
                 let face = handle.as_swash();
                 let variations = face.variations();
                 let mut settings: Vec<(swash::Tag, f32)> = Vec::with_capacity(2);
@@ -919,7 +919,7 @@ mod tests {
             !faces.is_empty()
                 && faces.iter().all(|(_, w)| *w < 800)
                 && faces.iter().all(|(id, w)| {
-                    painter.fonts.get_font(*id, Weight(*w)).is_some_and(|font| font.as_swash().variations().find_by_tag(u32::from_be_bytes(WGHT)).is_none() && font.as_swash().charmap().map('7') != 0)
+                    painter.fonts.get_font(*id, Weight(*w), &cosmic_text::FontVariations::new()).is_some_and(|font| font.as_swash().variations().find_by_tag(u32::from_be_bytes(WGHT)).is_none() && font.as_swash().charmap().map('7') != 0)
                 })
         });
         let Some(family) = pick else { return };
@@ -969,7 +969,7 @@ mod tests {
             let &(_, waw_x, waw_face, waw_glyph) = glyphs.iter().find(|g| g.0 == waw_at).expect("waw glyph");
             let face = painter.fonts.db().face(waw_face).expect("face").families[0].0.clone();
             assert_eq!(face, first, "{text}: و drawn with {face}");
-            let isolated = painter.fonts.get_font(waw_face, Weight::NORMAL).map(|f| f.as_swash().charmap().map('و'));
+            let isolated = painter.fonts.get_font(waw_face, Weight::NORMAL, &cosmic_text::FontVariations::new()).map(|f| f.as_swash().charmap().map('و'));
             assert_eq!(isolated, Some(waw_glyph), "{text}: و not in its isolated form");
             let span = |word: &str, from: usize| {
                 let start = text[from..].find(word).expect("word") + from;

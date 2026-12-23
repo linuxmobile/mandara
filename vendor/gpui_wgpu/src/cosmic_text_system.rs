@@ -2,7 +2,8 @@ use anyhow::{Context as _, Ok, Result};
 use collections::HashMap;
 use cosmic_text::{
     Attrs, AttrsList, Ellipsize, Family, Font as CosmicTextFont,
-    FontFeatures as CosmicFontFeatures, FontSystem, ShapeBuffer, ShapeLine, Stretch, Style, Weight,
+    FontFeatures as CosmicFontFeatures, FontSystem, FontVariations as CosmicFontVariations,
+    ShapeBuffer, ShapeLine, Stretch, Style, VariationTag as CosmicVariationTag, Weight,
 };
 use gpui::{
     Bounds, DevicePixels, FallbackFontClass, Font, FontFallbacks, FontFeatures, FontId,
@@ -84,6 +85,36 @@ fn roundness_axes() -> SmallVec<[(swash::Tag, f32); 1]> {
     axes
 }
 
+// Mandara patch 24: per-style variable-font axes (see MANDARA-PATCHES.md).
+
+/// The gpui axis list as cosmic-text variation settings.
+fn cosmic_variations(variations: &gpui::FontVariations) -> CosmicFontVariations {
+    let mut result = CosmicFontVariations::new();
+    for (tag, value) in variations.0.iter() {
+        if let Some(bytes) = <[u8; 4]>::try_from(tag.as_bytes()).ok() {
+            result.set(CosmicVariationTag::new(&bytes), *value);
+        }
+    }
+    result
+}
+
+/// Every axis a face is drawn with beyond its own defaults: the interface
+/// roundness, then the style's own axes (which win on a shared tag).
+fn variation_axes(variations: &gpui::FontVariations) -> SmallVec<[(swash::Tag, f32); 4]> {
+    let mut axes: SmallVec<[(swash::Tag, f32); 4]> = SmallVec::new();
+    for (tag, value) in roundness_axes() {
+        axes.push((tag, value));
+    }
+    for (tag, value) in variations.0.iter() {
+        if let Some(bytes) = <[u8; 4]>::try_from(tag.as_bytes()).ok() {
+            let tag = swash::Tag::from_be_bytes(bytes);
+            axes.retain(|(existing, _)| *existing != tag);
+            axes.push((tag, *value));
+        }
+    }
+    axes
+}
+
 /// Normalized variation coordinates for `axes` on `font`; empty when there
 /// is nothing to set, so the face keeps its own default instance.
 fn variation_coords(font: &CosmicTextFont, axes: impl IntoIterator<Item = (swash::Tag, f32)>) -> SmallVec<[i16; 4]> {
@@ -136,15 +167,23 @@ struct FontKey {
     fallbacks: Option<FontFallbacks>,
     /// Mandara patch 23: the letter roundness the faces were loaded at.
     roundness: u32,
+    /// The variable-font axes the faces were loaded at.
+    variations: u64,
 }
 
 impl FontKey {
-    fn new(family: SharedString, features: FontFeatures, fallbacks: Option<FontFallbacks>) -> Self {
+    fn new(
+        family: SharedString,
+        features: FontFeatures,
+        fallbacks: Option<FontFallbacks>,
+        variations: &gpui::FontVariations,
+    ) -> Self {
         Self {
             family,
             features,
             fallbacks,
             roundness: roundness_bits(),
+            variations: variations.id(),
         }
     }
 }
@@ -182,6 +221,8 @@ struct CosmicTextSystemState {
 struct LoadedFont {
     font: Arc<CosmicTextFont>,
     features: CosmicFontFeatures,
+    /// The variable-font axes this face was loaded at.
+    variations: gpui::FontVariations,
     is_known_emoji_font: bool,
     /// resolved at load time so `layout_line` shares one chain across faces.
     /// `Arc` keeps clone cheap on the per-run hot path.
@@ -198,6 +239,7 @@ struct FontMatchProperties {
     style: Style,
     weight: Weight,
     features: CosmicFontFeatures,
+    variations: CosmicFontVariations,
     fallback_chain: Arc<[(FontId, SharedString)]>,
 }
 
@@ -210,6 +252,7 @@ impl FontMatchProperties {
             .style(self.style)
             .weight(self.weight)
             .font_features(self.features.clone())
+            .font_variations(self.variations.clone())
     }
 }
 
@@ -346,12 +389,17 @@ impl PlatformTextSystem for CosmicTextSystem {
             font.family.clone(),
             font.features.clone(),
             font.fallbacks.clone(),
+            &font.variations,
         );
         let candidates = if let Some(font_ids) = state.font_ids_by_family_cache.get(&key) {
             font_ids.as_slice()
         } else {
-            let font_ids =
-                state.load_family(&font.family, &font.features, font.fallbacks.as_ref())?;
+            let font_ids = state.load_family(
+                &font.family,
+                &font.features,
+                font.fallbacks.as_ref(),
+                &font.variations,
+            )?;
             state.font_ids_by_family_cache.insert(key.clone(), font_ids);
             state.font_ids_by_family_cache[&key].as_ref()
         };
@@ -468,6 +516,7 @@ impl CosmicTextSystemState {
             style: face.style,
             weight: loaded_font.instance_weight.unwrap_or(face.weight),
             features: loaded_font.features.clone(),
+            variations: cosmic_variations(&loaded_font.variations),
             fallback_chain,
         })
     }
@@ -510,11 +559,13 @@ impl CosmicTextSystemState {
         name: &str,
         features: &FontFeatures,
         fallbacks: Option<&FontFallbacks>,
+        variations: &gpui::FontVariations,
     ) -> Result<SmallVec<[FontId; 4]>> {
         let loaded_font_key = FontKey::new(
             SharedString::from(name.to_owned()),
             features.clone(),
             fallbacks.cloned(),
+            variations,
         );
 
         // recurse with `fallbacks = None` so a fallback family cannot pull in
@@ -528,11 +579,12 @@ impl CosmicTextSystemState {
                         SharedString::from(fallback_name.clone()),
                         features.clone(),
                         None,
+                        variations,
                     );
                     let fb_ids = if let Some(cached) = self.font_ids_by_family_cache.get(&fb_key) {
                         cached.clone()
                     } else {
-                        let loaded = self.load_family(fallback_name, features, None)?;
+                        let loaded = self.load_family(fallback_name, features, None, variations)?;
                         self.font_ids_by_family_cache
                             .insert(fb_key.clone(), loaded.clone());
                         loaded
@@ -583,7 +635,11 @@ impl CosmicTextSystemState {
 
             let font = self
                 .font_system
-                .get_font(database_id, cosmic_text::Weight::NORMAL)
+                .get_font(
+                    database_id,
+                    cosmic_text::Weight::NORMAL,
+                    &cosmic_variations(variations),
+                )
                 .context("Could not load font")?;
 
             // This only decides whether a face can be a primary font. The
@@ -605,10 +661,11 @@ impl CosmicTextSystemState {
 
             let font_id = FontId(self.loaded_fonts.len());
             loaded_font_ids.push(font_id);
-            let coords = variation_coords(&font, roundness_axes());
+            let coords = variation_coords(&font, variation_axes(variations));
             self.loaded_fonts.push(LoadedFont {
                 font,
                 features: cosmic_features.clone(),
+                variations: variations.clone(),
                 is_known_emoji_font: check_is_known_emoji_font(&postscript_name),
                 user_fallback_chain: Arc::clone(&user_fallback_chain),
                 instance_weight: None,
@@ -665,7 +722,12 @@ impl CosmicTextSystemState {
             })?.id;
         let key = LoadedFontKey {
             database_id,
-            font: FontKey::new(SharedString::from(family.to_owned()), FontFeatures::default(), None),
+            font: FontKey::new(
+                SharedString::from(family.to_owned()),
+                FontFeatures::default(),
+                None,
+                &gpui::FontVariations::default(),
+            ),
         };
         if let Some(&font_id) = self.loaded_font_ids_by_key.get(&key) {
             self.loaded_fonts[font_id.0].user_fallback_chain = Arc::from(Vec::new());
@@ -675,12 +737,19 @@ impl CosmicTextSystemState {
         // faces commonly lack 'm' and must still serve their script.
         let is_known_emoji_font = self.font_system.db().face(database_id)
             .is_some_and(|face| check_is_known_emoji_font(&face.post_script_name));
-        let font = self.font_system.get_font(database_id, cosmic_text::Weight::NORMAL)?;
+        let font = self
+            .font_system
+            .get_font(
+                database_id,
+                cosmic_text::Weight::NORMAL,
+                &CosmicFontVariations::new(),
+            )?;
         let font_id = FontId(self.loaded_fonts.len());
         let coords = variation_coords(&font, roundness_axes());
         self.loaded_fonts.push(LoadedFont {
             font,
             features: CosmicFontFeatures::new(),
+            variations: gpui::FontVariations::default(),
             is_known_emoji_font,
             user_fallback_chain: Arc::from(Vec::new()),
             instance_weight: None,
@@ -777,16 +846,24 @@ impl CosmicTextSystemState {
         if let Some(instance) = self.weight_instances.get(&(base, weight.0)) {
             return *instance;
         }
-        let Some(font) = self.font_system.get_font(db_id, weight) else {
+        let base_font = &self.loaded_fonts[base.0];
+        let base_variations = base_font.variations.clone();
+        let base_features = base_font.features.clone();
+        let base_emoji = base_font.is_known_emoji_font;
+        let base_chain = Arc::clone(&base_font.user_fallback_chain);
+        let Some(font) = self
+            .font_system
+            .get_font(db_id, weight, &cosmic_variations(&base_variations))
+        else {
             return font_id;
         };
-        let coords = variation_coords(&font, roundness_axes().into_iter().chain([(swash::Tag::from_be_bytes(WGHT), f32::from(weight.0))]));
-        let base_font = &self.loaded_fonts[base.0];
+        let coords = variation_coords(&font, variation_axes(&base_variations).into_iter().chain([(swash::Tag::from_be_bytes(WGHT), f32::from(weight.0))]));
         let instance = LoadedFont {
             font,
-            features: base_font.features.clone(),
-            is_known_emoji_font: base_font.is_known_emoji_font,
-            user_fallback_chain: Arc::clone(&base_font.user_fallback_chain),
+            features: base_features,
+            variations: base_variations,
+            is_known_emoji_font: base_emoji,
+            user_fallback_chain: base_chain,
             instance_weight: Some(weight),
             coords,
         };
@@ -926,7 +1003,11 @@ impl CosmicTextSystemState {
         } else {
             let font = self
                 .font_system
-                .get_font(id, cosmic_text::Weight::NORMAL)
+                .get_font(
+                    id,
+                    cosmic_text::Weight::NORMAL,
+                    &CosmicFontVariations::new(),
+                )
                 .context("failed to get fallback font from cosmic-text font system")?;
             let face = self
                 .font_system
@@ -939,6 +1020,7 @@ impl CosmicTextSystemState {
             self.loaded_fonts.push(LoadedFont {
                 font,
                 features: CosmicFontFeatures::new(),
+                variations: gpui::FontVariations::default(),
                 is_known_emoji_font: check_is_known_emoji_font(&face.post_script_name),
                 user_fallback_chain: Arc::from(Vec::new()),
                 instance_weight: None,

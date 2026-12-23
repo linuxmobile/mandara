@@ -973,6 +973,7 @@ impl Render<'_> {
                             font_family().into()
                         },
                         features: FontFeatures::default(),
+                        variations: Default::default(),
                         fallbacks: None,
                         weight: if style.bold {
                             FontWeight(weight.0.max(FontWeight::SEMIBOLD.0))

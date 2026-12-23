@@ -537,3 +537,11 @@ knobs are opt-in. Further steps not taken here:
   uploaded once per window);
 - in wgpu-hal, size the swapchain from the present mode's own `minImageCount`
   (`VK_EXT_surface_maintenance1`): FIFO needs 3 images, not 4.
+
+## 24. Per-style variable-font axes (`cosmic_text_system.rs`)
+
+`FontVariations` join `FontKey` and each `LoadedFont`'s normalized coordinates
+(alongside the process-wide interface roundness of patch 23) and the cosmic
+`Attrs` a run is shaped with. A face is cached per `(family, features,
+fallbacks, roundness, variations)`, so two styles with different axes never
+share glyphs.
