@@ -240,15 +240,15 @@ impl PosterKind {
     fn fit(self) -> BadgeFit {
         match self {
             PosterKind::App => BADGE_APP,
-            PosterKind::Calc => (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0),
-            PosterKind::Window => (mandara_core::shape::Shape::Circle, 0.52, 0.0),
-            PosterKind::File => (mandara_core::shape::Shape::Pill, 0.48, 0.0),
-            PosterKind::Clipboard => (mandara_core::shape::Shape::Bun, 0.5, 0.0),
-            PosterKind::Emoji => (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0),
-            PosterKind::Wallpaper => (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0),
-            PosterKind::Action => (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.18 }, 0.54, 0.0),
-            PosterKind::Slash => (mandara_core::shape::Shape::Cookie { lobes: 9, depth: 0.2 }, 0.52, 0.0),
-            PosterKind::Skill => (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0),
+            PosterKind::Calc => (gpui_m3::ShapeName::Cookie4, 0.52, 0.0),
+            PosterKind::Window => (gpui_m3::ShapeName::Circle, 0.52, 0.0),
+            PosterKind::File => (gpui_m3::ShapeName::Pill, 0.48, 0.0),
+            PosterKind::Clipboard => (gpui_m3::ShapeName::Bun, 0.5, 0.0),
+            PosterKind::Emoji => (gpui_m3::ShapeName::Flower, 0.5, 0.0),
+            PosterKind::Wallpaper => (gpui_m3::ShapeName::Cookie6, 0.52, 0.0),
+            PosterKind::Action => (gpui_m3::ShapeName::Cookie12, 0.54, 0.0),
+            PosterKind::Slash => (gpui_m3::ShapeName::Cookie9, 0.52, 0.0),
+            PosterKind::Skill => (gpui_m3::ShapeName::Cookie6, 0.52, 0.0),
         }
     }
 }
@@ -368,14 +368,12 @@ fn poster_foot_verb(item: &Item, cx: &App) -> &'static str {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> gpui::Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> gpui::Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -393,9 +391,7 @@ fn poster_badge(kind: PosterKind, glyph: AnyElement, side: f32, ink: Color, on_i
         .flex_none()
         .child(
             canvas(move |_, _, _| {}, move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, ink.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, ink.hsla(), window);
             })
             .absolute()
             .inset_0(),
@@ -583,7 +579,7 @@ impl LauncherView {
                     .when(is_selected, |el| {
                         let halo_side = g.icon * TILE_HALO_SCALE;
                         el.child(
-                            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, halo_side, pastel(&palette, TURN_CPU))
+                            shape_div(gpui_m3::ShapeName::Cookie6, halo_side, pastel(&palette, TURN_CPU))
                                 .absolute()
                                 .left(px((g.icon - halo_side) / 2.0))
                                 .top(px((g.icon - halo_side) / 2.0)),
@@ -729,7 +725,7 @@ impl LauncherView {
             .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
             .bg(fill.hsla())
             .child(
-                shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                     .absolute()
                     .right(px(-STRIP_SUNNY_BLEED_PX))
                     .top(px(-STRIP_SUNNY_BLEED_PX)),
@@ -1111,7 +1107,7 @@ impl LauncherView {
                 .items_center()
                 .justify_center()
                 .gap(px(tokens::MD))
-                .child(shape_badge("search", 48.0, (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0), TURN_CPU, &palette))
+                .child(shape_badge("search", 48.0, (gpui_m3::ShapeName::Flower, 0.5, 0.0), TURN_CPU, &palette))
                 .child(
                     div()
                         .text_center()

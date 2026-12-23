@@ -435,11 +435,11 @@ fn vpn_kind_label(kind: &str) -> &str {
     }
 }
 
-/// One pastel shape per VPN kind: WireGuard a many-lobed cookie, OpenVPN
-/// a squircle, anything else a rounded square.
-const BADGE_VPN_WIREGUARD: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0);
-const BADGE_VPN_OPENVPN: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
-const BADGE_VPN_OTHER: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+/// One pastel shape per VPN kind: WireGuard a twelve-lobed cookie, the
+/// rest a rounded square.
+const BADGE_VPN_WIREGUARD: BadgeFit = (gpui_m3::ShapeName::Cookie12, 0.5, 0.0);
+const BADGE_VPN_OPENVPN: BadgeFit = (gpui_m3::ShapeName::Square, 0.55, 0.0);
+const BADGE_VPN_OTHER: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
 const TURN_VPN_WIREGUARD: u32 = 160;
 const TURN_VPN_OPENVPN: u32 = 200;
 const TURN_VPN_OTHER: u32 = 280;
@@ -793,14 +793,12 @@ fn tick(color: Color) -> Div {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1035,7 +1033,7 @@ fn strip_el(facts: &StripFacts, palette: &MandaraPalette, mono: &SharedString) -
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),
@@ -1066,11 +1064,11 @@ fn turn_on_button(palette: &MandaraPalette) -> gpui::Stateful<Div> {
         .on_click(|_, _, cx| send(cx, NetworkCommand::SetWifi(true)))
 }
 
-/// One shape per band: 2.4 GHz a circle, 5 GHz a squircle, 6 GHz a
+/// One shape per band: 2.4 GHz a circle, 5 GHz a rounded square, 6 GHz a
 /// four-lobed cookie.
-const BADGE_BAND_24: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const BADGE_BAND_5: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
-const BADGE_BAND_6: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+const BADGE_BAND_24: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
+const BADGE_BAND_5: BadgeFit = (gpui_m3::ShapeName::Square, 0.55, 0.0);
+const BADGE_BAND_6: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
 const TURN_BAND_24: u32 = 120;
 const TURN_BAND_5: u32 = 0;
 const TURN_BAND_6: u32 = 240;

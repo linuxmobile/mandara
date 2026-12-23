@@ -68,9 +68,9 @@ const TURN_TARGET: u32 = 240;
 const TURN_WORDS: u32 = 130;
 /// Badge fits, one shape per kind: source a four-sided cookie, target a
 /// diagonal pill, the strip's words a bun (panel_fx's measured fits).
-const BADGE_SOURCE: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-const BADGE_TARGET: BadgeFit = (mandara_core::shape::Shape::Pill, 0.48, 0.0);
-const BADGE_WORDS: BadgeFit = (mandara_core::shape::Shape::Bun, 0.5, 0.0);
+const BADGE_SOURCE: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_TARGET: BadgeFit = (gpui_m3::ShapeName::Pill, 0.48, 0.0);
+const BADGE_WORDS: BadgeFit = (gpui_m3::ShapeName::Bun, 0.5, 0.0);
 /// The translation strip: text size and leading, the empty dash, the
 /// translating skeleton's bars and the decorative sunny's bleed and wash.
 const RESULT_TEXT: f32 = 20.0;
@@ -330,14 +330,12 @@ fn empty_picker(note: &str, palette: &MandaraPalette) -> Div {
 /// strip's rounded clip.
 fn sunny_div(palette: &MandaraPalette) -> Div {
     let fill = palette.on_primary.with_alpha(SUNNY_ALPHA);
-    let shape = mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 };
+    let shape = gpui_m3::ShapeName::Cookie6;
     div().relative().size(px(SUNNY_PX)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()

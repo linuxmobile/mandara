@@ -173,13 +173,13 @@ const ROW_GAP_PX: f32 = 6.0;
 const RATE_ICON_PX: f32 = 11.0;
 const RATE_ICON_GAP_PX: f32 = 3.0;
 
-/// One pastel shape per interface kind: Wi-Fi a four-sided cookie, Ethernet
-/// a squircle, a tunnel a sunny cookie, anything else a rounded square,
+/// One pastel shape per interface kind: Wi-Fi a four-lobed cookie, a
+/// tunnel a six-lobed cookie, Ethernet and anything else a rounded square,
 /// each with its pastel turn from the accent's hue.
-const BADGE_WIFI: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-const BADGE_ETHERNET: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
-const BADGE_TUNNEL: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.5, 0.0);
-const BADGE_OTHER: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+const BADGE_WIFI: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_ETHERNET: BadgeFit = (gpui_m3::ShapeName::Square, 0.55, 0.0);
+const BADGE_TUNNEL: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.5, 0.0);
+const BADGE_OTHER: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
 const TURN_WIFI: u32 = 0;
 const TURN_ETHERNET: u32 = 120;
 const TURN_TUNNEL: u32 = 240;
@@ -1285,14 +1285,12 @@ fn tick_el(color: Color) -> Div {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1512,7 +1510,7 @@ fn strip_el(measuring: bool, down_bps: f64, up_bps: f64, peak_down_bps: f64, pea
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

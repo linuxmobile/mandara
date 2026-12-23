@@ -274,20 +274,20 @@ pub fn entry_icon(e: &SessionEntry) -> String {
 /// Log out a square, Sleep a sunny cookie, Hibernate a bun, Restart the
 /// diagonal pill, Shut down a flower burst, and so on down the list.
 fn kind_badge(kind: SessionEntryKind) -> (BadgeFit, u32) {
-    use mandara_core::shape::Shape;
+    use gpui_m3::ShapeName;
     use crate::plugins::panel_fx::{TURN_CPU, TURN_GPU, TURN_MEMORY};
     match kind {
         SessionEntryKind::Lock => (BADGE_CPU, TURN_CPU),
         SessionEntryKind::Logout => (BADGE_MEMORY, TURN_MEMORY),
-        SessionEntryKind::Suspend => ((Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0), POSTER_TURN_SUSPEND),
-        SessionEntryKind::Hibernate => ((Shape::Bun, 0.5, 0.0), POSTER_TURN_HIBERNATE),
+        SessionEntryKind::Suspend => ((ShapeName::Cookie6, 0.52, 0.0), POSTER_TURN_SUSPEND),
+        SessionEntryKind::Hibernate => ((ShapeName::Bun, 0.5, 0.0), POSTER_TURN_HIBERNATE),
         SessionEntryKind::Reboot => (BADGE_GPU, TURN_GPU),
-        SessionEntryKind::Shutdown => ((Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0), POSTER_TURN_SHUTDOWN),
-        SessionEntryKind::SoftReboot => ((Shape::Circle, 0.55, 0.0), POSTER_TURN_SOFT),
-        SessionEntryKind::Firmware => ((Shape::Squircle, 0.58, 0.0), POSTER_TURN_FIRMWARE),
-        SessionEntryKind::BootEntry => ((Shape::Rect { radius: 9.0 }, 0.58, 0.0), POSTER_TURN_FIRMWARE),
-        SessionEntryKind::RestartShell => ((Shape::Flower { petals: 4, depth: 0.3 }, 0.52, 0.0), POSTER_TURN_SHELL),
-        SessionEntryKind::Custom => ((Shape::Semicircle, 0.5, 0.12), POSTER_TURN_CUSTOM),
+        SessionEntryKind::Shutdown => ((ShapeName::Flower, 0.5, 0.0), POSTER_TURN_SHUTDOWN),
+        SessionEntryKind::SoftReboot => ((ShapeName::Circle, 0.55, 0.0), POSTER_TURN_SOFT),
+        SessionEntryKind::Firmware => ((ShapeName::Square, 0.58, 0.0), POSTER_TURN_FIRMWARE),
+        SessionEntryKind::BootEntry => ((ShapeName::Square, 0.58, 0.0), POSTER_TURN_FIRMWARE),
+        SessionEntryKind::RestartShell => ((ShapeName::Flower, 0.52, 0.0), POSTER_TURN_SHELL),
+        SessionEntryKind::Custom => ((ShapeName::SemiCircle, 0.5, 0.12), POSTER_TURN_CUSTOM),
     }
 }
 

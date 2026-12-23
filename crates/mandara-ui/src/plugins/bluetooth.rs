@@ -288,14 +288,14 @@ fn kind_word(kind: DeviceKind) -> String {
     }
 }
 
-/// One shape per device kind: headphones a many-lobed sunny cookie, a
-/// keyboard a squircle, a mouse a circle, a phone a four-sided cookie,
-/// anything else a six-sided cookie.
-const BADGE_AUDIO: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0);
-const BADGE_KEYBOARD: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
-const BADGE_MOUSE: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const BADGE_PHONE: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-const BADGE_GENERIC: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.2 }, 0.5, 0.0);
+/// One shape per device kind: headphones a twelve-lobed cookie, a
+/// keyboard a rounded square, a mouse a circle, a phone a four-lobed
+/// cookie, anything else a six-lobed cookie.
+const BADGE_AUDIO: BadgeFit = (gpui_m3::ShapeName::Cookie12, 0.5, 0.0);
+const BADGE_KEYBOARD: BadgeFit = (gpui_m3::ShapeName::Square, 0.55, 0.0);
+const BADGE_MOUSE: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
+const BADGE_PHONE: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_GENERIC: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.5, 0.0);
 const TURN_AUDIO: u32 = 40;
 const TURN_KEYBOARD: u32 = 80;
 const TURN_MOUSE: u32 = 120;
@@ -536,14 +536,12 @@ fn tick(color: Color) -> Div {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -796,7 +794,7 @@ fn strip_el(facts: &StripFacts, palette: &MandaraPalette, mono: &SharedString) -
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

@@ -33,7 +33,7 @@ use std::time::Duration;
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
 use gpui::{
     App, AppContext as _, Context, Div, FocusHandle, FontWeight, Global, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Window, WindowHandle, div, prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement, Styled, Window, WindowHandle, canvas, div, prelude::FluentBuilder as _, px,
 };
 use mandara_config::ShellConfig;
 use mandara_config::compositor::BindAction;
@@ -46,7 +46,7 @@ use crate::bidi::Bidi as _;
 use crate::icons::icon;
 use crate::kit::text;
 use crate::plugins::dock::sheet::Sheet;
-use crate::plugins::panel_fx::{ANGLE_DOWN_DEG, BADGE_APP, BADGE_CPU, BADGE_GPU, BADGE_MEMORY, BadgeFit, elevation, readable, rim, shape_badge};
+use crate::plugins::panel_fx::{ANGLE_DOWN_DEG, elevation, on_pastel, pastel, readable, rim};
 use crate::state::{config, update_config};
 
 pub mod ring;
@@ -140,14 +140,24 @@ const POSTER_ID_TITLE_PX: f32 = 17.0;
 const POSTER_BADGE_GAP: f32 = 9.0;
 const POSTER_BACK_PAD_X: f32 = 12.0;
 const POSTER_ID_SUB_PX: f32 = 12.0;
-/// Badge fits the posters don't already name: a circle for additions and
-/// screenshots, a sunny cookie for Studio, a diamond for the next
-/// wallpaper, a flower for themes, a bun for displays.
-const BADGE_POSTER_CIRCLE: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const BADGE_POSTER_SUNNY: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0);
-const BADGE_POSTER_DIAMOND: BadgeFit = (mandara_core::shape::Shape::Polygon { sides: 4, radius: 2.0 }, 0.48, 0.0);
-const BADGE_POSTER_FLOWER: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 6, depth: 0.3 }, 0.5, 0.0);
-const BADGE_POSTER_BUN: BadgeFit = (mandara_core::shape::Shape::Bun, 0.5, 0.08);
+/// A poster badge: an M3E library shape ([`gpui_m3::ShapeName`]), the glyph's
+/// share of the badge side, and the glyph centre's offset down it.
+pub(crate) type PosterFit = (gpui_m3::ShapeName, f32, f32);
+
+/// Badge fits the posters don't already name, in the crate's own shape
+/// library: a circle for additions, a sunny shape for screenshots, a
+/// diamond for the next wallpaper, a flower for themes, a bun for displays,
+/// an arch for the app, a four-lobed cookie for the CPU, a pill for
+/// graphics and a rounded square for memory.
+const BADGE_POSTER_CIRCLE: PosterFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
+const BADGE_POSTER_SUNNY: PosterFit = (gpui_m3::ShapeName::Sunny, 0.5, 0.0);
+const BADGE_POSTER_DIAMOND: PosterFit = (gpui_m3::ShapeName::Diamond, 0.48, 0.0);
+const BADGE_POSTER_FLOWER: PosterFit = (gpui_m3::ShapeName::Flower, 0.5, 0.0);
+const BADGE_POSTER_BUN: PosterFit = (gpui_m3::ShapeName::Bun, 0.5, 0.08);
+const BADGE_POSTER_APP: PosterFit = (gpui_m3::ShapeName::Arch, 0.5, 0.05);
+const BADGE_POSTER_CPU: PosterFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_POSTER_GPU: PosterFit = (gpui_m3::ShapeName::Pill, 0.48, 0.0);
+const BADGE_POSTER_MEMORY: PosterFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
 
 /// Which page of the poster card is showing.
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -509,35 +519,35 @@ pub fn row_top(entries: &[Entry], i: usize) -> f32 {
 
 /// One shape and pastel turn per menu kind, kept on every surface: the
 /// shelf each widget kind belongs to picks its shelf's fit.
-fn shelf_fit(cat: AddCategory) -> (BadgeFit, u32) {
+fn shelf_fit(cat: AddCategory) -> (PosterFit, u32) {
     match cat {
         AddCategory::Clocks => (BADGE_POSTER_CIRCLE, 0),
-        AddCategory::Media => (BADGE_GPU, 300),
-        AddCategory::System => (BADGE_APP, 140),
+        AddCategory::Media => (BADGE_POSTER_GPU, 300),
+        AddCategory::System => (BADGE_POSTER_APP, 140),
         AddCategory::Weather => (BADGE_POSTER_FLOWER, 240),
         AddCategory::Tasks => (BADGE_POSTER_BUN, 80),
         AddCategory::More => (BADGE_POSTER_DIAMOND, 200),
     }
 }
 
-pub(crate) fn poster_fit(action: &Action) -> (BadgeFit, u32) {
+pub(crate) fn poster_fit(action: &Action) -> (PosterFit, u32) {
     match action {
-        Action::EditDesktop | Action::Terminal => (BADGE_APP, 0),
+        Action::EditDesktop | Action::Terminal => (BADGE_POSTER_APP, 0),
         Action::AddMenu => (BADGE_POSTER_CIRCLE, 300),
         Action::AddShelf(cat) => shelf_fit(*cat),
         Action::Add(kind) => shelf_fit(AddCategory::of(kind.0.split('/').next().unwrap_or_default())),
-        Action::ToggleWidgets => (BADGE_MEMORY, 240),
-        Action::ChangeWallpaper => (BADGE_GPU, 40),
+        Action::ToggleWidgets => (BADGE_POSTER_MEMORY, 240),
+        Action::ChangeWallpaper => (BADGE_POSTER_GPU, 40),
         Action::NextWallpaper => (BADGE_POSTER_DIAMOND, 140),
         Action::Themes => (BADGE_POSTER_FLOWER, 200),
         Action::Displays => (BADGE_POSTER_BUN, 260),
         Action::Screenshot => (BADGE_POSTER_SUNNY, 320),
-        Action::Studio => (BADGE_CPU, 160),
+        Action::Studio => (BADGE_POSTER_CPU, 160),
         Action::Custom(_) => (BADGE_POSTER_CIRCLE, 280),
         Action::Duplicate(_) => (BADGE_POSTER_CIRCLE, 200),
-        Action::Hide(_) => (BADGE_MEMORY, 240),
+        Action::Hide(_) => (BADGE_POSTER_MEMORY, 240),
         Action::ShowOn(..) => (BADGE_POSTER_BUN, 260),
-        Action::WidgetSettings => (BADGE_CPU, 160),
+        Action::WidgetSettings => (BADGE_POSTER_CPU, 160),
         Action::Remove(_) => (BADGE_POSTER_FLOWER, 340),
     }
 }
@@ -823,6 +833,33 @@ fn poster_hint_el(h: &Hint, palette: &MandaraPalette, mono: &SharedString) -> gp
     }
 }
 
+/// A glyph fitted into its M3E shape on its measure's pastel, the shape
+/// painted by the crate's own geometry.
+fn poster_badge(icon_name: &'static str, side: f32, fit: PosterFit, turn: u32, palette: &MandaraPalette) -> Div {
+    let (shape, share, dy) = fit;
+    let fill = pastel(palette, turn);
+    let glyph = side * share;
+    div()
+        .relative()
+        .size(px(side))
+        .flex_none()
+        .child(
+            canvas(move |_, _, _| {}, move |b, _, window, _| gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window))
+                .absolute()
+                .inset_0(),
+        )
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(px(side * (0.5 + dy) - glyph / 2.0))
+                .flex()
+                .justify_center()
+                .child(icon(icon_name, glyph, on_pastel())),
+        )
+}
+
 /// One poster row: a gpui-m3 [`MenuItem`](gpui_m3::MenuItem) with its kind's
 /// shape badge leading and its hint (and submenu chevron) trailing.
 #[allow(clippy::too_many_arguments)]
@@ -836,7 +873,7 @@ fn poster_row<V: 'static>(key: &'static str, i: usize, e: &Entry, hot: bool, pal
     };
     let view = cx.entity().downgrade();
     let pick = on_pick.clone();
-    let mut item = gpui_m3::MenuItem::new((key, i), e.label.clone()).leading(shape_badge(e.icon, POSTER_BADGE_PX, fit, turn, palette)).disabled(!e.enabled).danger(e.danger).highlighted(hot);
+    let mut item = gpui_m3::MenuItem::new((key, i), e.label.clone()).leading(poster_badge(e.icon, POSTER_BADGE_PX, fit, turn, palette)).disabled(!e.enabled).danger(e.danger).highlighted(hot);
     if let Some(trailing) = trailing {
         item = item.trailing(trailing);
     }
@@ -861,7 +898,7 @@ fn poster_header(shown: usize, configured: usize, palette: &MandaraPalette, mono
         .row()
         .items_center()
         .gap(px(POSTER_BADGE_GAP))
-        .child(shape_badge("monitor", POSTER_HEADER_H, BADGE_APP, 0, palette))
+        .child(poster_badge("monitor", POSTER_HEADER_H, BADGE_POSTER_APP, 0, palette))
         .child(
             div()
                 .flex_1()
@@ -920,7 +957,7 @@ fn poster_groups<V: 'static>(key: &'static str, entries: &[Entry], grouped: bool
 /// A drilled page's head: an optional back pill (naming the page it
 /// returns to) over an identity row (badge, title, one-line sub).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn poster_identity_block<V: 'static>(back: Option<(String, Rc<dyn Fn(&mut V, &mut Context<V>)>)>, glyph: &'static str, fit: BadgeFit, turn: u32, title: String, sub: String, palette: &MandaraPalette, cx: &mut Context<V>) -> Div {
+pub(crate) fn poster_identity_block<V: 'static>(back: Option<(String, Rc<dyn Fn(&mut V, &mut Context<V>)>)>, glyph: &'static str, fit: PosterFit, turn: u32, title: String, sub: String, palette: &MandaraPalette, cx: &mut Context<V>) -> Div {
     let mut col = div().flex().flex_col().gap(px(POSTER_GAP));
     if let Some((label, on_back)) = back {
         col = col.child(
@@ -948,7 +985,7 @@ pub(crate) fn poster_identity_block<V: 'static>(back: Option<(String, Rc<dyn Fn(
             .row()
             .items_center()
             .gap(px(POSTER_BADGE_GAP))
-            .child(shape_badge(glyph, POSTER_ID_BADGE_PX, fit, turn, palette))
+            .child(poster_badge(glyph, POSTER_ID_BADGE_PX, fit, turn, palette))
             .child(
                 div()
                     .flex_1()
@@ -1036,7 +1073,7 @@ pub fn poster_add_card<V: 'static>(key: &'static str, levels: &[(Entry, Vec<Entr
                         cx,
                     )
                 }
-                None => poster_identity_block(None, "package", BADGE_MEMORY, 0, String::new(), tf("{n} kinds", &[("n", &0)]).to_string(), palette, cx),
+                None => poster_identity_block(None, "package", BADGE_POSTER_MEMORY, 0, String::new(), tf("{n} kinds", &[("n", &0)]).to_string(), palette, cx),
             };
             let rows: Vec<Entry> = levels.get(s).map_or_else(Vec::new, |(_, kids)| kids.clone());
             (identity, rows)
@@ -1298,7 +1335,7 @@ impl DesktopMenu {
                         tf("{n} kinds", &[("n", &kids.len())]).to_string(),
                     )
                 }
-                None => (mandara_i18n::tr(tk("All shelves")), "package", BADGE_MEMORY, 0, String::new(), tf("{n} kinds", &[("n", &0)]).to_string()),
+                None => (mandara_i18n::tr(tk("All shelves")), "package", BADGE_POSTER_MEMORY, 0, String::new(), tf("{n} kinds", &[("n", &0)]).to_string()),
             },
             PosterPage::Home => unreachable!("the identity head is only for drilled pages"),
         };

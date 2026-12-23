@@ -620,14 +620,12 @@ fn slider_row_fill(row: &Display, palette: &MandaraPalette, fill: Option<Color>)
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -690,8 +688,8 @@ fn hero_fill(palette: &MandaraPalette) -> (Color, Color) {
 /// The sun seat's shape by level: a many-lobed cookie dim, a rounder
 /// cookie mid, the full sunny bright — the glyph morphs with the level
 /// on top of it ([`level_icon`]).
-const BADGE_SUN_LOW: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 8, depth: 0.25 }, 0.5, 0.0);
-const BADGE_SUN_MID: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.5, 0.0);
+const BADGE_SUN_LOW: BadgeFit = (gpui_m3::ShapeName::Sunny, 0.5, 0.0);
+const BADGE_SUN_MID: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.5, 0.0);
 
 fn sun_fit(level: f32) -> BadgeFit {
     if level <= 0.34 {
@@ -718,7 +716,7 @@ fn hero_el(facts: &HeroFacts, row: &Display, palette: &MandaraPalette, mono: &Sh
         .h(px(HERO_H_PX))
         .flex_none()
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, HERO_SUNNY_PX, ink.with_alpha(glow_alpha))
+            shape_div(gpui_m3::ShapeName::Cookie6, HERO_SUNNY_PX, ink.with_alpha(glow_alpha))
                 .absolute()
                 .right(px(-HERO_SUNNY_BLEED_PX))
                 .top(px(-HERO_SUNNY_BLEED_PX)),
@@ -810,8 +808,8 @@ fn hero_el(facts: &HeroFacts, row: &Display, palette: &MandaraPalette, mono: &Sh
 
 /// One shape per display kind: the backlight a many-lobed sunny cookie,
 /// an external monitor a squircle.
-const BADGE_BUILTIN: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0);
-const BADGE_EXTERNAL: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
+const BADGE_BUILTIN: BadgeFit = (gpui_m3::ShapeName::Cookie12, 0.5, 0.0);
+const BADGE_EXTERNAL: BadgeFit = (gpui_m3::ShapeName::Square, 0.55, 0.0);
 const TURN_BUILTIN: u32 = 200;
 const TURN_EXTERNAL: u32 = 20;
 /// The width of a non-hero card's percentage readout: three digits and a
@@ -870,7 +868,7 @@ fn display_card(row: &Display, palette: &MandaraPalette, mono: &SharedString) ->
 
 /// A shape badge per status: the sunny sun while looking, a circle for
 /// "nothing here", a squircle for the DDC/CI problem.
-const BADGE_STATUS_INFO: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
+const BADGE_STATUS_INFO: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
 const TURN_STATUS_INFO: u32 = 120;
 const TURN_STATUS_ALERT: u32 = 40;
 

@@ -184,14 +184,14 @@ pub fn lang_name(lang: &str) -> String {
 /// glyph fit per shape and a hue turn per kind, so a kind is recognisable
 /// by silhouette and tone before its glyph. Domed shapes sit their glyph
 /// a little low, inside the dome.
-const BADGE_TEXT: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-const BADGE_LINK: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.55, 0.0);
-const BADGE_MARKDOWN: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 12, depth: 0.3 }, 0.5, 0.0);
-const BADGE_CODE: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const BADGE_CSS: BadgeFit = (mandara_core::shape::Shape::Bun, 0.5, 0.08);
-const BADGE_COLOR: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 6, depth: 0.3 }, 0.5, 0.0);
-const BADGE_IMAGE: BadgeFit = (mandara_core::shape::Shape::Semicircle, 0.5, 0.12);
-const BADGE_FILES: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+const BADGE_TEXT: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_LINK: BadgeFit = (gpui_m3::ShapeName::Square, 0.55, 0.0);
+const BADGE_MARKDOWN: BadgeFit = (gpui_m3::ShapeName::Cookie12, 0.5, 0.0);
+const BADGE_CODE: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
+const BADGE_CSS: BadgeFit = (gpui_m3::ShapeName::Bun, 0.5, 0.08);
+const BADGE_COLOR: BadgeFit = (gpui_m3::ShapeName::Flower, 0.5, 0.0);
+const BADGE_IMAGE: BadgeFit = (gpui_m3::ShapeName::SemiCircle, 0.5, 0.12);
+const BADGE_FILES: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
 const TURN_TEXT: u32 = 0;
 const TURN_LINK: u32 = 40;
 const TURN_MARKDOWN: u32 = 80;

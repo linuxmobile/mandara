@@ -198,11 +198,11 @@ const FOOTER_H: f32 = 16.0;
 /// Phase badges: one shape per state, on every surface (running a sunny
 /// cookie, passed a four-sided one, failed a flower burst — the poster
 /// kinds' own fits), filled with the state's pastel.
-const BADGE_RUNNING: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0);
-const BADGE_PASSED: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-const BADGE_FAILED: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0);
-const BADGE_QUEUED: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
-const BADGE_CANCELLED: BadgeFit = (mandara_core::shape::Shape::Circle, 0.5, 0.0);
+const BADGE_RUNNING: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.52, 0.0);
+const BADGE_PASSED: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_FAILED: BadgeFit = (gpui_m3::ShapeName::Flower, 0.5, 0.0);
+const BADGE_QUEUED: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
+const BADGE_CANCELLED: BadgeFit = (gpui_m3::ShapeName::Circle, 0.5, 0.0);
 /// A phase pastel's lightness and chroma (the desktop stats cards').
 const PASTEL_L: f32 = 0.88;
 const PASTEL_C: f32 = 0.07;
@@ -926,9 +926,7 @@ fn badge_in_fit(fit: BadgeFit, fill: Color, icon_name: &'static str, side: f32) 
         .flex_none()
         .child(
             canvas(move |_, _, _| {}, move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             })
             .absolute()
             .inset_0(),
@@ -947,14 +945,12 @@ fn badge_in_fit(fit: BadgeFit, fill: Color, icon_name: &'static str, side: f32) 
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1217,7 +1213,7 @@ fn strip_el(
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

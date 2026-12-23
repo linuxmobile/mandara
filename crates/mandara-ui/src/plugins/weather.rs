@@ -706,14 +706,14 @@ fn icon_color(condition: Condition, day: bool, palette: &MandaraPalette) -> Colo
 /// cloud, a pill for fog, an arch for wet, a flower for snow and a
 /// deep cookie (a burst) for thunder. Pastel turns space the kinds
 /// around the primary's hue.
-const BADGE_SKY: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.6, 0.0);
-const BADGE_CLEAR: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0);
-const BADGE_PARTLY: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.58, 0.0);
-const BADGE_CLOUDY: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const BADGE_FOG: BadgeFit = (mandara_core::shape::Shape::Pill, 0.5, 0.0);
-const BADGE_WET: BadgeFit = (mandara_core::shape::Shape::Arch, 0.5, 0.05);
-const BADGE_SNOW: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 6, depth: 0.18 }, 0.52, 0.0);
-const BADGE_THUNDER: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.3 }, 0.5, 0.0);
+const BADGE_SKY: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.6, 0.0);
+const BADGE_CLEAR: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.52, 0.0);
+const BADGE_PARTLY: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.58, 0.0);
+const BADGE_CLOUDY: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
+const BADGE_FOG: BadgeFit = (gpui_m3::ShapeName::Pill, 0.5, 0.0);
+const BADGE_WET: BadgeFit = (gpui_m3::ShapeName::Arch, 0.5, 0.05);
+const BADGE_SNOW: BadgeFit = (gpui_m3::ShapeName::Flower, 0.52, 0.0);
+const BADGE_THUNDER: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.5, 0.0);
 const TURN_CLEAR: u32 = 40;
 const TURN_PARTLY: u32 = 90;
 const TURN_CLOUDY: u32 = 180;
@@ -963,7 +963,7 @@ fn hero_scrim() -> Color {
 
 /// A bare shape of one fill (the strip's cropped sunny shape), drawn
 /// from the shared core outline.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div()
         .relative()
         .size(px(side))
@@ -972,9 +972,7 @@ fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
             canvas(
                 move |_, _, _| {},
                 move |b, _, window, _| {
-                    if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                        window.paint_path(path, fill.hsla());
-                    }
+                    gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
                 },
             )
             .absolute()
@@ -1246,7 +1244,7 @@ fn strip_section(l: &Labels, palette: &MandaraPalette, mono: &SharedString, disp
             .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
             .bg(fill.hsla())
             .child(
-                shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                     .absolute()
                     .right(px(-STRIP_SUNNY_BLEED_PX))
                     .top(px(-STRIP_SUNNY_BLEED_PX)),

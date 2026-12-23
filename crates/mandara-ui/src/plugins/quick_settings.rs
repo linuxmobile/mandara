@@ -91,10 +91,10 @@ const BAD_C: f32 = 0.09;
 const BAD_INK_L: f32 = 0.27;
 const BAD_INK_C: f32 = 0.05;
 /// One shape per tile kind, kept on every surface, and its pastel turn.
-const BADGE_CIRCLE: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
-const BADGE_SUNNY6: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0);
-const BADGE_BURST: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.3 }, 0.5, 0.0);
-const BADGE_FLOWER5: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 5, depth: 0.18 }, 0.5, 0.0);
+const BADGE_CIRCLE: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
+const BADGE_SUNNY6: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.52, 0.0);
+const BADGE_BURST: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.5, 0.0);
+const BADGE_FLOWER5: BadgeFit = (gpui_m3::ShapeName::Flower, 0.5, 0.0);
 const TURN_WIFI: u32 = 140;
 const TURN_BLUETOOTH: u32 = 260;
 const TURN_APPEARANCE: u32 = 40;
@@ -372,14 +372,12 @@ fn consequence_text(c: Consequence) -> SharedString {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -670,7 +668,7 @@ pub(super) fn tiles_with(
             .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
             .bg(palette.primary.hsla())
             .child(
-                shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+                shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                     .absolute()
                     .right(px(-STRIP_SUNNY_BLEED_PX))
                     .top(px(-STRIP_SUNNY_BLEED_PX)),

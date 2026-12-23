@@ -865,30 +865,30 @@ fn level_warn(event: &OsdEvent, level: f32) -> bool {
 /// Brightness is the one seat whose shape morphs with its level
 /// (setting sun → sun → sunny), as in the Brightness panel; every other
 /// glyph is static — kind lives in the shape, never re-stated by the icon.
-fn seat_fit(event: &OsdEvent, level: f32) -> (mandara_core::shape::Shape, f32, f32) {
-    use mandara_core::shape::Shape;
+fn seat_fit(event: &OsdEvent, level: f32) -> (gpui_m3::ShapeName, f32, f32) {
+    use gpui_m3::ShapeName;
     match event.kind {
-        OsdKind::Volume => (Shape::Cookie { lobes: 9, depth: 0.18 }, 0.52, 0.0),
-        OsdKind::Mic => (Shape::Stadium, 0.5, 0.0),
+        OsdKind::Volume => (ShapeName::Cookie9, 0.52, 0.0),
+        OsdKind::Mic => (ShapeName::Pill, 0.5, 0.0),
         OsdKind::Brightness => {
             if level < 0.25 {
-                (Shape::Flower { petals: 8, depth: 0.15 }, 0.48, 0.0)
+                (ShapeName::Flower, 0.48, 0.0)
             } else if level < 0.65 {
-                (Shape::Cookie { lobes: 11, depth: 0.22 }, 0.5, 0.0)
+                (ShapeName::Cookie12, 0.5, 0.0)
             } else {
-                (Shape::Cookie { lobes: 14, depth: 0.3 }, 0.5, 0.0)
+                (ShapeName::Sunny, 0.5, 0.0)
             }
         }
-        OsdKind::Layout | OsdKind::KeyboardBacklight => (Shape::Rect { radius: 9.0 }, 0.58, 0.0),
-        OsdKind::CapsLock | OsdKind::NumLock | OsdKind::ScrollLock => (Shape::Arch, 0.5, 0.05),
-        OsdKind::Media => (Shape::Squircle, 0.55, 0.0),
-        OsdKind::PowerProfile => (Shape::Polygon { sides: 5, radius: 6.0 }, 0.5, 0.0),
-        OsdKind::DoNotDisturb => (Shape::Circle, 0.55, 0.0),
-        OsdKind::NightLight => (Shape::Flower { petals: 8, depth: 0.22 }, 0.5, 0.0),
-        OsdKind::Privacy => (Shape::Polygon { sides: 4, radius: 4.0 }, 0.5, 0.0),
-        OsdKind::OutputDevice => (Shape::Stadium, 0.48, 0.0),
-        OsdKind::Battery => (Shape::Stadium, 0.6, 0.0),
-        OsdKind::Custom => (Shape::Cookie { lobes: 6, depth: 0.14 }, 0.5, 0.0),
+        OsdKind::Layout | OsdKind::KeyboardBacklight => (ShapeName::Square, 0.58, 0.0),
+        OsdKind::CapsLock | OsdKind::NumLock | OsdKind::ScrollLock => (ShapeName::Arch, 0.5, 0.05),
+        OsdKind::Media => (ShapeName::Square, 0.55, 0.0),
+        OsdKind::PowerProfile => (ShapeName::Pentagon, 0.5, 0.0),
+        OsdKind::DoNotDisturb => (ShapeName::Circle, 0.55, 0.0),
+        OsdKind::NightLight => (ShapeName::Flower, 0.5, 0.0),
+        OsdKind::Privacy => (ShapeName::Diamond, 0.5, 0.0),
+        OsdKind::OutputDevice => (ShapeName::Pill, 0.48, 0.0),
+        OsdKind::Battery => (ShapeName::Pill, 0.6, 0.0),
+        OsdKind::Custom => (ShapeName::Cookie6, 0.5, 0.0),
     }
 }
 
@@ -914,9 +914,7 @@ fn seat(event: &OsdEvent, level: f32, palette: &MandaraPalette, s: f32) -> impl 
         .flex_none()
         .child(
             canvas(move |_, _, _| {}, move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             })
             .absolute()
             .inset_0(),

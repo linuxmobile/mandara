@@ -193,7 +193,7 @@ const HEALTH_WORN_INK_C: f32 = 0.12;
 const TURN_PROFILE_BALANCED: u32 = 0;
 const TURN_HEALTH: u32 = 330;
 const TURN_PERIPHERAL: u32 = 120;
-const BADGE_COOKIE4: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+const BADGE_COOKIE4: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
 /// The footer hint's line height.
 const POSTER_FOOTER_H: f32 = 16.0;
 /// The poster header's supporting line size.
@@ -1099,14 +1099,12 @@ fn poster_giant(first: Option<&PowerDevice>, low_percent: f64, mono: &SharedStri
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1279,7 +1277,7 @@ fn poster_strip(
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

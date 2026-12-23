@@ -184,10 +184,10 @@ const FOOTER_HINT_LEADING: f32 = 1.45;
 /// State and kind badges: one shape per state or kind, on every surface
 /// (running a sunny cookie, waiting a flower, limits the Fetch kinds),
 /// filled with the state's pastel at the desktop stats cards' lightness.
-const BADGE_RUNNING: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, 0.52, 0.0);
-const BADGE_SUCCEEDED: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-const BADGE_FAILED: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0);
-const BADGE_IDLE: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+const BADGE_RUNNING: BadgeFit = (gpui_m3::ShapeName::Cookie6, 0.52, 0.0);
+const BADGE_SUCCEEDED: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+const BADGE_FAILED: BadgeFit = (gpui_m3::ShapeName::Flower, 0.5, 0.0);
+const BADGE_IDLE: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
 const PASTEL_L: f32 = 0.88;
 const PASTEL_C: f32 = 0.07;
 
@@ -1634,14 +1634,12 @@ fn headroom_of(row: &Row) -> Option<SharedString> {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1660,9 +1658,7 @@ fn badge_in_fit(fit: BadgeFit, fill: Color, icon_name: &'static str, side: f32) 
         .flex_none()
         .child(
             canvas(move |_, _, _| {}, move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             })
             .absolute()
             .inset_0(),
@@ -1727,7 +1723,7 @@ fn kind_fit(kind: Kind) -> BadgeFit {
     match kind {
         Kind::Rolling => BADGE_SUCCEEDED,
         Kind::Weekly => BADGE_IDLE,
-        Kind::Monthly => (mandara_core::shape::Shape::Pill, 0.48, 0.0),
+        Kind::Monthly => (gpui_m3::ShapeName::Pill, 0.48, 0.0),
     }
 }
 
@@ -2225,7 +2221,7 @@ fn strip_frame(
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

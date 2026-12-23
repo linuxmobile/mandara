@@ -129,8 +129,8 @@ const PASSIVE_SEAT_ALPHA: f32 = 0.55;
 const PILL_HOVER: (f32, f32) = (0.06, 0.05);
 /// Status seats: one shape per status (running an arch, needing
 /// attention a flower burst, idle a square — the poster kinds' fits).
-const BADGE_TRAY_ATTENTION: BadgeFit = (mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 }, 0.5, 0.0);
-const BADGE_TRAY_IDLE: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
+const BADGE_TRAY_ATTENTION: BadgeFit = (gpui_m3::ShapeName::Flower, 0.5, 0.0);
+const BADGE_TRAY_IDLE: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
 /// A status pastel's lightness and chroma (the desktop stats cards').
 const PASTEL_L: f32 = 0.88;
 const PASTEL_C: f32 = 0.07;
@@ -1032,9 +1032,7 @@ fn seat_with_icon(item: &TrayItem, side: f32, icon_px: f32, fill: Color, tint: C
             canvas(
                 move |_, _, _| {},
                 move |b, _, window, _| {
-                    if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                        window.paint_path(path, fill.hsla());
-                    }
+                    gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
                 },
             )
             .absolute()
@@ -1053,14 +1051,12 @@ fn seat_with_icon(item: &TrayItem, side: f32, icon_px: f32, fill: Color, tint: C
 
 /// A bare filled shape (the strip's decorative sunny), painted into
 /// its box without a glyph.
-fn shape_fill(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_fill(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1371,7 +1367,7 @@ fn strip_el(item: &TrayItem, idx: usize, monochrome: bool, palette: &MandaraPale
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_fill(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_fill(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

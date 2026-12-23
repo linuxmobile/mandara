@@ -669,14 +669,12 @@ fn tick_el(color: Color) -> Div {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-pub(super) fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+pub(super) fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -906,7 +904,7 @@ pub(super) fn strip_shell(parts: StripParts, _palette: &MandaraPalette, mono: &S
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(parts.fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),
@@ -927,17 +925,17 @@ pub(super) fn strip_shell(parts: StripParts, _palette: &MandaraPalette, mono: &S
 /// A source kind's badge fit and pastel turn: one shape and tint per
 /// kind, kept consistent on every surface.
 fn kind_badge(kind: SourceKind) -> (BadgeFit, u32) {
-    use mandara_core::shape::Shape;
+    use gpui_m3::ShapeName;
     match kind {
-        SourceKind::Pacman => ((Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0), 0),
-        SourceKind::Aur => ((Shape::Cookie { lobes: 6, depth: 0.15 }, 0.5, 0.0), 150),
-        SourceKind::Flatpak => ((Shape::Squircle, 0.54, 0.0), 270),
-        SourceKind::Apt => ((Shape::Squircle, 0.54, 0.0), 60),
-        SourceKind::Dnf => ((Shape::Rect { radius: 9.0 }, 0.58, 0.0), 180),
-        SourceKind::Zypper => ((Shape::Polygon { sides: 6, radius: 7.0 }, 0.52, 0.0), 210),
-        SourceKind::Xbps => ((Shape::Rect { radius: 7.0 }, 0.56, 0.0), 90),
-        SourceKind::Apk => ((Shape::Squircle, 0.54, 0.0), 120),
-        SourceKind::Pkg => ((Shape::Pill, 0.48, 0.0), 300),
+        SourceKind::Pacman => ((ShapeName::Cookie4, 0.52, 0.0), 0),
+        SourceKind::Aur => ((ShapeName::Cookie6, 0.5, 0.0), 150),
+        SourceKind::Flatpak => ((ShapeName::Square, 0.54, 0.0), 270),
+        SourceKind::Apt => ((ShapeName::Square, 0.54, 0.0), 60),
+        SourceKind::Dnf => ((ShapeName::Square, 0.58, 0.0), 180),
+        SourceKind::Zypper => ((ShapeName::Pentagon, 0.52, 0.0), 210),
+        SourceKind::Xbps => ((ShapeName::Square, 0.56, 0.0), 90),
+        SourceKind::Apk => ((ShapeName::Square, 0.54, 0.0), 120),
+        SourceKind::Pkg => ((ShapeName::Pill, 0.48, 0.0), 300),
     }
 }
 
@@ -1360,7 +1358,7 @@ fn news_row(m: &Shared, i: usize, palette: &MandaraPalette) -> AnyElement {
     let hover = palette.surface_container_low.mix(palette.on_surface, NEWS_HOVER_ALPHA);
     // The bell seat takes the tertiary hue's pastel turn.
     let turn = (palette.tertiary.hue() - palette.primary.hue()).rem_euclid(360.0) as u32;
-    const NEWS_FIT: BadgeFit = (mandara_core::shape::Shape::Squircle, 0.54, 0.0);
+    const NEWS_FIT: BadgeFit = (gpui_m3::ShapeName::Square, 0.54, 0.0);
     div()
         .id(("upd-news", i))
         .h(px(NEWS_ROW_H))

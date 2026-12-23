@@ -726,19 +726,19 @@ pub fn on_pastel() -> Color {
 /// square bursts a domed or pinched shape — each form's glyph is shrunk
 /// and lowered into the shape's body (measured against the M3E shape
 /// chart in `~/Downloads/shapes.png`).
-pub type BadgeFit = (mandara_core::shape::Shape, f32, f32);
+pub type BadgeFit = (gpui_m3::ShapeName, f32, f32);
 /// Each kind's badge fit: a kind of thing keeps one shape on every
 /// surface — CPU a four-sided cookie, memory a square, graphics a
 /// diagonal pill, an app header an arch.
-pub const BADGE_CPU: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
-pub const BADGE_MEMORY: BadgeFit = (mandara_core::shape::Shape::Rect { radius: 9.0 }, 0.58, 0.0);
-pub const BADGE_GPU: BadgeFit = (mandara_core::shape::Shape::Pill, 0.48, 0.0);
+pub const BADGE_CPU: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+pub const BADGE_MEMORY: BadgeFit = (gpui_m3::ShapeName::Square, 0.58, 0.0);
+pub const BADGE_GPU: BadgeFit = (gpui_m3::ShapeName::Pill, 0.48, 0.0);
 /// A panel header's badge fit (the app's own front door: an arch; its
 /// glyph sits a little low, in the arch's body).
-pub const BADGE_APP: BadgeFit = (mandara_core::shape::Shape::Arch, 0.5, 0.05);
+pub const BADGE_APP: BadgeFit = (gpui_m3::ShapeName::Arch, 0.5, 0.05);
 
-/// A glyph fitted into its kind's shape on its measure's pastel, drawn
-/// from the shared core outline (a filled GPUI path).
+/// A glyph fitted into its kind's M3E shape on its measure's pastel,
+/// painted by the crate's own geometry.
 pub fn shape_badge(icon_name: &'static str, side: f32, fit: BadgeFit, turn: u32, palette: &MandaraPalette) -> Div {
     let (shape, share, dy) = fit;
     let fill = pastel(palette, turn);
@@ -748,13 +748,9 @@ pub fn shape_badge(icon_name: &'static str, side: f32, fit: BadgeFit, turn: u32,
         .size(px(side))
         .flex_none()
         .child(
-            canvas(move |_, _, _| {}, move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
-            })
-            .absolute()
-            .inset_0(),
+            canvas(move |_, _, _| {}, move |b, _, window, _| gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window))
+                .absolute()
+                .inset_0(),
         )
         .child(
             div()

@@ -198,7 +198,7 @@ const EMPTY_SEAT_ICON_PX: f32 = 16.0;
 const EMPTY_LEADING: f32 = 1.35;
 /// A calendar row's badge fit: a four-sided cookie on the calendar's
 /// pastel turn, one shape for every calendar.
-const BADGE_CALENDAR: BadgeFit = (mandara_core::shape::Shape::Cookie { lobes: 4, depth: 0.2 }, 0.52, 0.0);
+const BADGE_CALENDAR: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
 /// A status / relative-day badge: height, side padding, text size and its
 /// leading dot.
 const BADGE_H_PX: f32 = 20.0;
@@ -797,14 +797,12 @@ fn tick(color: Color) -> Div {
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -1063,7 +1061,7 @@ fn strip_el(a: &Agenda, h: &HeroText, palette: &MandaraPalette, mono: &SharedStr
         .rounded(px(crate::style::radius(STRIP_RADIUS_PX)))
         .bg(fill.hsla())
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

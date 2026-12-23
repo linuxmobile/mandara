@@ -593,7 +593,7 @@ fn drawer_head(on_screen: usize, palette: &mandara_theme::MandaraPalette, mono: 
         .bg(palette.primary.hsla())
         .child(
             crate::plugins::notifications::shape_div(
-                mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 },
+                gpui_m3::ShapeName::Cookie6,
                 DRAWER_HEAD_SUNNY_PX * scale,
                 ink.with_alpha(DRAWER_HEAD_SUNNY_ALPHA),
             )
@@ -655,7 +655,7 @@ fn drawer_head(on_screen: usize, palette: &mandara_theme::MandaraPalette, mono: 
                         .relative()
                         .size(px(badge_side))
                         .flex_none()
-                        .child(crate::plugins::notifications::shape_div(mandara_core::shape::Shape::Arch, badge_side, ink))
+                        .child(crate::plugins::notifications::shape_div(gpui_m3::ShapeName::Arch, badge_side, ink))
                         .child(
                             div()
                                 .absolute()

@@ -289,14 +289,12 @@ fn eyebrow_row(label: String, fig: Option<&str>, mono: &SharedString, palette: &
 
 /// A bare filled shape (the strip's decorative sunny), painted into its
 /// box without a glyph.
-fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: Color) -> Div {
+fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -453,7 +451,7 @@ fn panel_header(glyph: &'static str, subtitle: SharedString, palette: &MandaraPa
 }
 
 /// The microphone's shape badge: a circle, its own hue turn.
-const BADGE_MIC: BadgeFit = (mandara_core::shape::Shape::Circle, 0.55, 0.0);
+const BADGE_MIC: BadgeFit = (gpui_m3::ShapeName::Circle, 0.55, 0.0);
 const TURN_MIC: u32 = 120;
 /// Gap between a block head's badge, device trigger and mute pill.
 const HEAD_GAP_PX: f32 = tokens::SM + 2.0;
@@ -649,7 +647,7 @@ fn output_hero(
         .relative()
         .overflow_hidden()
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),
@@ -1146,7 +1144,7 @@ fn sidebar_output_strip(s: &AudioState, devices: device_picker::Controls, lim: f
         .relative()
         .overflow_hidden()
         .child(
-            shape_div(mandara_core::shape::Shape::Cookie { lobes: 6, depth: 0.15 }, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
+            shape_div(gpui_m3::ShapeName::Cookie6, STRIP_SUNNY_PX, ink.with_alpha(STRIP_SUNNY_ALPHA))
                 .absolute()
                 .right(px(-STRIP_SUNNY_BLEED_PX))
                 .top(px(-STRIP_SUNNY_BLEED_PX)),

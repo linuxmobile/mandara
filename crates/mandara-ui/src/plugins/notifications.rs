@@ -578,14 +578,12 @@ pub fn notification_card_styled(n: &Notification, palette: &MandaraPalette, styl
 }
 
 /// A bare filled shape painted into its box (the critical strip's flower).
-pub(crate) fn shape_div(shape: mandara_core::shape::Shape, side: f32, fill: mandara_theme::Color) -> Div {
+pub(crate) fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: mandara_theme::Color) -> Div {
     div().relative().size(px(side)).flex_none().child(
         canvas(
             move |_, _, _| {},
             move |b, _, window, _| {
-                if let Some(path) = shape.gpui_path(b.origin, f32::from(b.size.width), f32::from(b.size.height)) {
-                    window.paint_path(path, fill.hsla());
-                }
+                gpui_m3::Morph::still(shape).paint(b, fill.hsla(), window);
             },
         )
         .absolute()
@@ -716,7 +714,7 @@ fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) ->
                     .gap(z(TITLE_GAP_PX))
                     .child(
                         shape_div(
-                            mandara_core::shape::Shape::Flower { petals: 8, depth: 0.35 },
+                            gpui_m3::ShapeName::Flower,
                             POSTER_STRIP_SHAPE_PX * s,
                             strip_ink.with_alpha(POSTER_STRIP_SHAPE_ALPHA),
                         )

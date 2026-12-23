@@ -178,7 +178,7 @@ const BUTTON_GAP_PX: f32 = 8.0;
 /// Battery's pastel turn (the desktop tile's bun badge).
 const TURN_BATTERY: u32 = 130;
 /// The battery badge's fit: the desktop tile's bun, glyph at half.
-const BADGE_BATTERY: BadgeFit = (mandara_core::shape::Shape::Bun, 0.5, 0.0);
+const BADGE_BATTERY: BadgeFit = (gpui_m3::ShapeName::Bun, 0.5, 0.0);
 /// Seconds per hour and minute, for the uptime clock.
 const SECS_PER_HOUR: u64 = 3600;
 /// See [`SECS_PER_HOUR`].
