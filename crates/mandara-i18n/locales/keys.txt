@@ -412,16 +412,19 @@ Add color
 Add command
 Add feeds
 Add files, a link or text (text:…) to a shelf
+Add folder
 Add include
 Add item
 Add link
 Add one from an otpauth:// link or a QR code
 Add or remove a favourite station
 Add owner/name repositories in Studio → Plugins → CI status
+Add repository
 Add rule
 Add skill
 Add slash command
 Add someone
+Add source
 Add source folders in Settings to enable Back up now.
 Add the WebAssembly target
 Add the command {name} to {dir}
@@ -1022,6 +1025,7 @@ Bounce for attention
 Bounce only while music plays
 Bouncy
 Box
+Branch
 Break every
 Break's over
 Breath period
@@ -1073,6 +1077,7 @@ Building Mandara needs build tools this system's image doesn't have ({packages})
 Building the new generation
 Built for {arch}, but this computer is {host}: it probably won't start.
 Built in
+Built in to Mandara
 Built the new generation
 Built-in
 Built-in display
@@ -1205,7 +1210,8 @@ Cards side by side, wrapping onto more rows when they don't fit, or one above th
 Carousel
 Carousel: how much bigger the middle wallpaper is
 Cascade
-Catalog sources
+Catalog type
+Catalogs that appear in Browse app templates. Switch one off to hide it without deleting it.
 Catching drags
 Categories
 Category
@@ -1503,6 +1509,7 @@ Collapse all
 Collecting 10-second averages…
 Collection name
 Color
+Color name
 Color picker
 Color picker preview
 Color points
@@ -1865,6 +1872,7 @@ Curtains of northern light over a starry night
 Custom
 Custom accent
 Custom bitrate
+Custom colors
 Custom colour
 Custom command
 Custom greetd greeter
@@ -2070,11 +2078,14 @@ Dimmest brightness while the task light breathes, from 0 to 1
 Dip
 Direct access to files in your home folder
 Direct rendering and GPU access
+Directory URL (optional)
+Directory URL · optional
 Directory results
 Disable
 Disable a unit and reload systemd
 Disable an app template and undo its managed changes
 Disable while typing
+Disabled
 Disabled {unit}
 Disabling…
 Disc
@@ -2266,6 +2277,7 @@ Edge-frame panels hang from the bar
 Edge-to-edge frame, everything at hand
 Edges & corners
 Edges snap together. Changes apply only when you press Apply, and come back on their own unless you keep them.
+Edit
 Edit Mandara's shortcuts and your compositor's own
 Edit button on images; {path} is the image, e.g. swappy -f {path}
 Edit desktop
@@ -2571,6 +2583,7 @@ File offset; use next_offset for the next page
 File transfer
 File, e.g. ~/mandara-settings.toml
 Files
+Files URL
 Files and folders
 Files in a fan
 Files in a stack
@@ -2731,6 +2744,7 @@ Folder colors
 Folder for AppImages and portable apps; empty uses ~/.local/share/mandara/apps
 Folder holding the calendar collections
 Folder to put it in
+Folder type
 Folder, file and action icons made to match the Arc look; no longer maintained
 Folders
 Folders on the right side of the dock. Click one for its newest files; drag it along the dock to reorder or away to remove it.
@@ -2942,6 +2956,7 @@ Getting it ready…
 Ghostline
 Git isn't installed
 Git repositories
+Git repository
 GitHub
 GitHub Actions
 GitHub Actions runs of your repositories, with a note when a run finishes
@@ -3373,8 +3388,10 @@ Include marketplace plugins
 Include nearby devices that can be paired; pairing always needs your confirmation
 Include the pointer
 Included with Mandara, no download needed
+Index
 Index (see calendar sources) or name
 Index (see calendar sources), name or account id
+Index URL
 Index lines
 Indicators
 Initial target language code; choose from the provider's language list in the panel
@@ -3385,6 +3402,7 @@ Initials
 Ink black
 Ink lines
 Inline chart
+Inline template
 Inner padding
 Input
 Input device
@@ -4143,9 +4161,11 @@ MangoWM's system configuration is too large to copy safely.
 MangoWM, Niri, Hyprland, Sway, River
 MangoWM, Niri, Hyprland, Umbriel, Sway
 MangoWM, Niri, Umbriel, Sway, River
+Manifest
 Manifest: id, name, zone, permissions, settings
 Manual
 Manual downloads:
+Manual template
 Margin
 Mark Flatpak, Snap, AppImage and your own apps
 Mark a task complete
@@ -4805,6 +4825,7 @@ No system generations found
 No system update is running
 No task {id}
 No tasks yet
+No templates yet. Add a folder or repository above.
 No terminal found — choose one in Studio → Applications
 No terminal found — set one in Studio → Plugins → Updates
 No text found in the selection
@@ -5815,6 +5836,7 @@ Read a selected Btrfs mount with administrator approval
 Read a setting by JSON pointer (whole config when omitted)
 Read an installed app's native sandbox grants
 Read files inside folders you choose for it
+Read from folders on this machine. Add your own folder, or sync one from a git repository.
 Read it, build it, fork it
 Read local snapshots
 Read on the website
@@ -5975,6 +5997,7 @@ Release signature verified.
 Releases
 Reliability
 Relief
+Reload
 Reload config
 Reload languages
 Reload the config
@@ -6078,6 +6101,7 @@ Report an issue
 Report written to {file} (personal values redacted) — attach it to your bug report
 Repositories
 Repositories come from Studio settings
+Repository URL
 Repository details are missing IDs required by the store policy.
 Request failed: {error}
 Required
@@ -7167,6 +7191,8 @@ Studio → Plugins → CI status
 Studio → Plugins → OpenCode Go
 Style
 Styles
+Subfolder (optional)
+Subfolder · optional
 Subscribe in Feeds: {site}
 Subscribe to a feed, or to the feed a website offers (turns Feeds on)
 Subscribe to a site or pick from tested starter feeds
@@ -7336,7 +7362,6 @@ Tell the app it is tiled, even when floating
 Tell this device which blocks are unused. This does not remove files or increase filesystem free space.
 Temperature
 Temperatures and wind speed in weather and system panels
-Template document
 Template sources
 Templates
 Ten bands and presets for everything you hear, per output, run by PipeWire itself
@@ -7493,7 +7518,6 @@ The bell and its badge, or the latest notification's app and summary with the co
 The big clock on the lock screen
 The boot menu and the splash before your desktop: themes from their authors or your own image. Every change shows its plan first, is backed up and can be restored.
 The boot theme catalog (licence, pinned download, downloaded) and the splash themes installed here
-The built-in catalogs ship with Mandara; catalogs you add use HTTPS. Edit their names and URLs, then save with Ctrl+Enter.
 The built-in encoder has quality presets only
 The built-in encoder records AV1 only
 The built-in encoder records at most 60 fps
@@ -7961,6 +7985,7 @@ This battery's charge limit can't be changed from here
 This build was compiled without local AI
 This build was compiled without text recognition
 This calendar account has no id
+This catalog ships with Mandara and is read from its snapshot. It has no URLs to edit.
 This collection is empty
 This command is too long
 This command needs OpenSSL 3 or newer.
@@ -8481,6 +8506,7 @@ Upcoming days listed under the month
 Upcoming events listed under the calendar
 Update
 Update all
+Update automatically
 Update cancelled
 Update finished
 Update installed
@@ -8939,7 +8965,6 @@ Write a plugin in Rust
 Write a preset to a preset file (to Downloads unless --to names a folder or file)
 Write a reply…
 Write in Markdown…
-Write or paste a template document. Use content for an inline template, or input_path for a file. Set enabled = true to apply it. Save with Ctrl+Enter.
 Write rules, binds and colors to ~/.config/mandara/generated
 Write the current display arrangement to the compositor drop-in so it survives restarts
 Write the current palette to Ghostty, GTK, Qt, Zed, Fuzzel and btop theme files
@@ -9503,6 +9528,7 @@ resident · peak {peak} MB
 response too large
 result to show
 right
+root
 rule number from `notifications rules list`
 running
 s
@@ -9795,6 +9821,7 @@ zero
 {count} staged
 {count} stars
 {count} stopped containers — show All to start one
+{count} templates
 {count} to delete
 {count} unread
 {count} unread notifications

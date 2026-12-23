@@ -24,6 +24,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
   first update from the built-in catalog asks for a fresh review), catalogs
   you added yourself keep downloading as before, and your config keeps the
   built-in catalogs in the form older versions read.
+- **Templates are folders now.** Studio's Your templates tab reads folders and
+  git repositories of your own template documents instead of one TOML editor,
+  and Template sources shows each catalog as a card with real inputs and an
+  on/off switch.
 - **Rays and Arc join the wallpaper picker**, the Rays fan now with thin air
   between its rays, a ring of air around a scalloped count badge and each
   ray previewing its wallpaper as the desktop shows it, and MP4, MOV and

@@ -910,8 +910,9 @@ locker. [Details](lock-and-login.md#widgets-on-login-and-lock-screens).
 searchable catalog with every match in one list; its page tabs (the same
 underlined bar as Themes, Desktop and Login & Lock) move between
 **Mandara apps**, the catalog, **Your templates** and **Template sources**, with
-the selected editor directly below them. Native app switches live under **Mandara
-apps**; install or update individual templates and write your own TOML there.
+the selected view directly below them. Native app switches live under **Mandara
+apps**; install or update individual templates there, and point **Your templates**
+at folders or git repositories of your own template documents.
 Setup commands are a separate opt-in. Results and errors
 appear on the page; [App themes](app-themes.md) explains setup and restoration.
 

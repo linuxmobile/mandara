@@ -10,6 +10,8 @@ pub const MAX_TEMPLATES: usize = 128;
 /// Identifiers are also package directory names.
 const MAX_ID_BYTES: usize = 128;
 const MAX_SOURCES: usize = 16;
+/// Template folders and repositories, bounded like catalog sources.
+pub const MAX_FOLDERS: usize = 16;
 const MAX_INLINE_BYTES: usize = 2 * mandara_theme::templates::custom::MAX_TEMPLATE_BYTES;
 /// `index_url` of a catalog served from the snapshot built into Mandara:
 /// `builtin:<catalog>`. Nothing about it touches the network.
@@ -88,9 +90,15 @@ pub struct CatalogSource {
     pub id: String,
     pub name: String,
     pub kind: CatalogKind,
+    /// A switched-off source stays configured but is not listed or fetched.
+    pub enabled: bool,
     pub index_url: String,
     pub files_url: String,
     pub directory_url: String,
+}
+
+fn enabled() -> bool {
+    true
 }
 
 /// A catalog source's fields as a file holds them.
@@ -99,6 +107,8 @@ struct SavedSource {
     id: String,
     name: String,
     kind: CatalogKind,
+    #[serde(default = "enabled")]
+    enabled: bool,
     index_url: String,
     #[serde(default)]
     files_url: String,
@@ -109,18 +119,21 @@ struct SavedSource {
 impl SavedSource {
     /// The fields as they are, built-in catalogs as `kind = "builtin"`.
     fn plain(source: CatalogSource) -> Self {
-        let CatalogSource { id, name, kind, index_url, files_url, directory_url } = source;
-        Self { id, name, kind, index_url, files_url, directory_url }
+        let CatalogSource { id, name, kind, enabled, index_url, files_url, directory_url } = source;
+        Self { id, name, kind, enabled, index_url, files_url, directory_url }
     }
 }
 
 impl From<SavedSource> for CatalogSource {
     fn from(saved: SavedSource) -> Self {
         if let Some(legacy) = LEGACY_DEFAULTS.iter().find(|legacy| legacy.matches(&saved)) {
-            return Self::builtin(&saved.id, &saved.name, legacy.catalog);
+            let mut source = Self::builtin(&saved.id, &saved.name, legacy.catalog);
+            // The migration still keeps the switch the file saved.
+            source.enabled = saved.enabled;
+            return source;
         }
-        let SavedSource { id, name, kind, index_url, files_url, directory_url } = saved;
-        Self { id, name, kind, index_url, files_url, directory_url }
+        let SavedSource { id, name, kind, enabled, index_url, files_url, directory_url } = saved;
+        Self { id, name, kind, enabled, index_url, files_url, directory_url }
     }
 }
 
@@ -134,6 +147,7 @@ impl From<CatalogSource> for SavedSource {
                 id: source.id,
                 name: source.name,
                 kind: legacy.kind,
+                enabled: source.enabled,
                 index_url: legacy.index_url.into(),
                 files_url: legacy.files_url.into(),
                 directory_url: legacy.directory_url.into(),
@@ -163,6 +177,7 @@ impl CatalogSource {
             id: id.into(),
             name: name.into(),
             kind: CatalogKind::Builtin,
+            enabled: true,
             index_url: format!("{BUILTIN_SCHEME}{catalog}"),
             files_url: String::new(),
             directory_url: String::new(),
@@ -187,10 +202,72 @@ pub enum CatalogKind {
     Builtin,
 }
 
+/// Where a folder of user templates comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TemplateFolderKind {
+    /// A folder the person already keeps on this machine.
+    #[default]
+    Local,
+    /// A git repository cloned into Mandara's data folder.
+    Repository,
+}
+
+/// A folder of user templates: the person's own directory, or a git
+/// repository (optionally one subfolder of it). Templates found inside are
+/// merged into [`AppThemesConfig::user`] with their `directory` set to where
+/// they were found, so relative input paths keep resolving.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TemplateFolder {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub kind: TemplateFolderKind,
+    /// Local folder, or where the repository is cloned.
+    pub path: String,
+    /// Repository URL (`kind = "repository"`).
+    pub url: String,
+    pub branch: String,
+    /// Folder inside the repository to read; empty reads its root.
+    pub subfolder: String,
+    pub auto_update: bool,
+}
+
+impl Default for TemplateFolder {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            enabled: true,
+            kind: TemplateFolderKind::Local,
+            path: String::new(),
+            url: String::new(),
+            branch: "main".into(),
+            subfolder: String::new(),
+            auto_update: false,
+        }
+    }
+}
+
+impl TemplateFolder {
+    /// A local folder of templates.
+    pub fn local(id: &str, name: &str, path: &str) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            path: path.into(),
+            ..Default::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppThemesConfig {
     pub sources: Vec<CatalogSource>,
+    /// Folders and repositories of the person's own templates.
+    pub folders: Vec<TemplateFolder>,
     /// Catalog ids are qualified by source (`community:bat`).
     pub enabled: Vec<String>,
     /// Consent is bound to the installed revision and its reviewed destinations.
@@ -210,6 +287,9 @@ impl Default for AppThemesConfig {
                 CatalogSource::builtin("community", "Community templates", "community"),
                 CatalogSource::builtin("official", "Official templates", "official"),
             ],
+            // No folder by default: nothing is scanned until the person adds
+            // one in Studio.
+            folders: Vec::new(),
             enabled: Vec::new(),
             approved: BTreeMap::new(),
             user: BTreeMap::new(),
@@ -250,6 +330,37 @@ impl AppThemesConfig {
                 && sources.iter().all(|id| valid_id(id) && *id != "user"),
             "app-template source ids must be valid, unique and different from user"
         );
+        anyhow::ensure!(
+            self.folders.len() <= MAX_FOLDERS,
+            "too many template folders"
+        );
+        let folders: std::collections::BTreeSet<_> =
+            self.folders.iter().map(|folder| folder.id.as_str()).collect();
+        anyhow::ensure!(
+            folders.len() == self.folders.len()
+                && folders.iter().all(|id| valid_id(id) && *id != "user"),
+            "template folder ids must be valid, unique and different from user"
+        );
+        for folder in &self.folders {
+            anyhow::ensure!(
+                folder.name.len() <= 256
+                    && folder.path.len() <= 4096
+                    && folder.url.len() <= 4096
+                    && folder.branch.len() <= 256
+                    && folder.subfolder.len() <= 4096,
+                "template folder metadata is too large"
+            );
+            match folder.kind {
+                TemplateFolderKind::Local => anyhow::ensure!(
+                    !folder.path.trim().is_empty(),
+                    "a local template folder needs a path"
+                ),
+                TemplateFolderKind::Repository => anyhow::ensure!(
+                    folder.url.starts_with("https://") && !folder.branch.trim().is_empty(),
+                    "template repositories use HTTPS and a branch"
+                ),
+            }
+        }
         anyhow::ensure!(
             self.enabled.len() <= MAX_TEMPLATES
                 && self.user.len() <= MAX_TEMPLATES
@@ -518,6 +629,36 @@ mod tests {
         // A source written by hand without file URLs is still read.
         let source: CatalogSource = toml::from_str("id = 'extra'\nname = 'Extra'\nkind = 'builtin'\nindex_url = 'builtin:community'\n").unwrap();
         assert_eq!(source.builtin_catalog(), Some("community"));
+    }
+
+    #[test]
+    fn sources_and_folders_keep_their_switches() {
+        // An older file has no switch: the source stays on.
+        let config: AppThemesConfig = toml::from_str(
+            "[[sources]]\nid = 'mine'\nname = 'Mine'\nkind = 'index'\nindex_url = 'https://example.org/index'\nfiles_url = 'https://example.org/{app}/{file}'\n",
+        )
+        .unwrap();
+        assert!(config.sources[0].enabled);
+        let mut config = AppThemesConfig::default();
+        config.sources[0].enabled = false;
+        let encoded = toml::to_string(&config).unwrap();
+        assert!(!toml::from_str::<AppThemesConfig>(&encoded).unwrap().sources[0].enabled);
+    }
+
+    #[test]
+    fn template_folders_are_named_and_bounded() {
+        let mut config = AppThemesConfig::default();
+        config.folders.push(TemplateFolder::local("mine", "Mine", "~/templates"));
+        config.validate().unwrap();
+        config.folders.push(TemplateFolder::local("mine", "Again", "~/other"));
+        assert!(config.validate().is_err(), "ids are unique");
+        config.folders.pop();
+        config.folders[0].kind = TemplateFolderKind::Repository;
+        assert!(config.validate().is_err(), "a repository needs an HTTPS URL");
+        config.folders[0].url = "https://example.org/dotfiles".into();
+        config.validate().unwrap();
+        config.folders[0].id = "user".into();
+        assert!(config.validate().is_err(), "user is reserved");
     }
 
     #[test]

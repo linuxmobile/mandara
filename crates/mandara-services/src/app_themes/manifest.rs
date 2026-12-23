@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// Enough for multi-client themes while bounding one imported package.
 pub const MAX_ENTRIES: usize = 128;
 /// A manifest is metadata and short inline styles, not an arbitrary data archive.
-const MAX_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]

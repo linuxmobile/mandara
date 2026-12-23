@@ -50,6 +50,7 @@ mod tests {
             id: "community".into(),
             name: "Community templates".into(),
             kind: CatalogKind::Index,
+            enabled: true,
             index_url: LEGACY_COMMUNITY_INDEX_URL.into(),
             files_url: LEGACY_COMMUNITY_FILES_URL.into(),
             directory_url: String::new(),

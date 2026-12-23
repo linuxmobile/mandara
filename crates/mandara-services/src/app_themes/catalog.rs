@@ -697,6 +697,7 @@ mod tests {
             id: "demo".into(),
             name: "Demo".into(),
             kind: CatalogKind::Index,
+            enabled: true,
             index_url: "https://example.invalid/index".into(),
             files_url: "https://example.invalid/{app}/{file}".into(),
             directory_url: String::new(),

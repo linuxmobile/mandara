@@ -73,7 +73,8 @@ pub async fn discover(
             http: Http::default(),
             cancel,
         };
-        // Results keep source order.
+        // Results keep source order; a switched-off source is never fetched.
+        let sources: Vec<_> = sources.into_iter().filter(|source| source.enabled).collect();
         let mut result = Discovery::default();
         for chunk in sources.chunks(MAX_PARALLEL_SOURCES) {
             if fetch.cancel.load(Ordering::Acquire) {

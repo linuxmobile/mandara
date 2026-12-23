@@ -8,6 +8,7 @@ mod compat;
 mod compositor;
 pub mod firefox;
 mod file_io;
+pub mod folders;
 pub mod import;
 pub mod jobs;
 pub mod manifest;

@@ -120,13 +120,15 @@ together. Its switch enables or retires the template immediately; **Review**
 is there when you want to inspect the files first. Catalog entries already
 present in **Your templates** are hidden here. The page tabs (the same
 underlined bar as Themes, Desktop and Login & Lock) move between **Mandara
-apps**, the catalog, **Your templates** and **Template sources**, so editing a
-document never hides below the cards. Apps and their helper programs remain separate
+apps**, the catalog, **Your templates** and **Template sources**, so one view
+never hides below the cards. Apps and their helper programs remain separate
 installations. The installer offers Bash for imported scripts; app-specific
 helpers are listed in each package’s instructions. **Template sources** lists
-the catalogs in TOML: the two built-in ones (`kind = "builtin"`,
-`index_url = "builtin:community"` or `"builtin:official"`) and any HTTPS catalog
-you add, which is fetched when the catalog opens; save with Ctrl+Enter. In
+each catalog as a card with its own switch and inputs: the two built-in ones
+say they ship with Mandara and are read from its snapshot
+(`index_url = "builtin:community"` or `"builtin:official"`), and any HTTPS
+catalog you add is fetched when the catalog opens. Switch a source off to hide
+it without deleting it. In
 the config file itself the built-in catalogs keep the form older versions
 wrote (their old upstream addresses), so a config saved by this version still
 loads in an older one with your catalogs, enabled templates and approvals;
@@ -193,7 +195,13 @@ keeps your edit and asks you to apply the theme again.
 
 ### Author a template
 
-Open **Your templates** for a TOML editor, or import a local document:
+**Your templates** reads folders of template documents. Add a local folder,
+or a git repository and the subfolder inside it. Each folder has a switch, and
+every template found in it has its own switch. A repository is cloned once and
+fast-forwarded when it updates. Relative `input_path`s resolve beside the
+document that declares them.
+
+You can also import a local document:
 
 ```bash
 mandara msg theme apps import ~/Themes/apps.toml
@@ -201,7 +209,7 @@ mandara msg theme apps import ~/Themes/apps.toml
 
 Importing adds entries without enabling new ones. Reusing an existing template
 ID or custom-colour name is rejected so an import cannot replace your settings.
-In Studio, edit your document and save with Ctrl+Enter:
+A template document looks like this:
 
 ```toml
 [templates.example]
