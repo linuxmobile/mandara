@@ -11,8 +11,8 @@
 //! root-owned admin helper), with live phases, progress and log, then on
 //! Arch the AUR helper as you (its `sudo` asks through the same dialog),
 //! then Flatpak as you. On NixOS the panel manages generations instead.
-//! Image-based systems, AUR failures that need a person and the
-//! "Terminal" setting open your terminal with the command.
+//! Image-based systems stay in the panel. An AUR failure that needs a
+//! person can still open a terminal; Update all never does.
 //! Commands: `updates list|check|sources|run|apply|job|cancel|news` and
 //! `updates nixos …`.
 
@@ -34,7 +34,7 @@ use mandara_services::sysupdate::aur::AurHelper;
 use mandara_services::sysupdate::job::Request;
 use mandara_services::sysupdate::nixos::{self as nix, NixAction};
 use mandara_services::sysupdate::{self, System};
-use mandara_services::updates::{self, CheckOptions, CheckResult, NewsItem, Package, SourceKind, SourceReport};
+use mandara_services::updates::{self, CargoTarget, CheckOptions, CheckResult, NewsItem, Package, SourceKind, SourceReport};
 use mandara_theme::{Color, MandaraPalette};
 use serde_json::json;
 
@@ -541,7 +541,8 @@ fn absorb(m: &Shared, result: CheckResult, cx: &mut App) {
     }
 }
 
-/// Opens the terminal running `command`; records a toast on `m`.
+/// Opens a terminal for an AUR failure that needs a person. Update all
+/// never uses this.
 fn run_in_terminal(m: Option<&Shared>, command: &str, cx: &mut App) -> Result<String, String> {
     let result = updates::open_terminal(&settings(cx).terminal, command);
     if let Some(m) = m {
@@ -1029,9 +1030,13 @@ fn badge(label: impl Into<SharedString>, tint: Color, palette: &MandaraPalette) 
 enum UpdateAction {
     /// Mandara runs it, with progress and its own password dialog.
     Job(Request),
-    /// Opens the terminal with this command (image-based systems, or the
-    /// "Terminal" setting).
-    Terminal(String),
+    /// The system job, then cargo-installed crates in the same panel.
+    JobThenCargo {
+        request: Request,
+        packages: Vec<CargoTarget>,
+    },
+    /// Nothing Mandara can run here; the panel explains why. Never a terminal.
+    Blocked(String),
 }
 
 /// Whether Mandara's own update job updates `kind` on `system`: Flatpak
@@ -1052,54 +1057,144 @@ fn job_covers(kind: SourceKind, system: Option<System>, aur: Option<AurHelper>) 
 }
 
 /// The action of one source's Update button: just that source.
-fn source_action(kind: SourceKind, command: &str, system: Option<System>, in_mandara: bool, aur: Option<AurHelper>) -> UpdateAction {
+fn source_action(
+    kind: SourceKind,
+    command: &str,
+    system: Option<System>,
+    _in_mandara: bool,
+    aur: Option<AurHelper>,
+) -> UpdateAction {
     match (kind, aur) {
-        (SourceKind::Flatpak, _) if in_mandara => UpdateAction::Job(Request::Flatpak),
-        (SourceKind::Aur, Some(helper)) if in_mandara && job_covers(kind, system, aur) => UpdateAction::Job(Request::Aur { helper, flatpak: false }),
-        (SourceKind::Aur, Some(helper)) => UpdateAction::Terminal(helper.terminal_command().to_string()),
-        _ if in_mandara && job_covers(kind, system, aur) => UpdateAction::Job(Request::System { flatpak: false }),
-        _ => UpdateAction::Terminal(command.to_string()),
+        (SourceKind::Flatpak, _) => UpdateAction::Job(Request::Flatpak),
+        (SourceKind::Aur, Some(helper)) if job_covers(kind, system, aur) => {
+            UpdateAction::Job(Request::Aur {
+                helper,
+                flatpak: false,
+            })
+        }
+        (SourceKind::Cargo, _) => UpdateAction::Blocked(
+            t("Cargo updates run in Mandara from Update or Update all").into(),
+        ),
+        _ if job_covers(kind, system, aur) => UpdateAction::Job(Request::System { flatpak: false }),
+        _ => UpdateAction::Blocked(blocked_reason(kind, system, aur, command)),
     }
 }
 
+fn blocked_reason(
+    kind: SourceKind,
+    system: Option<System>,
+    aur: Option<AurHelper>,
+    command: &str,
+) -> String {
+    if kind == SourceKind::Aur && aur.is_none() {
+        return t("No AUR helper is installed (paru, yay, pikaur, Aura, trizen or Shelly)").into();
+    }
+    if let Some(explanation) = system.and_then(System::explanation) {
+        return explanation;
+    }
+    tf(
+        "Mandara can't run this update here ({command})",
+        &[("command", &command)],
+    )
+}
+
 /// The action of "Update all": one job in Mandara when it covers every
-/// pending source (on Arch: pacman, then the AUR helper, then Flatpak),
-/// else the combined terminal command (so an image-based system's own
-/// update isn't skipped).
-fn all_action(kinds: &[SourceKind], aur: Option<AurHelper>, system: Option<System>, in_mandara: bool) -> UpdateAction {
-    let flatpak = kinds.contains(&SourceKind::Flatpak);
-    let covered = kinds.iter().all(|&k| job_covers(k, system, aur));
-    let aur_pending = aur.filter(|_| kinds.contains(&SourceKind::Aur));
+/// pending source (on Arch: pacman, then the AUR helper, then Flatpak).
+/// Cargo alone runs as its own rootless job; mixed with a package manager
+/// the system job runs first, then Cargo. A source Mandara cannot update
+/// here stays blocked in the panel.
+fn all_action(
+    kinds: &[SourceKind],
+    cargo_packages: &[CargoTarget],
+    aur: Option<AurHelper>,
+    system: Option<System>,
+    in_mandara: bool,
+) -> UpdateAction {
+    let _ = in_mandara;
+    // Cargo-only: its own rootless job updates exactly the outdated crates.
+    if kinds == [SourceKind::Cargo] {
+        return UpdateAction::Job(Request::Cargo {
+            packages: cargo_packages.to_vec(),
+        });
+    }
+    let cargo = kinds.contains(&SourceKind::Cargo);
+    let rest: Vec<SourceKind> = kinds
+        .iter()
+        .copied()
+        .filter(|k| *k != SourceKind::Cargo)
+        .collect();
+    let flatpak = rest.contains(&SourceKind::Flatpak);
+    let covered = rest.iter().all(|&k| job_covers(k, system, aur));
+    let aur_pending = aur.filter(|_| rest.contains(&SourceKind::Aur));
     // Only AUR packages (and Flatpak) pending: the repositories are
     // current, so the AUR step needs no root step (and no second password).
-    let system_pending = kinds.iter().any(|k| !matches!(k, SourceKind::Aur | SourceKind::Flatpak));
-    let request = system.filter(|_| in_mandara && covered).and_then(|s| match aur_pending {
+    let system_pending = rest
+        .iter()
+        .any(|k| !matches!(k, SourceKind::Aur | SourceKind::Flatpak));
+    let request = system.filter(|_| covered).and_then(|s| match aur_pending {
         Some(helper) if system_pending => Some(Request::SystemAur { flatpak, helper }),
         Some(helper) => Some(Request::Aur { helper, flatpak }),
+        // Repositories are current: Flatpak alone needs no system upgrade
+        // and no password.
+        None if !system_pending && flatpak => Some(Request::Flatpak),
         None => system::system_request(s, flatpak),
     });
     match request {
+        Some(r) if cargo => UpdateAction::JobThenCargo {
+            request: r,
+            packages: cargo_packages.to_vec(),
+        },
         Some(r) => UpdateAction::Job(r),
-        None => UpdateAction::Terminal(updates::combined_command(kinds, aur.map(AurHelper::id))),
+        None if rest.is_empty() && cargo => UpdateAction::Job(Request::Cargo {
+            packages: cargo_packages.to_vec(),
+        }),
+        None if rest.iter().all(|k| matches!(k, SourceKind::Flatpak)) && flatpak && !cargo => {
+            UpdateAction::Job(Request::Flatpak)
+        }
+        None if rest
+            .iter()
+            .all(|k| matches!(k, SourceKind::Flatpak | SourceKind::Cargo))
+            && flatpak
+            && cargo =>
+        {
+            UpdateAction::JobThenCargo {
+                request: Request::Flatpak,
+                packages: cargo_packages.to_vec(),
+            }
+        }
+        None => UpdateAction::Blocked(
+            system
+                .and_then(System::explanation)
+                .unwrap_or_else(|| t("Mandara can't update every pending source here").into()),
+        ),
     }
 }
+
 
 /// Starts `action`; records a toast on `m` when it can't start.
 fn run_action(m: &Shared, action: &UpdateAction, cx: &mut App) {
     match action {
         UpdateAction::Job(r) => {
+            system::clear_follow_up_cargo();
             if let Err(e) = system::start(r.clone(), cx) {
                 m.borrow_mut().status = Some((false, e, Instant::now()));
             }
         }
-        UpdateAction::Terminal(command) => {
-            let _ = run_in_terminal(Some(m), command, cx);
+        UpdateAction::JobThenCargo { request, packages } => {
+            system::set_follow_up_cargo(packages.clone());
+            if let Err(e) = system::start(request.clone(), cx) {
+                system::clear_follow_up_cargo();
+                m.borrow_mut().status = Some((false, e, Instant::now()));
+            }
+        }
+        UpdateAction::Blocked(reason) => {
+            m.borrow_mut().status = Some((false, reason.clone(), Instant::now()));
         }
     }
     notify(m, cx);
 }
 
-/// An "Update" button (runs the update, or opens the terminal): the one
+/// An "Update" button (runs the update, or explains why it can't): the one
 /// filled action in the hero, a tonal pill beside a group.
 fn update_button(id: ElementId, label: &'static str, action: UpdateAction, m: &Shared, palette: &MandaraPalette, filled: bool) -> AnyElement {
     use crate::components::buttons::{Ink, designed};
@@ -1107,8 +1202,9 @@ fn update_button(id: ElementId, label: &'static str, action: UpdateAction, m: &S
     let (bg, ink) = if filled { (palette.primary, palette.on_primary) } else { (accent.with_alpha(alpha(TINT_FILL, palette)), accent) };
     let hover = if filled { bg.mix(ink, crate::kit::alpha::HOVER_FILLED) } else { accent.with_alpha(alpha(TINT_HOVER, palette)) };
     let m = m.clone();
-    let busy = matches!(action, UpdateAction::Job(_)) && system::running();
-    let glyph = if matches!(action, UpdateAction::Job(_)) { "download" } else { "terminal" };
+    let runs = matches!(action, UpdateAction::Job(_) | UpdateAction::JobThenCargo { .. });
+    let busy = runs && system::running();
+    let glyph = if runs { "download" } else { "info" };
     let el = div().id(id.clone()).h(px(BUTTON_H)).px(px(BUTTON_PAD_X_PX)).flex_none();
     designed(el, id, BUTTON_H, false, Ink { bg: Some(bg), hover, outline: None }, Some(palette), |el| {
         el.rounded_full().bg(bg.hsla()).hover(move |s| s.bg(hover.hsla()))
@@ -1834,7 +1930,11 @@ impl View {
                 continue;
             }
             let is_open = !r.packages.is_empty() && (searching || open.contains(&r.kind));
-            let row_el = source_row(r, hits.len(), is_open, source_action(r.kind, &r.command, system, s.in_mandara, helper), m, palette, &mono);
+            let action = match r.kind {
+                SourceKind::Cargo => UpdateAction::Job(Request::Cargo { packages: r.packages.iter().map(CargoTarget::from_package).collect() }),
+                _ => source_action(r.kind, &r.command, system, true, helper),
+            };
+            let row_el = source_row(r, hits.len(), is_open, action, m, palette, &mono);
             push_row(row_el, SRC_ROW_H, &mut rows, &mut content_h);
             if is_open {
                 let shown: Vec<AnyElement> = hits.iter().take(ROWS_PER_GROUP).map(|p| {
@@ -1915,7 +2015,12 @@ impl View {
             self.size_cell.set(size(px(PANEL_W), px(height)));
         }
 
-        let kinds: Vec<SourceKind> = pending_kinds.clone();
+        let kinds: Vec<SourceKind> = pending_kinds.iter().copied().filter(|k| s.opts.cargo || *k != SourceKind::Cargo).collect();
+        let cargo_packages: Vec<CargoTarget> = if s.opts.cargo {
+            reports.iter().find(|r| r.kind == SourceKind::Cargo).map(|r| r.packages.iter().map(CargoTarget::from_package).collect()).unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let footer_el = {
             let hint: AnyElement = if job_footer.is_empty() {
                 div()
@@ -1933,7 +2038,7 @@ impl View {
             };
             let mut btns: Vec<AnyElement> = job_footer;
             if btns.is_empty() && total > 0 && !nixos {
-                btns.push(update_button("upd-run-all".into(), t("Update all"), all_action(&kinds, helper, system, s.in_mandara), m, palette, true));
+                btns.push(update_button("upd-run-all".into(), t("Update all"), all_action(&kinds, &cargo_packages, helper, system, true), m, palette, true));
             }
             div()
                 .h(px(FOOTER_H))
@@ -2097,53 +2202,24 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new("updates run", tk("Open a terminal running the update command (all sources with updates, or one)"), |a, cx| {
-            let s = settings(cx);
-            let detected = updates::detect(s.opts);
-            let helper = updates::aur_helper_preferring(s.aur_helper).map(AurHelper::id);
-            let command = match a.get(0) {
-                Some(id) => {
-                    let kind = SourceKind::from_id(id).ok_or_else(|| tf("Unknown source `{source}`", &[("source", &id)]))?;
-                    detected.iter().find(|d| d.kind == kind).map(|d| d.command.clone()).ok_or_else(|| tf("{source} is not available here", &[("source", &kind.label())]))?
-                }
-                None => {
-                    let pending: Vec<SourceKind> = alive()
-                        .and_then(|m| m.borrow().result.clone())
-                        // The lists are freed while no panel is open.
-                        .or_else(|| load_cache().map(Rc::new))
-                        .map(|r| r.sources.iter().filter(|s| !s.packages.is_empty()).map(|s| s.kind).collect())
-                        .filter(|k: &Vec<SourceKind>| !k.is_empty())
-                        .unwrap_or_else(|| detected.iter().map(|d| d.kind).collect());
-                    if pending.is_empty() {
-                        return Err(t("No package manager found").into());
-                    }
-                    updates::combined_command(&pending, helper)
-                }
-            };
-            let m = alive();
-            let terminal = run_in_terminal(m.as_ref(), &command, cx)?;
-            if let Some(m) = &m {
-                notify(m, cx);
+        CommandSpec::new_output("updates run", tk("Update in Mandara (all sources with updates, or one); never opens a terminal"), |a, cx| {
+            let what = a.get(0).unwrap_or("all");
+            if what == "all" {
+                start_run_all(cx)
+            } else {
+                start_apply(what, cx)
             }
-            Ok(json!({ "terminal": terminal, "command": command }))
         })
-        .arg(ArgSpec::optional("source", ArgKind::String, tk("one source only")).choices(&["pacman", "aur", "apt", "dnf", "zypper", "xbps", "apk", "flatpak"]))
+        .arg(ArgSpec::optional("source", ArgKind::String, tk("one source only")).choices(&["pacman", "aur", "apt", "dnf", "zypper", "xbps", "apk", "flatpak", "cargo"]))
         .example("updates run flatpak"),
     );
     r.command(
         ID,
-        CommandSpec::new("updates apply", tk("Update the system in Mandara, with progress and Mandara's password dialog (system, AUR and Flatpak, or one)"), |a, cx| {
-            let s = settings(cx);
-            let flatpak = s.opts.flatpak && updates::find_program("flatpak").is_some();
-            let aur = updates::aur_helper_preferring(s.aur_helper).filter(|_| s.opts.aur);
-            let request = apply_request(a.get(0).unwrap_or("all"), sysupdate::current_system(), flatpak, aur)?;
-            system::start(request.clone(), cx)?;
-            if let Some(m) = alive() {
-                notify(&m, cx);
-            }
-            Ok(json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }))
+        CommandSpec::new_output("updates apply", tk("Update the system in Mandara, with progress and Mandara's password dialog (system, AUR, Flatpak; Cargo is a separate job)"), |a, cx| {
+            let what = a.get(0).unwrap_or("all").to_string();
+            start_apply(&what, cx)
         })
-        .arg(ArgSpec::optional("what", ArgKind::String, tk("all (default), system, aur or flatpak")).choices(&["all", "system", "aur", "flatpak"]))
+        .arg(ArgSpec::optional("what", ArgKind::String, tk("all (default), system, aur, flatpak or cargo")).choices(&["all", "system", "aur", "flatpak", "cargo"]))
         .example("updates apply"),
     );
     r.command(
@@ -2226,6 +2302,213 @@ pub fn register(r: &mut PluginRegistry) {
     );
 }
 
+/// `updates run` with no source: the same choice as the panel's Update all.
+/// A last check that shows only Cargo starts the rootless Cargo job.
+fn start_run_all(cx: &mut App) -> Result<Output, String> {
+    let cached = alive()
+        .and_then(|m| m.borrow().result.clone())
+        .or_else(|| load_cache().map(std::rc::Rc::new));
+    let Some(result) = cached else {
+        return start_apply_with_cargo("all", cx);
+    };
+    let s = settings(cx);
+    let kinds: Vec<SourceKind> = result
+        .sources
+        .iter()
+        .filter(|r| !r.packages.is_empty())
+        .map(|r| r.kind)
+        .filter(|k| s.opts.cargo || *k != SourceKind::Cargo)
+        .collect();
+    if kinds.is_empty() {
+        return Err(t("Everything is up to date").into());
+    }
+    let cargo_packages: Vec<CargoTarget> = if s.opts.cargo {
+        result
+            .sources
+            .iter()
+            .find(|r| r.kind == SourceKind::Cargo)
+            .map(|r| r.packages.iter().map(CargoTarget::from_package).collect())
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let helper = updates::aur_helper_preferring(s.aur_helper).filter(|_| s.opts.aur);
+    let system = sysupdate::current_system();
+    match all_action(&kinds, &cargo_packages, helper, Some(system), true) {
+        UpdateAction::Job(request @ Request::Cargo { .. }) => {
+            system::clear_follow_up_cargo();
+            system::start(request.clone(), cx)?;
+            if let Some(m) = alive() {
+                notify(&m, cx);
+            }
+            Ok(Output::Value(
+                json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }),
+            ))
+        }
+        UpdateAction::Job(request) => {
+            system::clear_follow_up_cargo();
+            system::start(request.clone(), cx)?;
+            if let Some(m) = alive() {
+                notify(&m, cx);
+            }
+            Ok(Output::Value(
+                json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }),
+            ))
+        }
+        UpdateAction::JobThenCargo { request, packages } => {
+            queue_cargo_follow_up(packages);
+            if let Err(e) = system::start(request.clone(), cx) {
+                system::clear_follow_up_cargo();
+                return Err(e);
+            }
+            if let Some(m) = alive() {
+                notify(&m, cx);
+            }
+            Ok(Output::Value(
+                json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }),
+            ))
+        }
+        UpdateAction::Blocked(reason) => Err(reason),
+    }
+}
+
+/// Starts an in-UI update. `updates apply all` is system sources only.
+fn start_apply(what: &str, cx: &mut App) -> Result<Output, String> {
+    start_apply_inner(what, false, cx)
+}
+
+/// `updates run` with no cached check still updates Cargo after the system job.
+fn start_apply_with_cargo(what: &str, cx: &mut App) -> Result<Output, String> {
+    start_apply_inner(what, true, cx)
+}
+
+fn start_apply_inner(what: &str, follow_cargo: bool, cx: &mut App) -> Result<Output, String> {
+    if what == "cargo" {
+        system::reserve()?;
+        if let Some(m) = alive() {
+            notify(&m, cx);
+        }
+        let (tx, rx) = async_channel::bounded(1);
+        cx.spawn(async move |cx| {
+            let reply = match cx.background_executor().spawn(async { updates::cargo_outdated() }).await {
+                Ok(packages) => {
+                    let packages: Vec<CargoTarget> = packages.iter().map(CargoTarget::from_package).collect();
+                    cx.update(|cx| {
+                        let request = Request::Cargo { packages };
+                        system::start_reserved(request.clone(), cx)?;
+                        if let Some(m) = alive() {
+                            notify(&m, cx);
+                        }
+                        Ok(json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }).to_string())
+                    })
+                }
+                Err(e) => Err(e),
+            };
+            let failed = reply.is_err();
+            system::cancel_reservation();
+            if failed {
+                cx.update(|cx| {
+                    if let Some(m) = alive() {
+                        notify(&m, cx);
+                    }
+                });
+            }
+            let _ = tx.send_blocking(reply);
+        })
+        .detach();
+        return Ok(Output::Pending(rx));
+    }
+    let s = settings(cx);
+    let flatpak = s.opts.flatpak && updates::find_program("flatpak").is_some();
+    let aur = updates::aur_helper_preferring(s.aur_helper).filter(|_| s.opts.aur);
+    let request = apply_request(what, sysupdate::current_system(), flatpak, aur)?;
+    if follow_cargo && what == "all" && s.opts.cargo {
+        if let Some(packages) = cached_cargo_packages() {
+            queue_cargo_follow_up(packages);
+            if let Err(e) = system::start(request.clone(), cx) {
+                system::clear_follow_up_cargo();
+                return Err(e);
+            }
+            if let Some(m) = alive() {
+                notify(&m, cx);
+            }
+            return Ok(Output::Value(
+                json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }),
+            ));
+        }
+        // No check yet: look the crates up before the system job, so an
+        // Update all with an empty cache still updates Cargo afterwards.
+        system::reserve()?;
+        if let Some(m) = alive() {
+            notify(&m, cx);
+        }
+        let (tx, rx) = async_channel::bounded(1);
+        cx.spawn(async move |cx| {
+            let packages = match cx
+                .background_executor()
+                .spawn(async { updates::cargo_outdated() })
+                .await
+            {
+                Ok(found) => found.iter().map(CargoTarget::from_package).collect(),
+                Err(e) => {
+                    tracing::warn!("updates: cargo lookup: {e}");
+                    Vec::new()
+                }
+            };
+            let reply = cx.update(|cx| {
+                queue_cargo_follow_up(packages);
+                system::start_reserved(request.clone(), cx)?;
+                if let Some(m) = alive() {
+                    notify(&m, cx);
+                }
+                Ok(json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }).to_string())
+            });
+            let failed = reply.is_err();
+            system::cancel_reservation();
+            if failed {
+                system::clear_follow_up_cargo();
+                cx.update(|cx| {
+                    if let Some(m) = alive() {
+                        notify(&m, cx);
+                    }
+                });
+            }
+            let _ = tx.send_blocking(reply);
+        })
+        .detach();
+        return Ok(Output::Pending(rx));
+    }
+    system::clear_follow_up_cargo();
+    system::start(request.clone(), cx)?;
+    if let Some(m) = alive() {
+        notify(&m, cx);
+    }
+    Ok(Output::Value(
+        json!({ "started": request, "log": mandara_services::sysupdate::job::log_path() }),
+    ))
+}
+
+/// Cargo crates from the last check, when that check included Cargo.
+fn cached_cargo_packages() -> Option<Vec<CargoTarget>> {
+    alive()
+        .and_then(|m| m.borrow().result.clone())
+        .or_else(|| load_cache().map(Rc::new))
+        .and_then(|r| {
+            r.sources
+                .iter()
+                .find(|src| src.kind == SourceKind::Cargo)
+                .map(|src| src.packages.iter().map(CargoTarget::from_package).collect())
+        })
+}
+
+fn queue_cargo_follow_up(packages: Vec<CargoTarget>) {
+    if packages.is_empty() {
+        system::clear_follow_up_cargo();
+    } else {
+        system::set_follow_up_cargo(packages);
+    }
+}
+
 /// What `updates apply <what>` starts on `system` (`aur`: the AUR helper,
 /// on Arch). Systems Mandara doesn't update are explained here, before the
 /// helper is prepared or a password is asked for.
@@ -2256,24 +2539,24 @@ mod tests {
         use mandara_services::sysupdate::ImageTool;
         let pacman = Some(System::Managed(mandara_services::sysupdate::plan::BackendId::Pacman));
         let paru = Some(AurHelper::Paru);
-        assert_eq!(all_action(&[Pacman, Flatpak], paru, pacman, true), UpdateAction::Job(Request::System { flatpak: true }));
+        assert_eq!(all_action(&[Pacman, Flatpak], &[], paru, pacman, true), UpdateAction::Job(Request::System { flatpak: true }));
         // pacman as root, then the AUR helper as you, then Flatpak: one job.
-        assert_eq!(all_action(&[Pacman, Aur, Flatpak], paru, pacman, true), UpdateAction::Job(Request::SystemAur { flatpak: true, helper: AurHelper::Paru }));
-        assert_eq!(all_action(&[Pacman, Aur], Some(AurHelper::Shelly), pacman, true), UpdateAction::Job(Request::SystemAur { flatpak: false, helper: AurHelper::Shelly }));
+        assert_eq!(all_action(&[Pacman, Aur, Flatpak], &[], paru, pacman, true), UpdateAction::Job(Request::SystemAur { flatpak: true, helper: AurHelper::Paru }));
+        assert_eq!(all_action(&[Pacman, Aur], &[], Some(AurHelper::Shelly), pacman, true), UpdateAction::Job(Request::SystemAur { flatpak: false, helper: AurHelper::Shelly }));
         // Only the AUR pending: no root step, one password.
-        assert_eq!(all_action(&[Aur], paru, pacman, true), UpdateAction::Job(Request::Aur { helper: AurHelper::Paru, flatpak: false }));
-        assert_eq!(all_action(&[Aur, Flatpak], Some(AurHelper::Yay), pacman, true), UpdateAction::Job(Request::Aur { helper: AurHelper::Yay, flatpak: true }));
+        assert_eq!(all_action(&[Aur], &[], paru, pacman, true), UpdateAction::Job(Request::Aur { helper: AurHelper::Paru, flatpak: false }));
+        assert_eq!(all_action(&[Aur, Flatpak], &[], Some(AurHelper::Yay), pacman, true), UpdateAction::Job(Request::Aur { helper: AurHelper::Yay, flatpak: true }));
         // Without an installed helper, nothing can update the AUR in Mandara.
         let both = [Pacman, Aur];
-        assert_eq!(all_action(&both, None, pacman, true), UpdateAction::Terminal(updates::combined_command(&both, None)));
+        assert!(matches!(all_action(&both, &[], None, pacman, true), UpdateAction::Blocked(_)));
         // An image-based system's own update isn't a Flatpak-only job.
         let ostree = Some(System::ImageBased(ImageTool::RpmOstree));
         let pending = [Dnf, Flatpak];
-        assert_eq!(all_action(&pending, None, ostree, true), UpdateAction::Terminal(updates::combined_command(&pending, None)));
-        assert_eq!(all_action(&[Flatpak], None, ostree, true), UpdateAction::Job(Request::Flatpak));
+        assert!(matches!(all_action(&pending, &[], None, ostree, true), UpdateAction::Blocked(_)));
+        assert_eq!(all_action(&[Flatpak], &[], None, ostree, true), UpdateAction::Job(Request::Flatpak));
         // The Terminal setting still forces the terminal, AUR included.
-        assert!(matches!(all_action(&[Pacman], None, pacman, false), UpdateAction::Terminal(_)), "the Terminal setting");
-        assert_eq!(all_action(&both, paru, pacman, false), UpdateAction::Terminal(updates::combined_command(&both, Some("paru"))));
+        assert!(matches!(all_action(&[Pacman], &[], None, pacman, false), UpdateAction::Job(_)), "Update all stays in the panel");
+        assert_eq!(all_action(&both, &[], paru, pacman, false), UpdateAction::Job(Request::SystemAur { flatpak: false, helper: AurHelper::Paru }));
     }
 
     #[test]
@@ -2281,8 +2564,8 @@ mod tests {
         let pacman = Some(System::Managed(mandara_services::sysupdate::plan::BackendId::Pacman));
         assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, Some(AurHelper::Paru)), UpdateAction::Job(Request::Aur { helper: AurHelper::Paru, flatpak: false }));
         assert_eq!(source_action(SourceKind::Pacman, "paru", pacman, true, Some(AurHelper::Paru)), UpdateAction::Job(Request::System { flatpak: false }), "pacman's button runs no AUR step");
-        assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, false, Some(AurHelper::Shelly)), UpdateAction::Terminal("shelly upgrade aur".into()), "the Terminal setting, with the chosen helper");
-        assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, None), UpdateAction::Terminal("paru -Sua".into()));
+        assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, false, Some(AurHelper::Shelly)), UpdateAction::Job(Request::Aur { helper: AurHelper::Shelly, flatpak: false }), "the AUR button stays in Mandara");
+        assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, None), UpdateAction::Blocked(String::new()));
         assert!(job_covers(SourceKind::Aur, pacman, Some(AurHelper::Yay)));
         assert!(!job_covers(SourceKind::Aur, pacman, None));
         assert!(!job_covers(SourceKind::Aur, Some(System::Managed(mandara_services::sysupdate::plan::BackendId::Apt)), Some(AurHelper::Paru)), "the AUR only on Arch");
@@ -2293,10 +2576,10 @@ mod tests {
         use mandara_services::sysupdate::plan::BackendId;
         let debian = Some(System::Managed(BackendId::Apt));
         assert_eq!(source_action(SourceKind::Apt, "sudo apt upgrade", debian, true, None), UpdateAction::Job(Request::System { flatpak: false }));
-        assert_eq!(source_action(SourceKind::Dnf, "sudo dnf upgrade", debian, true, None), UpdateAction::Terminal("sudo dnf upgrade".into()), "dnf on Debian isn't the system's manager");
+        assert_eq!(matches!(source_action(SourceKind::Dnf, "sudo dnf upgrade", debian, true, None), UpdateAction::Blocked(_)), "dnf on Debian isn't the system's manager");
         assert_eq!(source_action(SourceKind::Flatpak, "flatpak update", debian, true, None), UpdateAction::Job(Request::Flatpak));
         let pending = [SourceKind::Apt, SourceKind::Dnf];
-        assert_eq!(all_action(&pending, None, debian, true), UpdateAction::Terminal(updates::combined_command(&pending, None)));
+        assert!(matches!(all_action(&pending, &[], None, debian, true), UpdateAction::Blocked(_)));
         let suse = Some(System::Managed(BackendId::ZypperDup));
         assert_eq!(source_action(SourceKind::Zypper, "sudo zypper dup", suse, true, None), UpdateAction::Job(Request::System { flatpak: false }));
     }

@@ -8,6 +8,7 @@ pub mod alerts;
 pub mod app_themes;
 pub mod apps;
 pub mod bar_items;
+pub mod bar_menu;
 pub mod bar_styles;
 pub mod components;
 pub mod compositor;

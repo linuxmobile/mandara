@@ -140,15 +140,18 @@ struct PoolSpec {
     depth: u8,
     playlist: Vec<PathBuf>,
     newest: bool,
+    video: mandara_config::desktop::WallpaperVideo,
 }
 
 fn pool_spec(order: SlideshowOrder, cx: &App) -> PoolSpec {
-    let s = &config(cx).read(cx).get().wallpaper.slideshow;
+    let cfg = config(cx).read(cx).get();
+    let s = &cfg.wallpaper.slideshow;
     PoolSpec {
         folder: folder(cx),
         depth: if s.subfolders { defaults::SLIDESHOW_FOLDER_DEPTH } else { 1 },
         playlist: s.playlist.clone(),
         newest: order == SlideshowOrder::Newest,
+        video: cfg.wallpaper.video.clone(),
     }
 }
 
@@ -171,6 +174,15 @@ fn list_pool(spec: &PoolSpec) -> Result<Vec<PathBuf>, String> {
             picked
         }
     };
+    // A video that cannot play at all is skipped. One that still plays
+    // from its source stays: showing it starts the copy Auto asked for.
+    images.retain(|p| crate::wallpaper_convert::in_rotation_with(p, &spec.video));
+    if images.is_empty() {
+        return Err(match &spec.folder {
+            Some(dir) => mandara_i18n::tf("No images in {folder}", &[("folder", &dir.display())]),
+            None => mandara_i18n::t("The slideshow playlist is empty").to_string(),
+        });
+    }
     if spec.newest {
         newest_first(&mut images);
     }

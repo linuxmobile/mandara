@@ -96,7 +96,7 @@ pub fn round_item(cfg: &mandara_config::ShellConfig, vertical: bool, plugin: &st
         return Some((chip, ((width - chip) / 2.0).max(0.0)));
     }
     let m = super::layout::Metrics::of(cfg, scale);
-    let round = cfg.bar.item_capsules && cfg.bar.icon_shape != mandara_config::surfaces::BarIconShape::Match;
+    let round = cfg.bar.item_has_capsule(plugin) && cfg.bar.icon_shape != mandara_config::surfaces::BarIconShape::Match;
     (vertical || round).then(|| (m.height - m.chip_inset() * 2.0, m.chip_inset()))
 }
 

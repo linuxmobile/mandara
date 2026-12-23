@@ -121,19 +121,28 @@ pub fn register(r: &mut PluginRegistry) {
     });
     r.command(
         ID,
-        CommandSpec::new("wallpaper picker", mandara_i18n::tk("Open, close or toggle the wallpaper picker"), |a, cx| {
-            if !config(cx).read(cx).get().wallpaper.picker {
-                return Err("the wallpaper picker is switched off (Mandara Studio → Wallpaper)".into());
-            }
-            let open = match a.str(0)? {
-                "open" => true,
-                "close" => false,
-                _ => !shell(cx).read(cx).wallpaper_open,
-            };
-            shell(cx).update(cx, |s, cx| s.set_wallpaper_picker(open, cx));
-            Ok(json!({ "open": open }))
-        })
-        .arg(ArgSpec::required("action", ArgKind::Enum, mandara_i18n::tk("what to do")).choices(&["open", "close", "toggle"]))
+        CommandSpec::new(
+            "wallpaper picker",
+            mandara_i18n::tk("Open, close or toggle the wallpaper picker"),
+            |a, cx| {
+                if !config(cx).read(cx).get().wallpaper.picker {
+                    return Err(
+                        "the wallpaper picker is switched off (Mandara Studio → Wallpaper)".into(),
+                    );
+                }
+                let open = match a.str(0)? {
+                    "open" => true,
+                    "close" => false,
+                    _ => !shell(cx).read(cx).wallpaper_open,
+                };
+                shell(cx).update(cx, |s, cx| s.set_wallpaper_picker(open, cx));
+                Ok(json!({ "open": open }))
+            },
+        )
+        .arg(
+            ArgSpec::required("action", ArgKind::Enum, mandara_i18n::tk("what to do"))
+                .choices(&["open", "close", "toggle"]),
+        )
         .example("wallpaper picker toggle"),
     );
     r.command(
@@ -174,15 +183,29 @@ pub fn register(r: &mut PluginRegistry) {
     );
     r.command(
         ID,
-        CommandSpec::new("wallpaper random", mandara_i18n::tk("Pick a random image or video from the wallpaper folder"), |_, cx| {
-            let all = list(&directory(cx));
-            if all.is_empty() {
-                return Err(format!("no images in {}", directory(cx).display()));
-            }
+        CommandSpec::new_output("wallpaper random", mandara_i18n::tk("Pick a random image or video from the wallpaper folder"), |_, cx| {
+            let dir = directory(cx);
+            let video = crate::state::config(cx).read(cx).get().wallpaper.video.clone();
             let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as usize).unwrap_or(0);
-            let path = all[n % all.len()].clone();
-            apply(path.clone(), cx);
-            Ok(json!({ "path": path }))
+            // Off the UI thread: a clip that cannot play at all is
+            // skipped; one that still plays from its source is kept.
+            let task = cx.background_executor().spawn(async move {
+                let all: Vec<_> = list(&dir).into_iter().filter(|p| crate::wallpaper_convert::in_rotation_with(p, &video)).collect();
+                if all.is_empty() { Err(format!("no images in {}", dir.display())) } else { Ok(all[n % all.len()].clone()) }
+            });
+            let (tx, rx) = async_channel::bounded(1);
+            cx.spawn(async move |cx| {
+                let picked = task.await;
+                cx.update(|cx| {
+                    let reply = picked.map(|path| {
+                        apply(path.clone(), cx);
+                        json!({ "path": path }).to_string()
+                    });
+                    let _ = tx.try_send(reply);
+                });
+            })
+            .detach();
+            Ok(Output::Pending(rx))
         }),
     );
     r.command(

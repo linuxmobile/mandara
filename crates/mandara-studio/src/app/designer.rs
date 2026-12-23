@@ -394,6 +394,7 @@ fn apply_preset_in(c: &mut ShellConfig, p: &Preset, replace_items: bool, known: 
             // built on zones turns them off.
             if p.capsules {
                 c.bar.item_capsules = false;
+                c.bar.item_capsule.clear();
             }
         }
     }
@@ -859,6 +860,7 @@ mod tests {
         }
         assert!(bar_capable("power"));
         assert!(bar_capable("processes"));
+        assert!(bar_capable("profiles"));
         assert!(bar_capable("third-party-example"));
     }
 
@@ -1073,8 +1075,9 @@ mod tests {
             let mut c = bar();
             c.bar.style = None;
             c.bar.item_capsules = true;
+            c.bar.item_capsule = vec!["clock".into()];
             apply_preset_in(&mut c, p, false, &known);
-            assert!(c.bar.capsules && !c.bar.item_capsules, "{}: its zone capsules show", p.name);
+            assert!(c.bar.capsules && !c.bar.item_capsules && c.bar.item_capsule.is_empty(), "{}: its zone capsules show", p.name);
         }
         // A preset without zone capsules leaves the item capsules alone.
         for p in PRESETS.iter().filter(|p| !p.capsules && p.style.is_none()) {

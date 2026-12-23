@@ -142,6 +142,8 @@ pub(super) struct ZoneLook {
     /// One capsule under the whole group / one under every item.
     pub group_capsule: bool,
     pub item_capsules: bool,
+    /// Plugin ids that wear a capsule when [`Self::item_capsules`] is off.
+    pub capsule_ids: Vec<String>,
     pub fill: Color,
     pub edge: Option<Color>,
     pub accent: Color,
@@ -312,6 +314,7 @@ impl ShellView {
             room: self.sides[s].chip,
             group_capsule: items.chips == SideBarChips::Island,
             item_capsules: items.chips == SideBarChips::Pills,
+            capsule_ids: Vec::new(),
             fill: accent.with_alpha(CHIP_WASH_ALPHA * sb.chip_fill()),
             edge: None,
             accent,
