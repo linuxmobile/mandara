@@ -17,6 +17,11 @@
 
 use crate::family::Family;
 
+/// Every supported compositor's name, for a message.
+pub fn names() -> String {
+    SUPPORTED.iter().map(|c| c.label).collect::<Vec<_>>().join(", ")
+}
+
 /// A compositor Mandara supports.
 #[derive(Debug)]
 pub struct Compositor {
@@ -56,6 +61,12 @@ pub const SUPPORTED: &[Compositor] = &[
     // COSMIC is a desktop session, like Plasma: supported where it is
     // installed, never added as a lone compositor.
     Compositor { id: "cosmic", aliases: &["cosmic-comp"], label: "COSMIC", programs: &["cosmic-comp"], packages: &[] },
+    // Jay is in the AUR and CachyOS's repositories, not in Arch's own:
+    // supported once installed. Mandara writes nothing into its configuration.
+    Compositor { id: "jay", aliases: &[], label: "Jay", programs: &["jay"], packages: &[] },
+    // Pinnacle is built from source: supported once installed. Its config is
+    // the user's own program, which Mandara never touches.
+    Compositor { id: "pinnacle", aliases: &[], label: "Pinnacle", programs: &["pinnacle"], packages: &[] },
 ];
 
 impl Compositor {
@@ -112,6 +123,15 @@ mod tests {
         for f in [Family::Gentoo, Family::Solus, Family::NixOS, Family::Unknown] {
             assert!(names(f).is_empty(), "{f}");
         }
+    }
+
+    #[test]
+    fn the_message_names_every_compositor() {
+        let names = super::names();
+        for c in SUPPORTED {
+            assert!(names.split(", ").any(|name| name == c.label), "{}: {names}", c.label);
+        }
+        assert!(names.ends_with("Jay, Pinnacle"), "{names}");
     }
 
     #[test]
