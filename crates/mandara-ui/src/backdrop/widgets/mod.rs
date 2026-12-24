@@ -118,6 +118,8 @@ pub struct WidgetScene {
     /// Outputs where the desktop is visible; hidden widgets never schedule ticks.
     pub visible: Vec<String>,
     pub units: Units,
+    /// The unit wind speeds are in, whatever the others are.
+    pub wind_unit: mandara_config::desktop::WindUnit,
     pub h24: bool,
     pub rtl: bool,
     /// The widget being dragged in edit mode: its planes move with the
@@ -586,6 +588,7 @@ impl Default for WidgetScene {
             weather: None,
             visible: Vec::new(),
             units: Units::default(),
+            wind_unit: Default::default(),
             h24: true,
             rtl: false,
             moving: None,
@@ -1203,7 +1206,7 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
             (cfg, tick, o.physical, o.scale120, wallpaper_key),
             (scene.on_surface.to_rgba8(), scene.surface.to_rgba8(), o.primary.to_rgba8(), o.fonts, &scene.weather),
             (scene.h24, scene.rtl, mandara_i18n::language()),
-            (cache_key::debug(&scene.units),scene.week_start),
+            (cache_key::debug(&(scene.units, scene.wind_unit)),scene.week_start),
             data_key(w, scene, now.timestamp_millis()),
             morph_tick,
         ));
