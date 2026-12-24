@@ -62,6 +62,9 @@ assets/plugins/audio/icon.svg
 assets/plugins/authenticator/cover.png
 assets/plugins/authenticator/icon.png
 assets/plugins/authenticator/icon.svg
+assets/plugins/automations/cover.png
+assets/plugins/automations/icon.png
+assets/plugins/automations/icon.svg
 assets/plugins/backups/cover.png
 assets/plugins/backups/icon.png
 assets/plugins/backups/icon.svg
@@ -104,6 +107,9 @@ assets/plugins/cursors/icon.svg
 assets/plugins/date-time/cover.png
 assets/plugins/date-time/icon.png
 assets/plugins/date-time/icon.svg
+assets/plugins/default-apps/cover.png
+assets/plugins/default-apps/icon.png
+assets/plugins/default-apps/icon.svg
 assets/plugins/desktop-calendar/cover.png
 assets/plugins/desktop-calendar/icon.png
 assets/plugins/desktop-calendar/icon.svg
@@ -128,6 +134,9 @@ assets/plugins/desktop-weather/icon.svg
 assets/plugins/desktop-world-clock/cover.png
 assets/plugins/desktop-world-clock/icon.png
 assets/plugins/desktop-world-clock/icon.svg
+assets/plugins/displays/cover.png
+assets/plugins/displays/icon.png
+assets/plugins/displays/icon.svg
 assets/plugins/dock/cover.png
 assets/plugins/dock/icon.png
 assets/plugins/dock/icon.svg
@@ -152,6 +161,9 @@ assets/plugins/home-assistant/icon.svg
 assets/plugins/icon-themes/cover.png
 assets/plugins/icon-themes/icon.png
 assets/plugins/icon-themes/icon.svg
+assets/plugins/input-devices/cover.png
+assets/plugins/input-devices/icon.png
+assets/plugins/input-devices/icon.svg
 assets/plugins/keybinds/cover.png
 assets/plugins/keybinds/icon.png
 assets/plugins/keybinds/icon.svg
@@ -203,6 +215,9 @@ assets/plugins/notifications/icon.svg
 assets/plugins/opencode-go/cover.png
 assets/plugins/opencode-go/icon.png
 assets/plugins/opencode-go/icon.svg
+assets/plugins/osd/cover.png
+assets/plugins/osd/icon.png
+assets/plugins/osd/icon.svg
 assets/plugins/performance/cover.png
 assets/plugins/performance/icon.png
 assets/plugins/performance/icon.svg
@@ -296,6 +311,9 @@ assets/plugins/updates/icon.svg
 assets/plugins/uptime/cover.png
 assets/plugins/uptime/icon.png
 assets/plugins/uptime/icon.svg
+assets/plugins/users/cover.png
+assets/plugins/users/icon.png
+assets/plugins/users/icon.svg
 assets/plugins/wallhaven/cover.png
 assets/plugins/wallhaven/icon.png
 assets/plugins/wallhaven/icon.svg
