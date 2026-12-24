@@ -59,7 +59,6 @@ mod tests;
 
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -72,6 +71,9 @@ use crate::compositor::{Target, included_files, is_generated};
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 /// How often a running checker is polled for its exit.
 const POLL: Duration = Duration::from_millis(10);
+/// Output kept from one run, and read at once.
+const MAX_OUTPUT: usize = 4 << 20;
+const PIPE_CHUNK: usize = 16 << 10;
 /// Raw checker output kept in a report (for "Details" and bug reports).
 const RAW_LIMIT: usize = 16 * 1024;
 /// Largest config file the doctor reads lines from.
@@ -436,6 +438,11 @@ pub trait CompositorCheck: Sync {
     fn collect(&self, _stage: &Stage, out: Output) -> Output {
         out
     }
+    /// Whether the compositor has already turned the private copy down and
+    /// would only stay up on its own defaults now.
+    fn given_up(&self, _stage: &Stage) -> bool {
+        false
+    }
     /// Whether the checker considers the config broken, beyond what was
     /// parsed (an exit status; MangoWM's isn't reliable).
     fn rejected(&self, out: &Output) -> bool {
@@ -593,11 +600,17 @@ pub(crate) fn check_with_cwd(target: Target, root: &Path, cwd: Option<&Path>, en
     };
     let mut extra: Vec<(&str, OsString)> = check.env().iter().map(|(key, value)| (*key, OsString::from(value))).collect();
     extra.extend(stage.iter().flat_map(Stage::env).map(|(key, value)| (key, value.into_os_string())));
-    let cwd = cwd.filter(|p| p.is_dir()).or_else(|| root.parent().filter(|p| p.is_dir())).unwrap_or(Path::new("/"));
-    let ran = run(&argv, cwd, env, &extra).map(|out| match &stage {
+    let cwd = cwd
+        .filter(|p| p.is_dir())
+        .or_else(|| root.parent().filter(|p| p.is_dir()))
+        .unwrap_or(Path::new("/"));
+    let given_up = || stage.as_ref().is_some_and(|stage| check.given_up(stage));
+    let ran = run(&argv, cwd, env, &extra, &given_up).map(|out| match &stage {
         Some(stage) => check.collect(stage, out),
         None => out,
     });
+    // A compositor that rejected the private copy, or stayed up on it, still
+    // wrote why.
     let ran = match (ran, &stage) {
         (Err(RunError::TimedOut), Some(stage)) => {
             let out = check.collect(stage, Output { stdout: String::new(), stderr: String::new(), success: false });
@@ -658,8 +671,19 @@ pub(crate) fn now_secs() -> u64 {
 /// The installed version as the program prints it (`mango 0.18.4(release)`
 /// → `0.18.4`).
 fn probe_version(check: &dyn CompositorCheck, env: &CheckEnv) -> Option<String> {
-    let program = env.argv.as_ref().and_then(|a| a.first().cloned()).unwrap_or_else(|| check.program().into());
-    let out = run(&[program, check.version_flag().into()], Path::new("/"), env, &[]).ok()?;
+    let program = env
+        .argv
+        .as_ref()
+        .and_then(|a| a.first().cloned())
+        .unwrap_or_else(|| check.program().into());
+    let out = run(
+        &[program, check.version_flag().into()],
+        Path::new("/"),
+        env,
+        &[],
+        &|| false,
+    )
+    .ok()?;
     version_in(&out.text())
 }
 
@@ -687,15 +711,42 @@ enum RunError {
 }
 
 /// Runs `argv` read-only: stdin closed, a private empty runtime dir, no
-/// display, a timeout; both pipes drained on their own threads so a chatty
-/// checker never blocks. `extra` is the checker's own environment.
-fn run(argv: &[OsString], cwd: &Path, env: &CheckEnv, extra: &[(&str, OsString)]) -> Result<Output, RunError> {
+/// display, a timeout. Both pipes are read as it writes, so a chatty checker
+/// never blocks. The run ends with the checker, or as soon as `done` says
+/// that nothing more will come; whatever it started ends with it.
+/// `extra` is the checker's own environment.
+fn run(
+    argv: &[OsString],
+    cwd: &Path,
+    env: &CheckEnv,
+    extra: &[(&str, OsString)],
+    done: &dyn Fn() -> bool,
+) -> Result<Output, RunError> {
+    use std::os::unix::process::CommandExt as _;
     use std::process::{Command, Stdio};
     let (program, args) = argv.split_first().ok_or(RunError::NotFound)?;
     let runtime = PrivateDir::new().map_err(|e| RunError::Other(e.to_string()))?;
     let mut cmd = Command::new(program);
-    cmd.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).env_clear();
-    for var in ["PATH", "HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_DATA_DIRS", "XDG_CONFIG_DIRS", "LANG", "LC_ALL", "USER", "LOGNAME"] {
+    cmd.args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // A group of its own, so all of it can be ended at once.
+        .process_group(0)
+        .env_clear();
+    for var in [
+        "PATH",
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_DATA_DIRS",
+        "XDG_CONFIG_DIRS",
+        "LANG",
+        "LC_ALL",
+        "USER",
+        "LOGNAME",
+    ] {
         if let Some(v) = std::env::var_os(var) {
             cmd.env(var, v);
         }
@@ -704,35 +755,116 @@ fn run(argv: &[OsString], cwd: &Path, env: &CheckEnv, extra: &[(&str, OsString)]
         cmd.env("HOME", home);
     }
     // Plain output: no colours, and Niri's narrated (line-exact) reports.
-    cmd.env("XDG_RUNTIME_DIR", runtime.path()).env("NO_COLOR", "1").env("NO_GRAPHICS", "1").env("TERM", "dumb").envs(extra.iter().map(|(key, value)| (key, value)));
-    let mut child = cmd.spawn().map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { RunError::NotFound } else { RunError::Other(e.to_string()) })?;
-    let drain = |pipe: Option<Box<dyn std::io::Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut p) = pipe {
-                let _ = p.read_to_end(&mut buf);
-            }
-            String::from_utf8_lossy(&buf).into_owned()
-        })
-    };
-    let out_thread = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
-    let err_thread = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
-    let deadline = Instant::now() + env.timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(RunError::TimedOut);
-            }
-            Ok(None) => std::thread::sleep(POLL),
-            Err(e) => return Err(RunError::Other(e.to_string())),
+    cmd.env("XDG_RUNTIME_DIR", runtime.path())
+        .env("NO_COLOR", "1")
+        .env("NO_GRAPHICS", "1")
+        .env("TERM", "dumb")
+        .envs(extra.iter().map(|(key, value)| (key, value)));
+    let mut child = cmd.spawn().map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            RunError::NotFound
+        } else {
+            RunError::Other(e.to_string())
         }
-    };
-    let stdout = out_thread.join().unwrap_or_default();
-    let stderr = err_thread.join().unwrap_or_default();
-    Ok(Output { stdout, stderr, success: status.success() })
+    })?;
+    let failed = |err: std::io::Error| RunError::Other(err.to_string());
+    let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
+    let group = Group(child);
+    let mut stdout = Pipe::new(stdout).map_err(failed)?;
+    let mut stderr = Pipe::new(stderr).map_err(failed)?;
+    let deadline = Instant::now() + env.timeout;
+    while !group.exited().map_err(failed)? {
+        stdout.read();
+        stderr.read();
+        if done() || Instant::now() >= deadline {
+            return Err(RunError::TimedOut);
+        }
+        std::thread::sleep(POLL);
+    }
+    let status = group.end().map_err(failed)?;
+    // What the checker wrote is in the pipes, whoever else still holds them.
+    stdout.read();
+    stderr.read();
+    Ok(Output {
+        stdout: stdout.text(),
+        stderr: stderr.text(),
+        success: status.success(),
+    })
+}
+
+/// A checker and whatever it starts, ended together.
+struct Group(std::process::Child);
+
+impl Group {
+    /// Whether the checker itself is over. It stays a zombie, so its group's
+    /// number can't be anyone else's yet.
+    fn exited(&self) -> std::io::Result<bool> {
+        use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+        let options = WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT;
+        Ok(waitid(WaitId::Pid(Pid::from_child(&self.0)), options)?.is_some())
+    }
+
+    fn end(mut self) -> std::io::Result<std::process::ExitStatus> {
+        self.kill();
+        self.0.wait()
+    }
+
+    fn kill(&self) {
+        // Gone already is as good.
+        let _ = rustix::process::kill_process_group(rustix::process::Pid::from_child(&self.0), rustix::process::Signal::KILL);
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        // `end` reaped it: its number may belong to another process by now.
+        if self.0.try_wait().is_ok_and(|status| status.is_none()) {
+            self.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
+/// One output of a checker, read without ever waiting for it.
+struct Pipe {
+    pipe: Option<std::fs::File>,
+    bytes: Vec<u8>,
+}
+
+impl Pipe {
+    fn new(pipe: Option<impl Into<std::os::fd::OwnedFd>>) -> std::io::Result<Self> {
+        let pipe = pipe.map(|pipe| std::fs::File::from(pipe.into()));
+        if let Some(pipe) = &pipe {
+            rustix::io::ioctl_fionbio(pipe, true)?;
+        }
+        Ok(Self { pipe, bytes: Vec::new() })
+    }
+
+    /// Takes what is there now. Past [`MAX_OUTPUT`] the rest is dropped, so
+    /// the checker can still finish.
+    fn read(&mut self) {
+        use std::io::Read as _;
+        let Some(pipe) = &mut self.pipe else { return };
+        let mut chunk = [0; PIPE_CHUNK];
+        for _ in 0..MAX_OUTPUT / PIPE_CHUNK {
+            match pipe.read(&mut chunk) {
+                Ok(0) => {
+                    self.pipe = None;
+                    return;
+                }
+                Ok(n) => {
+                    let room = MAX_OUTPUT.saturating_sub(self.bytes.len());
+                    self.bytes.extend_from_slice(&chunk[..n.min(room)]);
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => return,
+            }
+        }
+    }
+
+    fn text(self) -> String {
+        String::from_utf8_lossy(&self.bytes).into_owned()
+    }
 }
 
 /// Runs `argv` the way checkers run (no display, a private runtime dir,
@@ -740,7 +872,7 @@ fn run(argv: &[OsString], cwd: &Path, env: &CheckEnv, extra: &[(&str, OsString)]
 /// couldn't be started, set up or finished in time.
 pub(crate) fn run_isolated(argv: &[OsString], extra: &[(&str, &str)]) -> Option<Output> {
     let extra: Vec<(&str, OsString)> = extra.iter().map(|(key, value)| (*key, OsString::from(value))).collect();
-    run(argv, Path::new("/"), &CheckEnv::default(), &extra).ok()
+    run(argv, Path::new("/"), &CheckEnv::default(), &extra, &|| false).ok()
 }
 
 /// A private `0700` folder, removed again when dropped.
