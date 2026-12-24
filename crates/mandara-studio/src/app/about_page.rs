@@ -114,7 +114,7 @@ impl StudioView {
         let registry = cx.global::<PluginRegistry>();
         let commands = registry.commands.all().len();
         let first_party = registry.manifests().filter(|m| m.origin == PluginOrigin::Builtin && !HIDDEN_PLUGINS.contains(&m.id.as_str())).count();
-        let compositor = mandara_compositor::detected().map(|k| format!("{k:?}")).unwrap_or_else(|| t("none").into());
+        let compositor = mandara_compositor::detected().map(|k| k.target().name().to_string()).unwrap_or_else(|| t("none").into());
 
         // Hero: the mark and the name over the accent wash, then the facts as
         // quiet meta pills instead of a run-on line, and the link group.
