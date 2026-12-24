@@ -113,7 +113,7 @@ const BODY_LINES_TOAST_COMPACT: usize = 1;
 /// Toast size multiplier bounds.
 pub const TOAST_SCALE: (f32, f32) = (0.75, 1.5);
 /// `value` hint progress bar.
-const PROGRESS_H_PX: f32 = 4.0;
+const PROGRESS_H_PX: f32 = 6.0;
 const PERCENT: f32 = 100.0;
 const ACTIONS_TOP_PX: f32 = 4.0;
 const ACTION_GAP_PX: f32 = 6.0;

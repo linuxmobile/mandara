@@ -261,7 +261,7 @@ const LIMIT_BUSY_OPACITY: f32 = 0.6;
 const PERIPH_PAD_X_PX: f32 = 10.0;
 const PERIPH_GLYPH_BOX_PX: f32 = 34.0;
 const PERIPH_METER_W_PX: f32 = 72.0;
-const PERIPH_METER_H_PX: f32 = 5.0;
+const PERIPH_METER_H_PX: f32 = 6.0;
 const PERIPH_VALUE_W_PX: f32 = 40.0;
 const PERIPH_GAP_PX: f32 = 10.0;
 /// Inner padding of the Classic peripherals card and the gap between

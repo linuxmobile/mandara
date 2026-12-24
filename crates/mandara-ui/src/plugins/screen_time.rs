@@ -150,7 +150,7 @@ const APP_ROW_PAD_R: f32 = 16.0;
 const APP_SEAT: f32 = 36.0;
 const APP_SEAT_RADIUS: f32 = tokens::MD + 2.0;
 const APP_ICON: f32 = 22.0;
-const APP_METER_H: f32 = 4.0;
+const APP_METER_H: f32 = 6.0;
 const APP_METER_GAP_PX: f32 = 7.0;
 /// The meter fill's alpha at rest.
 const APP_METER_ALPHA: f32 = 0.9;

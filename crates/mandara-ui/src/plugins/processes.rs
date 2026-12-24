@@ -198,7 +198,7 @@ const BADGE_FILL: (f32, f32) = (0.14, 0.1);
 // Columns.
 const CPU_COL_W_PX: f32 = 68.0;
 const CPU_METER_W_PX: f32 = 52.0;
-const CPU_METER_H_PX: f32 = 4.0;
+const CPU_METER_H_PX: f32 = 6.0;
 const CPU_CELL_GAP_PX: f32 = 4.0;
 const CPU_FROM_ALPHA: f32 = 0.75;
 const MEM_COL_W_PX: f32 = 66.0;

@@ -866,16 +866,16 @@ pub fn named_id(prefix: &'static str, key: &str) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(prefix), h.finish())
 }
 
-/// A horizontal meter: the M3 Expressive wavy indicator, still at the
-/// value as it stands. `id` is the meter's stable identity (one per row or
-/// device). Gauges (disk, VRAM, battery levels) use this.
+/// A horizontal meter: the M3 Expressive wavy indicator, its wave
+/// traveling while it shows (still under reduced motion), like every
+/// wavy meter, so no line sits motionless next to a flowing one. `id` is
+/// the meter's stable identity (one per row or device).
 pub fn meter(id: impl Into<ElementId>, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
-    crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), false)
+    crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), true)
 }
 
-/// [`meter`] whose wave keeps traveling while it shows: for progress moving
-/// toward done (session context filling, downloads, installs), not for level
-/// gauges.
+/// [`meter`], named for progress moving toward done (session context
+/// filling, downloads, installs): the same traveling wave.
 pub fn meter_flow(id: impl Into<ElementId>, value: f32, height: f32, from: Color, to: Color, palette: &MandaraPalette) -> Div {
     crate::components::progress::bar_flow(id, value, height, from, to, wash(WASH_TRACK, palette), true)
 }

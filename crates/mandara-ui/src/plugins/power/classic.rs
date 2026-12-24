@@ -98,7 +98,7 @@ const CHIPS_GAP_PX: f32 = 6.0;
 const CHIPS_TOP_PX: f32 = 2.0;
 const HERO_GAP_PX: f32 = 16.0;
 const HEALTH_METER_W_PX: f32 = 64.0;
-const HEALTH_METER_H_PX: f32 = 4.0;
+const HEALTH_METER_H_PX: f32 = 6.0;
 const STATS_PAD_X_PX: f32 = 12.0;
 /// Stats well radius: concentric inside the card, never below the minimum.
 const STATS_RADIUS_INSET_PX: f32 = 6.0;

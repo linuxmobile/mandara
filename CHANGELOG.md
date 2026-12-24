@@ -791,6 +791,11 @@ Redesign every panel in the poster language — the launcher search as a giant w
   Every meter and progress ring is Material 3 Expressive now, drawn by
   gpui-m3 in Mandara's own colours and typeface, and the Progress design
   setting is gone; the bar's round icon shapes come from the same library.
+- **Every wavy meter's wave travels now.** A meter's wave keeps moving
+  toward the reading start while it shows, everywhere meters are drawn,
+  instead of some lines sitting still next to flowing ones (reduced
+  motion still holds every wave still). Thin meters are 6 px tall now,
+  so their waves stay visible and moving on long fills.
 - **Updated to upstream Mandara 0.61.0**, keeping this fork's own
   designs, plugin set and configuration: the compositor, theme, media and
   translation improvements of the release are in, and the skwir file

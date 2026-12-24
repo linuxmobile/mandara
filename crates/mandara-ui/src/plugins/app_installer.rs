@@ -881,7 +881,7 @@ const ROW_GAP: f32 = 2.0;
 const ROW_PAD_X: f32 = tokens::SM;
 const ROW_RADIUS: f32 = tokens::MD + 2.0;
 /// The install meter's height.
-const METER_H: f32 = 5.0;
+const METER_H: f32 = 6.0;
 /// A state chip, a group's count pill and the glyphs inside them.
 const CHIP_H: f32 = 22.0;
 const CHIP_PAD: f32 = tokens::SM;

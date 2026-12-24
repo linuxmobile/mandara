@@ -208,7 +208,7 @@ const LOG_AVATAR_PX: f32 = 28.0;
 /// CPU / memory cells: meter width / height and the cool gradient alpha.
 const CELL_GAP_PX: f32 = 4.0;
 const CPU_METER_W_PX: f32 = 52.0;
-const CPU_METER_H_PX: f32 = 4.0;
+const CPU_METER_H_PX: f32 = 6.0;
 const COOL_FROM_ALPHA: f32 = 0.75;
 /// Rows.
 const ROW_PAD_X_PX: f32 = 8.0;

@@ -41,9 +41,10 @@ pub fn wave_clock_phase(now: Instant) -> f32 {
     wave_epoch_phase(now.saturating_duration_since(*WAVE_EPOCH), mandara_core::spring::time_scale())
 }
 
-/// Identity of an m3 indicator built from its parameters: a still meter or a
-/// ring has no id of its own, and sharing one id would mix their spring
-/// states. Equal parameters mean equal looks, so sharing is harmless there.
+/// Identity of an m3 indicator built from its parameters: a meter without
+/// a stable id of its own, or a ring, shares one built from its parameters,
+/// and sharing would mix their spring states only between equal looks,
+/// where it is harmless.
 pub(crate) fn param_id(prefix: &'static str, parts: impl std::hash::Hash) -> ElementId {
     use std::hash::Hasher as _;
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -58,11 +59,12 @@ pub(crate) fn color_key(c: Color) -> [u32; 4] {
 }
 
 /// A meter `h` thick at `value`, `from` over the `track` colour with its end
-/// point in `to`, as wide as its parent, drawn still.
+/// point in `to`, as wide as its parent, its wave traveling like every
+/// wavy meter's (still under reduced motion).
 pub fn bar(value: f32, h: f32, from: Color, to: Color, track: Color) -> Div {
     // No stable identity here: the meter's parameters are its own.
     let id = param_id("m3-meter", (h.to_bits(), color_key(from), color_key(to), color_key(track), value.to_bits()));
-    bar_flow(id, value, h, from, to, track, false)
+    bar_flow(id, value, h, from, to, track, true)
 }
 
 /// [`bar`] whose wave keeps traveling toward the reading start while
@@ -98,8 +100,8 @@ mod tests {
         }
     }
 
-    /// A still meter and a flowing one at the same parameters draw the same
-    /// wave: only its motion differs, and every height is accepted.
+    /// A meter and a flowing one at the same parameters draw the same
+    /// wave, and every height is accepted.
     #[test]
     fn meters_build_at_every_height() {
         for h in [1.0, 4.0, 6.0, 12.0, 30.0] {
