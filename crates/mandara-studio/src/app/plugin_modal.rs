@@ -452,6 +452,19 @@ fn areas_label(count: usize) -> String {
     }
 }
 
+/// How many settings a plugin has, in words; one has its own string.
+fn settings_label(count: usize) -> String {
+    match count {
+        1 => t("1 setting · changes apply live").to_string(),
+        _ => tf("{n} settings · changes apply live", &[("n", &count)]),
+    }
+}
+
+/// Its settings lead back to a plugin's page, so the arrow points back.
+fn about_icon() -> &'static str {
+    mandara_ui::bidi::dir_icon("chevron-left")
+}
+
 /// Whether the registry setting at `path` belongs to plugin `id`.
 fn owns(id: &str, path: &str) -> bool {
     // A setting of an opt-in plugin is that plugin's alone (Wallhaven's
@@ -1267,7 +1280,7 @@ impl StudioView {
                             .row()
                             .flex_col()
                             .gap(px(SPACE_6_PX))
-                            .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).child(tf("{n} settings · changes apply live", &[("n", &list.len())])))
+                            .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::MEDIUM).font_features(mandara_ui::fonts::tabular_nums()).child(settings_label(list.len())))
                             .child(names),
                     )
                     .child(action("plugin-modal-open-settings", "sliders", t("Open settings").into(), true, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Settings, window, cx))));
@@ -1475,9 +1488,9 @@ impl StudioView {
                             .gap(px(2.0))
                             .when(rtl, |el| el.items_end())
                             .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_20_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).child(tf("{plugin} settings", &[("plugin", &m.display_name())])))
-                            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(tf("{n} settings · changes apply live", &[("n", &list.len())]))),
+                            .child(div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(settings_label(list.len()))),
                     )
-                    .child(action("plugin-modal-about", mandara_ui::bidi::dir_icon("chevron-right"), t("About").into(), false, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx)))),
+                    .child(action("plugin-modal-about", about_icon(), t("About").into(), false, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx)))),
             );
         let mut body = if list.is_empty() {
             div()
