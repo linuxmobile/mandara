@@ -627,6 +627,7 @@ impl Render for SheetView {
             .opacity(eased)
             .font_family(fonts(cx).ui.clone())
             .text_color(palette.on_surface.hsla())
+            .text_start()
             .flex()
             .items_center()
             .justify_center()

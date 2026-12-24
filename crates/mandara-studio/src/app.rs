@@ -557,12 +557,22 @@ impl StudioView {
                 let setting = setting.clone();
                 div()
                     .id(SharedString::from(format!("t{}", setting.path)))
-                    .child(div().opacity(LOCKED_OPACITY).child(expressive::switch(on, p)))
+                    .row()
+                    .items_center()
+                    .gap(px(SPACE_8_PX))
+                    .child(
+                        div()
+                            .max_w(px(LOCKED_NOTE_MAX_W_PX))
+                            .text_size(px(TEXT_12_PX))
+                            .line_height(px(LEADING_17_PX))
+                            .text_color(p.on_surface_variant.hsla())
+                            .child(mandara_ui::bidi::paragraph(tr(reason))),
+                    )
+                    .child(div().flex_none().opacity(LOCKED_OPACITY).child(expressive::switch(on, p)))
                     .when_some(next, |el, next| {
                         el.cursor_pointer().on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.apply(&setting, Value::from(next), cx)
-                            },
-                        ))
+                            this.apply(&setting, Value::from(next), cx)
+                        }))
                     })
                     .into_any_element()
             }
