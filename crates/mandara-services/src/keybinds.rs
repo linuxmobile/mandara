@@ -185,8 +185,13 @@ pub fn bind_text(target: Target, body: &str) -> BindText {
     match target {
         Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Pinnacle => BindText { action: squash(body), description: None },
         Target::Niri => niri_text(body),
-        // `"mod+q" = "close"`; Jay writes `alt-q = "quit"`.
-        Target::Umbriel | Target::Jay => {
+        // `alt-q = "quit"`, `alt-F1 = { type = "show-workspace", name = "1" }`.
+        Target::Jay => BindText {
+            action: mandara_config::jay::bound_action(body).unwrap_or_else(|| squash(body)),
+            description: None,
+        },
+        // `"mod+q" = "close"`.
+        Target::Umbriel => {
             let value = body.split_once('=').map(|(_, v)| v.trim()).unwrap_or(body);
             BindText { action: squash(value.trim_matches(|c| c == '"' || c == '\'')), description: None }
         }
@@ -307,6 +312,12 @@ pub fn group_of(action: &str, chord: &str) -> Group {
     if key.starts_with("xf86") || key == "print" {
         return Group::Media;
     }
+    // Jay's names that read as another group's below.
+    match v.as_str() {
+        "open_control_center" | "switch_to_vt" => return Group::Media,
+        "toggle_mono" | "show_single" | "show_all" => return Group::Windows,
+        _ => {}
+    }
     let has = |needles: &[&str]| needles.iter().any(|n| v.contains(n));
     if has(&["quit", "exit", "reload", "dpms", "power_off", "screenshot", "suspend", "lock", "logout", "pass", "keymode", "submap", "inhibit", "debug"]) {
         Group::Media
@@ -391,8 +402,8 @@ pub fn describe(action: &str) -> Option<String> {
         }
         "killclient" | "killactive" | "close_window" | "kill" | "close" => t("Close window").to_string(),
         "quit" | "exit" => t("Quit the compositor").to_string(),
-        "reload_config" | "load_config_file" | "reload" => t("Reload the config").to_string(),
-        "togglefloating" | "toggle_window_floating" | "setfloating" | "toggle_float" => t("Toggle floating").to_string(),
+        "reload_config" | "load_config_file" | "reload" | "reload_config_toml" | "reload_config_so" => t("Reload the config").to_string(),
+        "togglefloating" | "toggle_window_floating" | "setfloating" | "toggle_float" | "toggle_floating" => t("Toggle floating").to_string(),
         "floating" if arg == "toggle" => t("Toggle floating").to_string(),
         "togglefullscreen" | "fullscreen" | "fullscreen_window" | "togglefakefullscreen" | "toggle_fullscreen" => t("Toggle fullscreen").to_string(),
         "togglemaximizescreen" | "maximize_column" | "maximize" | "maximize_window_to_edges" => t("Maximize").to_string(),
@@ -406,10 +417,20 @@ pub fn describe(action: &str) -> Option<String> {
         },
         "leaveworkspaceoverview" => t("Leave workspace overview").to_string(),
         "focusdir" | "movefocus" | "focus" if dir().is_some() => tf("Focus {direction}", &[("direction", &dir()?)]),
+        "focus_left" | "focus_right" | "focus_up" | "focus_down" => tf("Focus {direction}", &[("direction", &suffix_dir(&v)?)]),
+        "move_left" | "move_right" | "move_up" | "move_down" => tf("Move window {direction}", &[("direction", &suffix_dir(&v)?)]),
         "exchange_client" | "swapwindow" | "movewindow" | "move" if sway_move.is_none() && dir().is_some() => tf("Move window {direction}", &[("direction", &dir()?)]),
-        "move" if sway_move.is_some() && !ws_name.is_empty() => tf("Move window to {place} {n}", &[("place", &t("workspace")), ("n", &ws_name)]),
-        "focusstack" | "cyclenext" => t("Focus next window").to_string(),
-        "workspace" if !ws_name.is_empty() => tf("Go to {place} {n}", &[("place", &t("workspace")), ("n", &ws_name)]),
+        "move" | "move_to_workspace" if (sway_move.is_some() || v != "move") && !ws_name.is_empty() => tf("Move window to {place} {n}", &[("place", &t("workspace")), ("n", &ws_name)]),
+        "focusstack" | "cyclenext" | "focus_next" => t("Focus next window").to_string(),
+        "focus_prev" => t("Focus previous window").to_string(),
+        "focus_parent" => t("Focus the parent container").to_string(),
+        "split_horizontal" => t("Split side by side").to_string(),
+        "split_vertical" => t("Split top and bottom").to_string(),
+        "toggle_split" => t("Switch the split direction").to_string(),
+        "toggle_mono" => t("Show one window or all of them").to_string(),
+        "open_control_center" => t("Open Jay's control center").to_string(),
+        "switch_to_vt" if !arg.is_empty() => tf("Switch to console {n}", &[("n", &arg)]),
+        "workspace" | "show_workspace" if !ws_name.is_empty() => tf("Go to {place} {n}", &[("place", &t("workspace")), ("n", &ws_name)]),
         "view" | "focus_workspace" if !arg.is_empty() => tf("Go to {place} {n}", &[("place", &if v == "view" { t("tag") } else { t("workspace") }), ("n", &arg)]),
         "tag" | "movetoworkspace" | "movetoworkspacesilent" | "move_column_to_workspace" | "move_window_to_workspace" if !arg.is_empty() => {
             tf("Move window to {place} {n}", &[("place", &if v == "tag" { t("tag") } else { t("workspace") }), ("n", &arg)])
@@ -511,6 +532,27 @@ pub fn user_entry(target: Target, chord: &str, body: &str, source: String, line:
     Entry::new(chord.to_string(), text.action, description, group, source, Some(line))
 }
 
+/// `text` for sorting: lowercase, with numbers by value ("Go to workspace
+/// 2" before "Go to workspace 10").
+fn sort_key(text: &str) -> String {
+    let lower = text.to_lowercase();
+    let mut key = String::with_capacity(lower.len() + NUMBER_WIDTH);
+    let mut rest = lower.as_str();
+    while let Some(at) = rest.find(|c: char| c.is_ascii_digit()) {
+        let digits = &rest[at..];
+        let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+        key.push_str(&rest[..at]);
+        key.extend(std::iter::repeat_n('0', NUMBER_WIDTH.saturating_sub(end)));
+        key.push_str(&digits[..end]);
+        rest = &digits[end..];
+    }
+    key.push_str(rest);
+    key
+}
+
+/// Digits a number is padded to in a [`sort_key`].
+const NUMBER_WIDTH: usize = 6;
+
 /// Groups `entries` in sheet order (each group's entries sorted by
 /// description), dropping empty groups.
 pub fn grouped(entries: &[Entry]) -> Vec<(Group, Vec<&Entry>)> {
@@ -518,7 +560,7 @@ pub fn grouped(entries: &[Entry]) -> Vec<(Group, Vec<&Entry>)> {
         .into_iter()
         .filter_map(|g| {
             let mut list: Vec<&Entry> = entries.iter().filter(|e| e.group == g).collect();
-            list.sort_by(|a, b| a.description.to_lowercase().cmp(&b.description.to_lowercase()).then_with(|| a.chord.cmp(&b.chord)));
+            list.sort_by_cached_key(|e| (sort_key(&e.description), e.chord.as_str()));
             (!list.is_empty()).then_some((g, list))
         })
         .collect()
@@ -527,6 +569,38 @@ pub fn grouped(entries: &[Entry]) -> Vec<(Group, Vec<&Entry>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jays_default_shortcuts_read_as_words_in_their_group() {
+        for (body, description, group) in [
+            ("alt-h = \"focus-left\"", "Focus left", Group::Windows),
+            ("alt-shift-j = \"move-down\"", "Move window down", Group::Windows),
+            ("alt-d = \"split-horizontal\"", "Split side by side", Group::Windows),
+            ("alt-v = \"split-vertical\"", "Split top and bottom", Group::Windows),
+            ("alt-t = \"toggle-split\"", "Switch the split direction", Group::Windows),
+            ("alt-m = \"toggle-mono\"", "Show one window or all of them", Group::Windows),
+            ("alt-f = \"focus-parent\"", "Focus the parent container", Group::Windows),
+            ("alt-shift-f = \"toggle-floating\"", "Toggle floating", Group::Windows),
+            ("alt-c = \"open-control-center\"", "Open Jay's control center", Group::Media),
+            ("alt-shift-r = \"reload-config-toml\"", "Reload the config", Group::Media),
+            ("alt-p = { type = \"exec\", exec = \"bemenu-run\" }", "Run bemenu-run", Group::Apps),
+            ("ctrl-alt-F2 = { type = \"switch-to-vt\", num = 2 }", "Switch to console 2", Group::Media),
+            ("alt-F3 = { type = \"show-workspace\", name = \"3\" }", "Go to workspace 3", Group::Workspaces),
+            ("alt-shift-F3 = { type = \"move-to-workspace\", name = \"dev ops\" }", "Move window to workspace dev ops", Group::Workspaces),
+        ] {
+            let entry = user_entry(Target::Jay, "alt+x", body, String::new(), 1);
+            assert_eq!((entry.description.as_str(), entry.group), (description, group), "{body}");
+        }
+    }
+
+    #[test]
+    fn numbered_shortcuts_are_listed_by_their_number() {
+        let entries: Vec<Entry> = ["10", "2", "1"]
+            .map(|n| user_entry(Target::Sway, "alt+x", &format!("bindsym Mod1+x workspace {n}"), String::new(), 1))
+            .into();
+        let sorted: Vec<&str> = grouped(&entries)[0].1.iter().map(|e| e.action.as_str()).collect();
+        assert_eq!(sorted, ["workspace 1", "workspace 2", "workspace 10"]);
+    }
 
     #[test]
     fn every_default_bind_has_a_short_name() {

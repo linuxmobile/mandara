@@ -751,6 +751,19 @@ impl StudioView {
                 let detail = if running_target() == Some(Target::KWin) { t("Change resolution, scale and display arrangement in Plasma System Settings. Shell placement below still applies.").to_string() } else { e };
                 return page_section(head(), [state("alert", p.warning_amber, t("Display configuration isn't available").into(), Some(detail.into()), p)]);
             }
+            // Told apart from displays that are turned off, which are listed.
+            Some(Ok(h)) if h.is_empty() => {
+                return page_section(
+                    head(),
+                    [card(p)
+                        .child(heading(
+                            t("Display configuration isn't available"),
+                            t("The compositor reports no displays to arrange, as when it runs in a window of another desktop."),
+                            p,
+                        ))
+                        .into_any_element()],
+                );
+            }
             Some(Ok(h)) => h,
         };
         let s = st(cx);
