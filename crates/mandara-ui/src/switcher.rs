@@ -66,9 +66,11 @@ const CARD_RADIUS: f32 = 20.0;
 const THUMB_RADIUS: f32 = 12.0;
 /// Width of the selection ring.
 const RING_PX: f32 = 2.5;
-/// Selection: glow alpha and blur, fill alpha.
+/// Selection: glow alpha and blur, fill alpha. A shadow reaches three times
+/// its blur, so the glow has faded out where the panel's padding ends and
+/// nothing cuts it.
 const RING_GLOW_ALPHA: f32 = 0.35;
-const RING_GLOW_BLUR: f32 = 18.0;
+const RING_GLOW_BLUR: f32 = PANEL_PAD / 3.0;
 const RING_FILL_ALPHA: f32 = 0.12;
 /// Minimized windows are drawn faded.
 const MINIMIZED_ALPHA: f32 = 0.7;
