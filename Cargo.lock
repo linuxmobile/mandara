@@ -4437,6 +4437,7 @@ dependencies = [
  "mandara-config",
  "mandara-i18n",
  "mandara-services",
+ "mandara-version",
  "mandara-vet",
  "serde",
  "serde_json",

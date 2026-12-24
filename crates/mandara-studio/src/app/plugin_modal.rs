@@ -184,6 +184,8 @@ const OWNED_SETTINGS: &[(&str, &[&str])] = &[
     // The privacy indicators' settings are Privacy center's
     // (`registry::required_plugin`); its page links the chip.
     ("privacy-center", &["/general/offline"]),
+    // The brightness keys work without Displays, so it doesn't gate them.
+    ("displays", &["/displays/brightness/", "/displays/soft_brightness/"]),
     ("clock", &["/general/clock_24h", "/general/week_start", "/datetime/leading_zero_12h", "/bar/show_seconds", "/datetime/bar_show_date", "/datetime/bar_time_format", "/datetime/bar_date_format", "/datetime/time_locale", "/datetime/week_numbers", "/datetime/weekend"]),
     ("wallpaper", &["/wallpaper/"]),
     ("launcher", &["/launcher/", "/appearance/launcher_icon", "/appearance/launcher_icons", "/edges/launcher_bottom"]),
@@ -324,6 +326,13 @@ const BUILTIN_ACCESS: &[(&str, &[(Access, &str)])] = &[
     ("todo", &[(Access::Files, tk("Saves your tasks in Mandara's data folder"))]),
     ("notes", &[(Access::Files, tk("Saves your notes in Mandara's data folder"))]),
     (
+        "osd",
+        &[(
+            Access::Files,
+            tk("Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on"),
+        )],
+    ),
+    (
         "displays",
         &[(
             Access::Compositor,
@@ -421,6 +430,16 @@ fn declared_settings(m: &PluginManifest) -> Vec<Setting> {
         .collect();
     DECLARED.with(|d| d.borrow_mut().insert(key, list.clone()));
     list
+}
+
+/// How many areas of the system a plugin reaches, in words. One and two
+/// have their own strings: Arabic has a singular and a dual.
+fn areas_label(count: usize) -> String {
+    match count {
+        1 => t("1 area").to_string(),
+        2 => t("2 areas").to_string(),
+        _ => tf("{count} areas", &[("count", &count)]),
+    }
 }
 
 /// Whether the registry setting at `path` belongs to plugin `id`.
@@ -1050,8 +1069,24 @@ impl StudioView {
         };
         let cells = vec![
             info(t("Category"), tr(category(m)), plugin_icon(&m.id)),
-            info(t("Version"), if m.version.is_empty() { t("Built in").to_string() } else { format!("v{}", m.version) }, "package"),
-            info(t("Access"), if areas == 0 { t("Sandboxed").to_string() } else { tf("{count} areas", &[("count", &areas)]) }, if areas == 0 { "shield" } else { "key" }),
+            info(
+                t("Version"),
+                if m.version.is_empty() {
+                    t("Built in").to_string()
+                } else {
+                    format!("v{}", m.version)
+                },
+                "package",
+            ),
+            info(
+                t("Access"),
+                if areas == 0 {
+                    t("Sandboxed").to_string()
+                } else {
+                    areas_label(areas)
+                },
+                if areas == 0 { "shield" } else { "key" },
+            ),
             info(t("Fits in"), fits_value.to_string(), "sidebar"),
         ];
         let info_strip = grid::fit(inner_w, INFO_GRID).balanced(cells.len()).render(cells);

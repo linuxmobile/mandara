@@ -548,7 +548,7 @@ impl StudioView {
                     .child(step("m+", "›", 0, TIME_STEP_MINUTES, cx))
                     .into_any_element()
             }
-            Control::Toggle if registry::locked(setting, cfg).is_some() => {
+            Control::Toggle if let Some(reason) = registry::locked(setting, cfg) => {
                 // The saved value, dimmed; one that is on can still be
                 // turned off. Why it is locked reads as a note under the
                 // setting's help, so the switch keeps its place.

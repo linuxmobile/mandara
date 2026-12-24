@@ -640,9 +640,12 @@ pub fn in_section(section: Section) -> impl Iterator<Item = &'static Setting> {
 /// Motion's accessibility switches: they never wait behind the plugin.
 pub const MOTION_ACCESSIBILITY: [&str; 3] = ["/motion/follow_system", "/motion/intensity", "/motion/reduce_motion"];
 
+/// How the brightness keys and software dimming behave. Both work without
+/// the Displays plugin, so their rows never wait behind it.
+const BRIGHTNESS_KEYS: [&str; 2] = ["/displays/brightness/", "/displays/soft_brightness/"];
+
 /// The bar clock's date switch stays with the bar clock, not Date & time.
 const BAR_SHOW_DATE: &str = "/datetime/bar_show_date";
-
 /// The plugin a setting belongs to: its rows show only while that plugin
 /// is on (Wallhaven's search options, the cursor settings, the pills).
 pub fn required_plugin(path: &str) -> Option<&'static str> {
@@ -669,9 +672,9 @@ pub fn required_plugin(path: &str) -> Option<&'static str> {
         Some(mandara_ui::plugins::motion::ID)
     } else if path.starts_with("/osd/") || matches!(path, "/general/osd" | "/general/osd_position") {
         Some(mandara_ui::osd::ID)
-    } else if path.starts_with("/displays/") && !path.starts_with("/displays/surfaces/") {
-        // Where the bar and the other parts show, and the night light,
-        // stay reachable while Displays is off.
+    } else if path.starts_with("/displays/") && !path.starts_with("/displays/surfaces/") && !BRIGHTNESS_KEYS.iter().any(|p| path.starts_with(p)) {
+        // Where the bar and the other parts show, the brightness keys'
+        // settings and the night light stay reachable while Displays is off.
         Some(mandara_ui::plugins::displays::ID)
     } else if path.starts_with("/compositor/input/") {
         // The cursor's rows matched above.
@@ -1999,6 +2002,20 @@ mod tests {
             assert_eq!(owner(path), None, "{path}");
         }
         assert_eq!(owner("/dock/motion/hover"), None, "the dock's own animations");
+    }
+
+    /// The brightness keys, DDC writes and software dimming work without the
+    /// Displays plugin, so every setting they read stays shown and found by
+    /// search while it is off.
+    #[test]
+    fn brightness_rows_stay_while_displays_is_off() {
+        let rows: Vec<&str> = super::settings().iter().map(|s| s.path).filter(|p| super::BRIGHTNESS_KEYS.iter().any(|k| p.starts_with(k))).collect();
+        for path in ["/displays/brightness/ddc", "/displays/brightness/sync_all", "/displays/brightness/min_percent", "/displays/soft_brightness/enabled"] {
+            assert!(rows.contains(&path), "{path} is a setting");
+        }
+        for path in rows {
+            assert_eq!(super::required_plugin(path), None, "{path}");
+        }
     }
 
     #[test]

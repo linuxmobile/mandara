@@ -26,6 +26,8 @@ wasmtime.workspace = true
 wasmtime-wasi.workspace = true
 # Compiled-plugin cache keys.
 sha2.workspace = true
+# Built-in plugins ship with the shell and carry its version.
+mandara-version.workspace = true
 
 [dev-dependencies]
 # tests/marketplace.rs: search → install → load against a mock GitHub. The
