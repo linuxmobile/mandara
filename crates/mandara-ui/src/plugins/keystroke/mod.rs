@@ -425,10 +425,11 @@ fn cap_colors(scheme: &gpui_m3::Scheme, dark: bool, tone: Tone, press: f32) -> C
             if dark {
                 // `primary` and `primary_container` can land at the same
                 // lightness in a palette, leaving no skirt. Derive both from
-                // the container: face lifted, skirt darkened, so the
-                // separation holds in every palette.
-                let face = toward(scheme.primary_container, lifted, 0.14);
-                let base = toward(scheme.primary_container, scheme.shadow, 0.45);
+                // the container: face deepened so its pale legend reads
+                // solid, skirt darkened further, so the separation holds in
+                // every palette.
+                let face = toward(scheme.primary_container, scheme.shadow, 0.18);
+                let base = toward(scheme.primary_container, scheme.shadow, 0.50);
                 (base, face, scheme.on_primary_container)
             } else {
                 let face = toward(scheme.primary_container, lit, 0.18);
@@ -437,8 +438,8 @@ fn cap_colors(scheme: &gpui_m3::Scheme, dark: bool, tone: Tone, press: f32) -> C
         }
         Tone::Word => {
             if dark {
-                let face = toward(scheme.tertiary_container, lifted, 0.14);
-                let base = toward(scheme.tertiary_container, scheme.shadow, 0.45);
+                let face = toward(scheme.tertiary_container, scheme.shadow, 0.18);
+                let base = toward(scheme.tertiary_container, scheme.shadow, 0.50);
                 (base, face, scheme.on_tertiary_container)
             } else {
                 let face = toward(scheme.tertiary_container, lit, 0.18);
