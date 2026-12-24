@@ -61,6 +61,30 @@ fn set_pointer(root: &mut serde_json::Value, ptr: &str, new: serde_json::Value) 
 }
 
 /// The bar's panel, its pin and the floating panels (`panel …` replies).
+/// Whether `id`'s panel can open now; if not, why, and what to run instead.
+fn has_panel(id: &str, cx: &gpui::App) -> Result<(), String> {
+    if id == crate::plugins::main_menu::ID || crate::floating::is_floating(id, cx) {
+        return Ok(());
+    }
+    let cfg = config(cx).read(cx).snapshot();
+    panel_in(cx.global::<PluginRegistry>(), &cfg.plugins, id)
+}
+
+fn panel_in(registry: &PluginRegistry, plugins: &mandara_config::PluginsConfig, id: &str) -> Result<(), String> {
+    use mandara_i18n::tf;
+    if registry.get(id).is_none() {
+        return Err(tf("No Mandara plugin `{id}`; see `mandara msg plugins list`", &[("id", &id)]));
+    }
+    if !registry.is_enabled(id, plugins) {
+        return Err(tf("{plugin} is switched off (Studio → Plugins)", &[("plugin", &id)]));
+    }
+    let command = crate::overlays::plugin_line(id);
+    if !command.starts_with("panel ") {
+        return Err(tf("{plugin} has no panel. Run “mandara msg {command}” instead.", &[("plugin", &id), ("command", &command)]));
+    }
+    Ok(())
+}
+
 fn panel_state(cx: &gpui::App) -> serde_json::Value {
     let s = shell(cx).read(cx);
     json!({ "panel": s.panel, "pinned": s.panel_pinned, "floating": crate::floating::live_ids(cx) })
@@ -252,8 +276,17 @@ pub fn register(r: &mut PluginRegistry) {
                         }
                     }),
                     ("close", None) => shell.update(cx, |s, cx| s.set_panel(None, cx)),
-                    ("open", Some(id)) => shell.update(cx, |s, cx| s.set_panel(Some(id), cx)),
-                    ("toggle", Some(id)) => shell.update(cx, |s, cx| s.toggle_panel(&id, cx)),
+                    ("open", Some(id)) => {
+                        has_panel(&id, cx)?;
+                        shell.update(cx, |s, cx| s.set_panel(Some(id), cx));
+                    }
+                    ("toggle", Some(id)) => {
+                        // An open one can always be closed.
+                        if shell.read(cx).panel.as_deref() != Some(id.as_str()) {
+                            has_panel(&id, cx)?;
+                        }
+                        shell.update(cx, |s, cx| s.toggle_panel(&id, cx));
+                    }
                     _ => return Err("usage: panel <open|toggle> <plugin-id> | panel close [plugin-id]".into()),
                 }
                 Ok(panel_state(cx))
@@ -280,6 +313,7 @@ pub fn register(r: &mut PluginRegistry) {
                 if crate::floating::is_floating(&id, cx) {
                     crate::floating::dock(&id, true, cx)?;
                 } else {
+                    has_panel(&id, cx)?;
                     shell(cx).update(cx, |s, cx| s.pin_panel(&id, cx));
                 }
                 Ok(panel_state(cx))

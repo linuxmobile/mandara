@@ -1016,6 +1016,14 @@ impl ShellView {
         let pcx = panel_cx.clone();
         if let Some(panel) = mandara_plugins::guard(&format!("plugin `{id}` panel"), || build(window, cx, pcx)).and_then(|i| i.panel) {
             self.detached = Some((id, panel, panel_cx));
+        } else {
+            // No panel, or it failed: the shell no longer says one is open,
+            // and it isn't built again on every frame.
+            self.shell.clone().update(cx, |s, cx| {
+                if s.panel.as_deref() == Some(id.as_str()) {
+                    s.set_panel(None, cx);
+                }
+            });
         }
     }
 
