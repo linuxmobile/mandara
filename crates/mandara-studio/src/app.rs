@@ -16,6 +16,7 @@ use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_theme::MandaraPalette;
 use mandara_ui::icons::icon;
+use mandara_ui::plugins::lifecycle::is_on;
 use mandara_ui::state::{config, update_config};
 use serde_json::Value;
 
@@ -95,6 +96,7 @@ mod page_visit;
 mod studio_frame;
 mod studio_looks;
 mod plugin_gate;
+mod plugin_release;
 mod plugin_grants;
 mod plugin_folder_grants;
 mod plugin_folders;
@@ -156,6 +158,9 @@ pub struct StudioView {
     fields: HashMap<&'static str, Entity<TextField>>,
     error: Option<String>,
     perf: Entity<PerfMonitor>,
+    /// Which plugin pages were on at the last config change, to let go of
+    /// their state when one goes off (`plugin_release`).
+    plugins_seen: plugin_release::Seen,
     icon_search: Entity<TextField>,
     icon_query: String,
     icon_path: Entity<TextField>,
@@ -250,7 +255,11 @@ impl StudioView {
         cx.observe_global::<mandara_ui::plugins::external::ReloadState>(|this: &mut Self, cx| {
             if this.market_permissions_pending() && !cx.try_global::<mandara_ui::plugins::external::ReloadState>().is_some_and(|reload| reload.is_running()) { cx.notify(); }
         }).detach();
-        cx.observe(&config(cx), |_, _, cx| cx.notify()).detach();
+        cx.observe(&config(cx), |this: &mut Self, _, cx| {
+            this.release_switched_off(cx);
+            cx.notify();
+        })
+        .detach();
         cx.observe(&mandara_core::theme_entity(cx), |_, _, cx| cx.notify()).detach();
         // Material 3 widgets (gpui-m3) draw with the same live palette.
         mandara_ui::m3::follow_theme(cx);
@@ -312,7 +321,7 @@ impl StudioView {
             )
             .clear_on_commit()
         });
-        Self { agent_page: None, motion_preview: None, section: Section::Home, bars_tab: Default::default(), recorder_row: recorder_row::RecorderRow::default(), search, query: String::new(), fields: HashMap::new(), error: None, perf, icon_search, icon_query: String::new(), icon_path, font_selects: HashMap::new(), wallpaper_seeds: None, wallpaper_thumb: None, seeds_loading: None, themes: None,
+        Self { plugins_seen: plugin_release::Seen::now(cx), agent_page: None, motion_preview: None, section: Section::Home, bars_tab: Default::default(), recorder_row: recorder_row::RecorderRow::default(), search, query: String::new(), fields: HashMap::new(), error: None, perf, icon_search, icon_query: String::new(), icon_path, font_selects: HashMap::new(), wallpaper_seeds: None, wallpaper_thumb: None, seeds_loading: None, themes: None,
             app_templates: Default::default(),
             icon_matches: None, launcher_data: Default::default(), sidebar_tabs: Default::default(), designer: Default::default(), rail: false, stack_rows: false, page: grid::PageMetrics::for_width(crate::DEFAULT_W_PX), list_fields: HashMap::new(), capturing: None, shortcuts_tab: Default::default(), auth_tab: Default::default(), native_shortcuts: Default::default(), focus: cx.focus_handle(), maint: Default::default(), updates: Default::default(), about_links: Default::default(), lock_designs: None, credentials: Default::default(), feeds: Default::default(), calendar_accounts: Default::default(), modal: Default::default(), plugins_tab: Default::default(), store: Default::default(), market: Default::default(), local: Default::default(), content_scroll: Default::default(), nav_focus: cx.focus_handle(), nav_scroll: Default::default(), ui: cx.try_global::<crate::ui_state::UiState>().cloned().unwrap_or_default(), fold_keys: Vec::new(), lang_fills: Default::default(), lang_wake: None, component_preview: component_designs::PREVIEW_VALUE, components: Default::default(), themes_tab: Default::default(), studio_looks: Default::default(), desktop_tab: Default::default(), stash_edges: Default::default(), font_sync_busy: false, font_sync_message: None, fontconfig_diag: None }
     }
@@ -2072,6 +2081,22 @@ impl StudioView {
     }
 }
 
+const OSD_GATE: plugin_gate::Gate = plugin_gate::Gate {
+    will: &[
+        tk("Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes"),
+        tk("Lets scripts and plugins show their own"),
+    ],
+    wont: &[tk("Take over your volume and brightness keys: they work whether it's on or off")],
+};
+
+const USERS_GATE: plugin_gate::Gate = plugin_gate::Gate {
+    will: &[
+        tk("Lists the people who use this computer, with their photos and last sign-in"),
+        tk("Adds and removes accounts and changes names, passwords, photos and automatic login"),
+    ],
+    wont: &[tk("Change an account, a photo or automatic login when you switch it off")],
+};
+
 impl Render for StudioView {
     /// Render the selected Studio page and its active dialogs from the current config.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2175,16 +2200,21 @@ impl Render for StudioView {
                 Section::Compositor => self.compositor_page(&cfg, &p, cx),
                 Section::Audio => self.audio_page(&cfg, &p, cx),
                 Section::Notifications => self.notifications_page(&cfg, &p, cx),
+                Section::Osd if !is_on(mandara_ui::osd::ID, cx) => self.plugin_gate(mandara_ui::osd::ID, &OSD_GATE, &p, window, cx),
                 Section::Osd => self.osd_page(&cfg, &p, cx),
                 Section::Privacy => self.privacy_page(&cfg, &p, cx),
                 Section::Network => self.network_page(&cfg, &p, cx),
-                Section::Input => self.input_page(&cfg, &p, cx),
+                Section::Input => self.input_page(&cfg, &p, window, cx),
                 Section::Applications => self.apps_page(&cfg, &p, window, cx),
                 Section::Profiles => self.profiles_page(&cfg, &p, cx),
                 Section::Power => self.power_page(&cfg, &p, cx),
-                Section::Displays => self.displays_page(&cfg, &p, cx),
+                Section::Displays => self.displays_page(&cfg, &p, window, cx),
                 Section::Maintenance => self.maintenance(&p, cx),
                 Section::LoginScreen | Section::LockScreen => self.auth_page(&cfg, &p, window, cx),
+                Section::Users if !is_on(mandara_ui::plugins::users::ID, cx) => {
+                    users_page::release_users(cx);
+                    self.plugin_gate(mandara_ui::plugins::users::ID, &USERS_GATE, &p, window, cx)
+                }
                 Section::Users => users_page::element(cx),
                 Section::Bars => self.bars_page(&cfg, &p, window, cx),
                 Section::General => {

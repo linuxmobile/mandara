@@ -18,7 +18,7 @@ use mandara_ui::bidi::Bidi as _;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px,
+    AnyElement, ClickEvent, Context, Div, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 use mandara_config::ShellConfig;
 use mandara_config::compositor::Target;
@@ -27,6 +27,8 @@ use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_theme::MandaraPalette;
 use mandara_ui::icons::icon;
+use mandara_ui::plugins::input_devices;
+use mandara_ui::plugins::lifecycle::is_on;
 use mandara_ui::state::update_config;
 use serde_json::Value;
 
@@ -60,6 +62,17 @@ const ROW_PAD_X_PX: f32 = SPACE_8_PX;
 /// label: the label's least width, the slider, its readout and the gaps
 /// between them don't fit beside each other.
 const BESIDE_MIN_PX: f32 = DIM_200_PX + SPACE_16_PX + DIM_220_PX + SPACE_12_PX + DIM_76_PX;
+/// Keys of the bar label fields (`kb-label-<n>`) and the layout search.
+const LABEL_FIELD_KEY: &str = "kb-label-";
+const SEARCH_KEY: &str = "kb-search";
+
+const INPUT_GATE: super::plugin_gate::Gate = super::plugin_gate::Gate {
+    will: &[
+        tk("Lets you add and order keyboard layouts, and set key repeat and Num Lock"),
+        tk("Sets the speed, scrolling and taps of your mouse and touchpad"),
+    ],
+    wont: &[tk("Change how your keyboard, mouse or touchpad behaves when you switch it off")],
+};
 
 /// The xkb catalog with its lower-case search text, built once on the
 /// page's first open.
@@ -170,7 +183,21 @@ impl StudioView {
         c
     }
 
-    pub(super) fn input_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
+    /// The Input devices plugin was switched off or removed: let go of the
+    /// layout catalog, a half-made choice and the layout fields.
+    pub(super) fn release_input(&mut self, cx: &mut Context<Self>) {
+        *st(cx) = InputStudio::default();
+        self.list_fields.retain(|k, _| !k.starts_with(LABEL_FIELD_KEY));
+        form::discard(SEARCH_KEY, cx);
+    }
+
+    pub(super) fn input_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if !is_on(input_devices::ID, cx) {
+            let gate = self.plugin_gate(input_devices::ID, &INPUT_GATE, p, window, cx);
+            // The cursor is the Cursor themes plugin's: its link stays.
+            let cursor = self.input_cursor_link(cfg, p, cx);
+            return div().row().flex_col().gap(px(SPACE_26_PX)).child(gate).child(cursor).into_any_element();
+        }
         let group = |g: &str| -> Vec<&'static Setting> { registry::in_section(Section::Input).filter(|s| s.group == g).collect() };
         let live = running();
         let status = match (live, live.and_then(Target::settings_elsewhere)) {
@@ -464,7 +491,7 @@ impl StudioView {
         for (i, l) in kb.layouts.iter().enumerate() {
             let label_key = l.layout.clone();
             let label = self.list_field(
-                format!("kb-label-{i}"),
+                format!("{LABEL_FIELD_KEY}{i}"),
                 kb.labels.get(&l.layout).map(String::as_str).unwrap_or_default(),
                 t("Bar label"),
                 Rc::new(move |c, v| {
@@ -505,7 +532,7 @@ impl StudioView {
                                     j => list.swap(i, j),
                                 }
                             });
-                            this.list_fields.retain(|k, _| !k.starts_with("kb-label-"));
+                            this.list_fields.retain(|k, _| !k.starts_with(LABEL_FIELD_KEY));
                         }
                     }))
             };

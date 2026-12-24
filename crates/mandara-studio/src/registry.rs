@@ -640,11 +640,8 @@ pub fn in_section(section: Section) -> impl Iterator<Item = &'static Setting> {
 /// Motion's accessibility switches: they never wait behind the plugin.
 pub const MOTION_ACCESSIBILITY: [&str; 3] = ["/motion/follow_system", "/motion/intensity", "/motion/reduce_motion"];
 
-/// The bar clock's date switch stays with the bar clock, not Date & time.
-const BAR_SHOW_DATE: &str = "/datetime/bar_show_date";
-
-/// The opt-in plugin a setting belongs to: its rows show only while that
-/// plugin is on (Wallhaven's search options, the cursor settings).
+/// The plugin a setting belongs to: its rows show only while that plugin
+/// is on (Wallhaven's search options, the cursor settings, the pills).
 pub fn required_plugin(path: &str) -> Option<&'static str> {
     if path.starts_with("/wallpaper/wallhaven") {
         Some(mandara_config::upgrade::WALLHAVEN_ID)
@@ -667,6 +664,20 @@ pub fn required_plugin(path: &str) -> Option<&'static str> {
     } else if path.starts_with("/motion/") && !MOTION_ACCESSIBILITY.contains(&path) {
         // The accessibility switches stay reachable while Motion is off.
         Some(mandara_ui::plugins::motion::ID)
+    } else if path.starts_with("/osd/") || matches!(path, "/general/osd" | "/general/osd_position") {
+        Some(mandara_ui::osd::ID)
+    } else if path.starts_with("/displays/") && !path.starts_with("/displays/surfaces/") {
+        // Where the bar and the other parts show, and the night light,
+        // stay reachable while Displays is off.
+        Some(mandara_ui::plugins::displays::ID)
+    } else if path.starts_with("/compositor/input/") {
+        // The cursor's rows matched above.
+        Some(mandara_ui::plugins::input_devices::ID)
+    } else if path == "/apps/run_autostart" {
+        // The terminal, file manager and browser Mandara opens stay.
+        Some(mandara_ui::plugins::default_apps::ID)
+    } else if path.starts_with("/hooks/") {
+        Some(mandara_ui::powerctl::hooks::ID)
     } else {
         None
     }

@@ -148,6 +148,21 @@ fn sync(cx: &mut App) {
     } else {
         super::keystroke::stop(cx);
     }
+    if !is_on(crate::osd::ID, cx) {
+        crate::osd::stop(cx);
+    } else {
+        crate::osd::resume(cx);
+    }
+    if !is_on(crate::powerctl::hooks::ID, cx) {
+        crate::powerctl::hooks::stop(cx);
+    } else {
+        crate::powerctl::hooks::resume(cx);
+    }
+    if !is_on(super::displays::ID, cx) {
+        super::displays::stop(cx);
+    } else {
+        super::displays::ensure_hotplug(cx);
+    }
     if !is_on(super::soundscapes::ID, cx) {
         super::soundscapes::stop();
     }
@@ -234,13 +249,14 @@ mod tests {
     /// widget plugins (they draw nothing until a widget is placed, and the
     /// widgets people already have must keep showing).
     const ON_BY_DEFAULT: &[&str] = &[
-        "active-window",
         "audio",
+        "automations",
         "bluetooth",
         "brightness",
         "clipboard",
         "clock",
         "date-time",
+        "default-apps",
         "desktop-calendar",
         "desktop-clocks",
         "desktop-countdown",
@@ -249,6 +265,8 @@ mod tests {
         "desktop-now-playing",
         "desktop-weather",
         "desktop-world-clock",
+        "displays",
+        "input-devices",
         "keyboard-layout",
         "language",
         "launcher",
@@ -258,6 +276,7 @@ mod tests {
         "motion",
         "network",
         "notifications",
+        "osd",
         "performance",
         "power",
         "privacy-center",
@@ -269,6 +288,7 @@ mod tests {
         "shortcuts",
         "tray",
         "typography",
+        "users",
         "wallpaper",
         "weather",
         "window-switcher",

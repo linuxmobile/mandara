@@ -530,10 +530,24 @@ pub struct UsersPage {
     running: usize,
     /// Demo dialog still to open ([`DEMO_DIALOG_ENV`]).
     demo_dialog: Option<String>,
+    /// Follows AccountsService while the page is kept; dropping it ends the
+    /// watch and its bus connection.
+    _watch: Option<gpui::Task<()>>,
 }
 
 struct PageHandle(Entity<UsersPage>);
 impl Global for PageHandle {}
+
+impl StudioView {
+    /// The Users plugin was switched off or removed: let go of the accounts,
+    /// photos and any open form, and stop following AccountsService. A
+    /// change already sent finishes without the page.
+    pub(super) fn release_users(&mut self, cx: &mut Context<Self>) {
+        if cx.has_global::<PageHandle>() {
+            cx.remove_global::<PageHandle>();
+        }
+    }
+}
 
 /// The page element for Studio's body (one page entity per process).
 pub(super) fn element(cx: &mut Context<StudioView>) -> AnyElement {
@@ -588,15 +602,8 @@ impl UsersPage {
                 Err(e) => (None, Load::Failed(error_text(&e))),
             }
         };
-        if !demo && backend.is_some() {
-            // One pending wake-up is enough for a burst of signals.
-            let (tx, rx) = async_channel::bounded::<()>(1);
-            accounts::watch(move || {
-                matches!(
-                    tx.try_send(()),
-                    Ok(()) | Err(async_channel::TrySendError::Full(_))
-                )
-            });
+        let watch = (!demo && backend.is_some()).then(|| {
+            let rx = accounts::watch();
             cx.spawn(async move |this, cx| {
                 while rx.recv().await.is_ok() {
                     let alive = this.update(cx, |page, cx| {
@@ -608,8 +615,7 @@ impl UsersPage {
                     }
                 }
             })
-            .detach();
-        }
+        });
         let mut page = UsersPage {
             backend,
             users: Vec::new(),
@@ -631,6 +637,7 @@ impl UsersPage {
             } else {
                 None
             },
+            _watch: watch,
         };
         page.reload(cx);
         page

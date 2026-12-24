@@ -59,13 +59,13 @@ pub(crate) const HIDDEN_PLUGINS: &[&str] = &["compositor"];
 /// plugins get their own group).
 pub(crate) const PLUGIN_CATEGORIES: &[(&str, &[&str])] = &[
     (tk("Bar essentials"), &["workspaces", "active-window", "clock", "language", "keyboard-layout", "main-menu", "session", "quick-settings", "dock", "brightness"]),
-    (tk("System"), &["network", "bluetooth", "tailscale", "phone-connect", "home-assistant", "audio", "tray", "resources", "mini-stats", "processes", "notifications", "clipboard", "drives", "power", "privacy"]),
+    (tk("System"), &["network", "bluetooth", "tailscale", "phone-connect", "home-assistant", "audio", "tray", "resources", "mini-stats", "processes", "notifications", "osd", "clipboard", "drives", "displays", "input-devices", "power", "privacy", "users"]),
     (tk("Maintenance"), &["updates", "services", "containers", "app-installer", "app-permissions", "backups", "uptime", "crashes"]),
     (tk("Developer tools"), &["progress", "ports", "git-repos", "ci", "opencode-go", "local-ai"]),
     (tk("Media & capture"), &["media", "equalizer", "screenshot", "color-picker", "soundscapes", "share"]),
     (tk("Look & feel"), &["wallpaper", "wallpaper-generator", "wallhaven", "cursors", "icon-themes", "boot-look"]),
     (tk("Desktop widgets"), &["desktop-clocks", "desktop-now-playing", "desktop-calendar", "desktop-weather", "desktop-world-clock", "desktop-countdown", "desktop-identity", "desktop-info"]),
-    (tk("Productivity"), &["todo", "notes", "stash", "translator", "pomodoro", "authenticator", "screen-time", "keybinds", "breaks", "bubble", "keystroke", "presentation"]),
+    (tk("Productivity"), &["todo", "notes", "stash", "translator", "pomodoro", "authenticator", "screen-time", "automations", "default-apps", "keybinds", "breaks", "bubble", "keystroke", "presentation"]),
     (tk("Everyday info"), &["weather", "feeds", "reddit", "world-clock", "net-speed"]),
     (tk("Third-party"), &[]),
 ];

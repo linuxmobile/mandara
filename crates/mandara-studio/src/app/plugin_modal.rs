@@ -323,6 +323,41 @@ const BUILTIN_ACCESS: &[(&str, &[(Access, &str)])] = &[
     ("processes", &[(Access::Processes, tk("Lists running processes and ends the ones you choose"))]),
     ("todo", &[(Access::Files, tk("Saves your tasks in Mandara's data folder"))]),
     ("notes", &[(Access::Files, tk("Saves your notes in Mandara's data folder"))]),
+    (
+        "displays",
+        &[(
+            Access::Compositor,
+            tk("Changes your display arrangement; a change you don't keep reverts by itself"),
+        )],
+    ),
+    (
+        "input-devices",
+        &[(
+            Access::Compositor,
+            tk("Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in"),
+        )],
+    ),
+    (
+        "default-apps",
+        &[(
+            Access::Files,
+            tk("Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart"),
+        )],
+    ),
+    (
+        "automations",
+        &[(
+            Access::Processes,
+            tk("Runs the commands you add when their events happen, each with a time limit"),
+        )],
+    ),
+    (
+        "users",
+        &[(
+            Access::DBus,
+            tk("Reads and changes accounts through the system's AccountsService; changes ask for your password"),
+        )],
+    ),
 ];
 
 /// Third-party permission → what it allows (`tk`).
