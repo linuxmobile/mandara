@@ -690,6 +690,7 @@ fn poster_card(n: &Notification, palette: &MandaraPalette, style: &CardStyle) ->
     let eyebrow_ago = ago(n.timestamp);
     panel_fx::glass_card_on(palette, palette.surface_container_high)
         .rounded(z(POSTER_RADIUS_PX))
+        .text_color(palette.on_surface.hsla())
         .id(("notification", id))
         .relative()
         .flex()
@@ -1010,6 +1011,7 @@ fn poster_list_card(n: &Notification, palette: &MandaraPalette, style: &CardStyl
         .relative()
         .rounded(px(crate::style::radius(LIST_ROW_RADIUS_PX)))
         .bg(palette.surface_container_low.hsla())
+        .text_color(palette.on_surface.hsla())
         .hover(move |s| s.bg(palette.surface_container.hsla()))
         .active(|s| s.rounded(px(crate::style::radius(tokens::MD))))
         .pt(px(pad_y))
