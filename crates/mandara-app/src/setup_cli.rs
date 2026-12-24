@@ -385,7 +385,7 @@ fn print_report(report: &Report) {
                 println!("          {text}");
             }
             println!("          {}", doctor::explain(d, report.target, report.version.as_deref()));
-            let fixes: Vec<String> = doctor::fixes_for(d).iter().map(|f| format!("mandara setup --fix {}={}", d.id, f.id())).collect();
+            let fixes: Vec<String> = doctor::fixes_for(report.target, d).iter().map(|f| format!("mandara setup --fix {}={}", d.id, f.id())).collect();
             if !fixes.is_empty() {
                 println!("          fix: {}", fixes.join("  or  "));
             }
