@@ -108,13 +108,8 @@ pub(crate) mod power_page;
 mod profiles_page;
 #[cfg(test)]
 mod settings_audit;
-<<<<<<< HEAD
-||||||| parent of 68e83d29 (fix(studio): keep a plugin sheet's close button off what scrolls)
-mod shell_declined;
-=======
 mod sheet_header;
 mod shell_declined;
->>>>>>> 68e83d29 (fix(studio): keep a plugin sheet's close button off what scrolls)
 mod sounds_page;
 mod stash_edges;
 mod swatch_list;
