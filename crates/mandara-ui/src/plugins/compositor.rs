@@ -19,6 +19,11 @@ use crate::state::config;
 
 pub const ID: &str = "compositor";
 
+/// Whether the compositor plugin is on in `plugins`.
+pub fn on(plugins: &mandara_config::PluginsConfig) -> bool {
+    !plugins.disabled.iter().any(|d| d == ID) && !plugins.is_removed(ID)
+}
+
 /// Border colors derived from the active palette's target.
 pub fn border_colors(cx: &App) -> BorderColors {
     border_colors_for(mandara_core::theme_entity(cx).read(cx).target())
@@ -390,10 +395,10 @@ fn backend(cx: &App) -> Result<std::sync::Arc<dyn mandara_compositor::Compositor
 
 fn sync_enabled(manage: bool, kind: mandara_compositor::CompositorKind) -> bool {
     // KWin writes only Mandara's own startup entry, never compositor
-    // settings; Mandara writes nothing at all for Aqueous, labwc or COSMIC.
+    // settings; Mandara writes nothing at all for the ones listed below it.
     match kind {
         mandara_compositor::CompositorKind::KWin => true,
-        mandara_compositor::CompositorKind::Aqueous | mandara_compositor::CompositorKind::Labwc | mandara_compositor::CompositorKind::Cosmic => false,
+        mandara_compositor::CompositorKind::Aqueous | mandara_compositor::CompositorKind::Labwc | mandara_compositor::CompositorKind::Cosmic | mandara_compositor::CompositorKind::Jay | mandara_compositor::CompositorKind::Pinnacle => false,
         _ => manage,
     }
 }
@@ -406,7 +411,11 @@ pub fn register(r: &mut PluginRegistry) {
         serde_json::to_value(mandara_services::shortcuts::Preferences { target, manage: effective.manage, keybinds: effective.keybinds.clone() }).map_err(|error| error.to_string())
     }).example("compositor shortcuts state"));
     r.command(ID, CommandSpec::new_output("compositor status", mandara_i18n::tk("Detected compositor and drop-in state"), |_, cx| {
-        Ok(status::pending(backend(cx)?.kind()))
+        let backend = backend(cx)?;
+        let kind = backend.kind();
+        let cfg = config(cx).read(cx).get();
+        let managed = on(&cfg.plugins) && sync_enabled(cfg.compositor.manage, kind) && !kind.target().self_configured();
+        Ok(status::pending(kind, managed, backend.missing_access()))
     }));
     r.command(ID, CommandSpec::new_output("compositor sync", mandara_i18n::tk("Regenerate the drop-in (rules, binds, border colors) and reload"), |_, cx| {
         let (backend, cfg, borders) = sync_inputs(cx)?;

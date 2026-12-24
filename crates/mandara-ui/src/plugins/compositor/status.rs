@@ -4,16 +4,18 @@ use mandara_compositor::CompositorKind;
 use mandara_plugins::Output;
 use serde_json::json;
 
-pub(super) fn pending(kind: CompositorKind) -> Output {
+pub(super) fn pending(kind: CompositorKind, managed: bool, missing_access: Option<&'static str>) -> Output {
     super::pending(move || {
         let target = kind.target();
         Ok(json!({
             "compositor": kind,
+            "managed": managed,
             "user_config": target.user_config(),
             "generated": target.generated_file(),
             "generated_exists": target.generated_file().exists(),
             "included": mandara_config::compositor::include_installed(target),
             "include_line": target.include_line(),
+            "hint": missing_access.map(mandara_i18n::tr),
         }))
     })
 }
@@ -24,7 +26,7 @@ mod tests {
 
     #[test]
     fn status_defers_inspection_and_preserves_the_command_reply() {
-        let Output::Pending(reply) = pending(CompositorKind::Cosmic) else {
+        let Output::Pending(reply) = pending(CompositorKind::Cosmic, false, None) else {
             panic!("filesystem inspection must not run in the command handler");
         };
         let body = reply.recv_blocking().unwrap().unwrap();
@@ -35,5 +37,6 @@ mod tests {
         assert!(report["generated"].is_string());
         assert!(report["generated_exists"].is_boolean());
         assert!(report["include_line"].is_string());
+        assert!(report["hint"].is_null());
     }
 }

@@ -22,6 +22,9 @@ pub const HYPRLAND_UMBRIEL_ONLY: &str = tk("Hyprland and Umbriel only");
 /// Locked note of options MangoWM and Niri carry but Hyprland doesn't.
 const MANGO_NIRI_ONLY: &str = tk("MangoWM and Niri only");
 
+/// Why Mandara can't turn displays off on Jay.
+pub const JAY_SCREEN_OFF: &str = tk("Jay turns displays off itself: set `idle` in ~/.config/jay/config.toml");
+
 /// Group names (also used by the bespoke pages to pick rows).
 pub const KEYBOARD: &str = tk("Keyboard");
 pub const MOUSE: &str = tk("Mouse");
@@ -59,6 +62,10 @@ pub const AQUEOUS_MANAGED: &str = mandara_config::compositor::AQUEOUS_SETTINGS;
 /// stays in their own settings.
 pub fn native_locked(path: &str, running: Option<mandara_config::compositor::Target>) -> Option<&'static str> {
     use mandara_config::compositor::Target;
+    // The Config doctor checks every compositor's config and tells you.
+    if path == "/compositor/doctor_notify" {
+        return None;
+    }
     match running? {
         Target::KWin => {
             let compositor = path.starts_with("/compositor/") && path != "/compositor/autostart";
@@ -66,9 +73,15 @@ pub fn native_locked(path: &str, running: Option<mandara_config::compositor::Tar
             (compositor || locker || path == "/integrations/compositor_borders").then_some(KWIN_MANAGED)
         }
         Target::Aqueous => (path.starts_with("/compositor/") || path == "/integrations/compositor_borders").then_some(AQUEOUS_MANAGED),
-        target @ (Target::Labwc | Target::Cosmic) => (path.starts_with("/compositor/") || path == "/integrations/compositor_borders").then(|| target.settings_elsewhere()).flatten(),
+        Target::Jay if path == "/idle/locked_screen_off_s" => Some(tk("Jay has no protocol to switch its displays off from Mandara")),
+        target @ (Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle) => (path.starts_with("/compositor/") || path == "/integrations/compositor_borders").then(|| target.settings_elsewhere()).flatten(),
         _ => None,
     }
+}
+
+/// Jay reloads only by its own shortcut or its `auto-reload` option.
+pub fn reload_locked(running: Option<mandara_config::compositor::Target>) -> Option<&'static str> {
+    (running == Some(mandara_config::compositor::Target::Jay)).then_some(tk("Not supported by this compositor"))
 }
 
 /// Why a cursor option does nothing under the running compositor
@@ -78,9 +91,9 @@ pub fn cursor_locked(path: &str, running: Option<mandara_config::compositor::Tar
     let support = mandara_config::input::INPUT_OPTIONS.iter().find(|(k, _)| *k == key)?.1;
     match support {
         _ if support[running?.index()] => None,
-        [false, false, true, false, false, false, false, false, false, false] => Some(HYPRLAND_ONLY),
-        [false, false, true, true, false, false, false, false, false, false] => Some(HYPRLAND_UMBRIEL_ONLY),
-        [true, true, false, false, false, false, false, false, false, false] => Some(MANGO_NIRI_ONLY),
+        [false, false, true, false, false, false, false, false, false, false, false, false] => Some(HYPRLAND_ONLY),
+        [false, false, true, true, false, false, false, false, false, false, false, false] => Some(HYPRLAND_UMBRIEL_ONLY),
+        [true, true, false, false, false, false, false, false, false, false, false, false] => Some(MANGO_NIRI_ONLY),
         _ => Some(tk("Not supported by this compositor")),
     }
 }
@@ -216,6 +229,7 @@ mod tests {
             for path in ["/general/lock_screen", "/idle/lock_grace_s", "/theme/mode", "/general/locale"] {
                 assert_eq!(native_locked(path, Some(target)), None, "{path}");
             }
+            assert_eq!(reload_locked(Some(target)).is_some(), target == Target::Jay, "{target:?}");
         }
     }
     /// Every W6 path resolves, round-trips, and its optional sliders accept
@@ -289,7 +303,7 @@ mod tests {
             // River's keyboard-layout needs layouts: a model or options
             // alone wait for them.
             let river_waits = key == "keyboard.layouts" && input.keyboard.layouts.is_empty();
-            let got = [has_settings(&emit_mango(input)), has_settings(&emit_niri(input)), has_settings(&emit_hyprland_conf(input)), has_settings(&emit_umbriel(input)), has_settings(&emit_sway(input)), has_settings(&emit_river(input)) || river_waits, false, false, false, false];
+            let got = [has_settings(&emit_mango(input)), has_settings(&emit_niri(input)), has_settings(&emit_hyprland_conf(input)), has_settings(&emit_umbriel(input)), has_settings(&emit_sway(input)), has_settings(&emit_river(input)) || river_waits, false, false, false, false, false, false];
             assert_eq!(got, support, "{} ({key}): [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC]", s.path);
             // The help text tells the truth about partial support: it names
             // exactly the compositors that carry the option.

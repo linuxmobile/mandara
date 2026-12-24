@@ -50,6 +50,8 @@ pub mod sidebar;
 pub mod stash;
 pub mod store;
 pub mod studio;
+pub mod jay;
+pub mod pinnacle;
 pub mod keybinds;
 pub mod surfaces;
 pub mod taskbar;

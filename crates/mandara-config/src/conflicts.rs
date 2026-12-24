@@ -193,7 +193,7 @@ fn programs_in(command: &str) -> Vec<String> {
 fn autostart_command(target: Target, line: &str) -> Option<String> {
     let t = line.trim();
     match target {
-        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic => None,
+        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => None,
         // MangoWM's keyword is `exec_once`; `exec-once` is kept for older configs.
         Target::Mango => ["exec_once=", "exec-once=", "exec="].iter().find_map(|p| t.strip_prefix(p)).map(str::to_string),
         Target::Hyprland => {
@@ -884,7 +884,7 @@ pub fn validate_file(target: Target, config: &Path) -> Validation {
         Target::Umbriel => ("umbriel", vec!["config".into(), "validate".into(), "-c".into(), config.display().to_string()]),
         Target::Sway => ("sway", vec!["--validate".into(), "--config".into(), config.display().to_string()]),
         // River has no config checker (its config is a program).
-        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic => return Validation::Unchecked,
+        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => return Validation::Unchecked,
     };
     // Every checker through the doctor's runner: its own private runtime dir,
     // no display, a time limit. A checker that can't be started or doesn't

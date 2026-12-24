@@ -75,13 +75,15 @@ pub enum Target {
     Aqueous,
     Labwc,
     Cosmic,
+    Jay,
+    Pinnacle,
 }
 
 impl Target {
-    pub const ALL: [Target; 10] = [Target::Mango, Target::Niri, Target::Hyprland, Target::Umbriel, Target::Sway, Target::River, Target::KWin, Target::Aqueous, Target::Labwc, Target::Cosmic];
+    pub const ALL: [Target; 12] = [Target::Mango, Target::Niri, Target::Hyprland, Target::Umbriel, Target::Sway, Target::River, Target::KWin, Target::Aqueous, Target::Labwc, Target::Cosmic, Target::Jay, Target::Pinnacle];
 
     /// This compositor's column in the `[MangoWM, Niri, Hyprland, Umbriel,
-    /// Sway, River, KWin, Aqueous, labwc, COSMIC]` support tables ([`RULE_OPTIONS`], `input::INPUT_OPTIONS`).
+    /// Sway, River, KWin, Aqueous, labwc, COSMIC, DriftWM, Jay, Pinnacle]` support tables ([`RULE_OPTIONS`], `input::INPUT_OPTIONS`).
     pub const fn index(self) -> usize {
         match self {
             Target::Mango => 0,
@@ -94,6 +96,8 @@ impl Target {
             Target::Aqueous => 7,
             Target::Labwc => 8,
             Target::Cosmic => 9,
+            Target::Jay => 10,
+            Target::Pinnacle => 11,
         }
     }
 
@@ -110,11 +114,13 @@ impl Target {
     /// writes no drop-in for them: KWin (Plasma System Settings),
     /// Aqueous (its hot-reloaded TOML files in `~/.config/aqueous`, which
     /// document no include directive), labwc (`rc.xml` has no include
-    /// Mandara's drop-in could use safely) and COSMIC (COSMIC Settings,
-    /// stored in its own files under `~/.config/cosmic`). Mandara drives
-    /// them over their native protocols only.
+    /// Mandara's drop-in could use safely), COSMIC (COSMIC Settings,
+    /// stored in its own files under `~/.config/cosmic`), DriftWM and Jay
+    /// (one TOML file each, without includes) and Pinnacle (its config is
+    /// the user's own Rust or Lua program). Mandara drives them over their
+    /// native protocols only.
     pub const fn self_configured(self) -> bool {
-        matches!(self, Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic)
+        matches!(self, Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle)
     }
 
     /// Where a [`Target::self_configured`] compositor keeps its settings
@@ -125,6 +131,8 @@ impl Target {
             Target::Aqueous => Some(AQUEOUS_SETTINGS),
             Target::Labwc => Some(LABWC_SETTINGS),
             Target::Cosmic => Some(COSMIC_SETTINGS),
+            Target::Jay => Some(JAY_SETTINGS),
+            Target::Pinnacle => Some(PINNACLE_SETTINGS),
             _ => None,
         }
     }
@@ -143,6 +151,8 @@ impl Target {
             "aqueous" => Some(Target::Aqueous),
             "labwc" => Some(Target::Labwc),
             "cosmic" | "cosmic-comp" => Some(Target::Cosmic),
+            "jay" => Some(Target::Jay),
+            "pinnacle" => Some(Target::Pinnacle),
             _ => None,
         }
     }
@@ -160,6 +170,8 @@ impl Target {
             Target::Aqueous => "aqueous",
             Target::Labwc => "labwc",
             Target::Cosmic => "cosmic",
+            Target::Jay => "jay",
+            Target::Pinnacle => "pinnacle",
         }
     }
 
@@ -177,6 +189,8 @@ impl Target {
             Target::Aqueous => Some("aqueous"),
             Target::Labwc => Some("labwc"),
             Target::Cosmic => Some("cosmic-comp"),
+            Target::Jay => Some("jay"),
+            Target::Pinnacle => Some("pinnacle"),
         }
     }
 
@@ -205,6 +219,8 @@ impl Target {
             Target::Aqueous => "Aqueous",
             Target::Labwc => "labwc",
             Target::Cosmic => "COSMIC",
+            Target::Jay => "Jay",
+            Target::Pinnacle => "Pinnacle",
         }
     }
 
@@ -231,6 +247,8 @@ impl Target {
             Target::Aqueous => "aqueous.conf",
             Target::Labwc => "labwc.conf",
             Target::Cosmic => "cosmic.conf",
+            Target::Jay => "jay.conf",
+            Target::Pinnacle => "pinnacle.conf",
         })
     }
 
@@ -263,6 +281,8 @@ impl Target {
             // COSMIC keeps its compositor settings as one RON file per
             // value in this directory.
             Target::Cosmic => config.join("cosmic/com.system76.CosmicComp/v1"),
+            Target::Jay => config.join("jay/config.toml"),
+            Target::Pinnacle => config.join("pinnacle/pinnacle.toml"),
         }
     }
 
@@ -281,7 +301,7 @@ impl Target {
             Target::Umbriel => format!("[include.optional]\nfiles = [{}]", toml_str(&self.generated_file().display().to_string())),
             Target::Sway => sway_include_line(&self.generated_file().display().to_string()),
             Target::River => river_spawn_line(&paths::self_exe().display().to_string()),
-            Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic => String::new(),
+            Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => String::new(),
         }
     }
 }
@@ -294,6 +314,10 @@ pub const AQUEOUS_SETTINGS: &str = mandara_i18n::tk("Aqueous settings stay in it
 pub const LABWC_SETTINGS: &str = mandara_i18n::tk("labwc settings stay in ~/.config/labwc (rc.xml, autostart)");
 /// [`Target::settings_elsewhere`] for COSMIC.
 pub const COSMIC_SETTINGS: &str = mandara_i18n::tk("COSMIC settings are managed in COSMIC Settings");
+/// [`Target::settings_elsewhere`] for Jay.
+pub const JAY_SETTINGS: &str = mandara_i18n::tk("Jay settings stay in ~/.config/jay/config.toml");
+/// [`Target::settings_elsewhere`] for Pinnacle.
+pub const PINNACLE_SETTINGS: &str = mandara_i18n::tk("Pinnacle settings stay in your own config program in ~/.config/pinnacle");
 
 /// The line that starts Mandara from River's `init` (which Mandara never
 /// edits: the user adds it; `riverctl spawn` runs it through `/bin/sh -c`).
@@ -453,10 +477,18 @@ pub fn installed_version(target: Target) -> Option<(u32, u32)> {
         Target::Labwc => "labwc",
         // `cosmic-comp 1.0.0 (git commit …)`.
         Target::Cosmic => "cosmic-comp",
+        // `jay version`: `1.15.1` (a subcommand, handled below).
+        Target::Jay => "jay",
+        // `pinnacle 0.2.2`, then its build details.
+        Target::Pinnacle => "pinnacle",
     };
     let slot = &CACHE[target.index()];
     *slot.get_or_init(|| {
-        let flag = if matches!(target, Target::River | Target::Aqueous) { "-version" } else { "--version" };
+        let flag = match target {
+            Target::River | Target::Aqueous => "-version",
+            Target::Jay => "version",
+            _ => "--version",
+        };
         let out = std::process::Command::new(program).arg(flag).stdin(std::process::Stdio::null()).output().ok()?;
         parse_version(&String::from_utf8_lossy(&out.stdout))
     })
@@ -527,29 +559,29 @@ pub struct TagRule {
 /// `tags` rule putting new windows on every tag. Sway and River have no
 /// per-focus opacity, blur or shadows.
 pub const RULE_OPTIONS: &[(&str, [bool; Target::ALL.len()])] = &[
-    ("floating", [true, true, true, true, true, true, false, false, false, false]),
-    ("global", [true, false, true, true, true, true, false, false, false, false]),
-    ("overlay", [true, false, false, false, false, false, false, false, false, false]),
-    ("focused_opacity", [true, true, true, true, false, false, false, false, false, false]),
-    ("unfocused_opacity", [true, true, true, true, false, false, false, false, false, false]),
-    ("no_blur", [true, false, true, true, false, false, false, false, false, false]),
-    ("no_shadow", [true, true, true, true, false, false, false, false, false, false]),
-    ("confine_pointer", [true, false, false, true, false, false, false, false, false, false]),
-    ("force_tiled_state", [true, false, false, false, false, false, false, false, false, false]),
-    ("default_maximize", [false, false, false, true, false, false, false, false, false, false]),
-    ("border_width", [false, false, false, true, false, false, false, false, false, false]),
-    ("corner_radius", [false, false, false, true, false, false, false, false, false, false]),
+    ("floating", [true, true, true, true, true, true, false, false, false, false, false, false]),
+    ("global", [true, false, true, true, true, true, false, false, false, false, false, false]),
+    ("overlay", [true, false, false, false, false, false, false, false, false, false, false, false]),
+    ("focused_opacity", [true, true, true, true, false, false, false, false, false, false, false, false]),
+    ("unfocused_opacity", [true, true, true, true, false, false, false, false, false, false, false, false]),
+    ("no_blur", [true, false, true, true, false, false, false, false, false, false, false, false]),
+    ("no_shadow", [true, true, true, true, false, false, false, false, false, false, false, false]),
+    ("confine_pointer", [true, false, false, true, false, false, false, false, false, false, false, false]),
+    ("force_tiled_state", [true, false, false, false, false, false, false, false, false, false, false, false]),
+    ("default_maximize", [false, false, false, true, false, false, false, false, false, false, false, false]),
+    ("border_width", [false, false, false, true, false, false, false, false, false, false, false, false]),
+    ("corner_radius", [false, false, false, true, false, false, false, false, false, false, false, false]),
 ];
 
 /// Window-rule match selectors beyond the app id and title, and the
 /// compositors whose drop-in honours them. Umbriel matches on the layout,
 /// the output, scratchpad windows, dialogs and windows maximized to edges.
 pub const RULE_MATCHERS: &[(&str, [bool; Target::ALL.len()])] = &[
-    ("layout", [false, false, false, true, false, false, false, false, false, false]),
-    ("output", [false, false, false, true, false, false, false, false, false, false]),
-    ("is_scratchpad", [false, false, false, true, false, false, false, false, false, false]),
-    ("is_dialog", [false, false, false, true, false, false, false, false, false, false]),
-    ("is_maximized_to_edges", [false, false, false, true, false, false, false, false, false, false]),
+    ("layout", [false, false, false, true, false, false, false, false, false, false, false, false]),
+    ("output", [false, false, false, true, false, false, false, false, false, false, false, false]),
+    ("is_scratchpad", [false, false, false, true, false, false, false, false, false, false, false, false]),
+    ("is_dialog", [false, false, false, true, false, false, false, false, false, false, false, false]),
+    ("is_maximized_to_edges", [false, false, false, true, false, false, false, false, false, false, false, false]),
 ];
 
 /// Whether `target`'s emitter writes window-rule matcher `matcher`.
@@ -960,8 +992,8 @@ pub(crate) fn normalize_mod(m: &str) -> Option<&'static str> {
 }
 
 /// The modifiers a Studio-captured chord may carry, as each compositor
-/// spells them: `(normalized, [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC])`.
-/// Aqueous, labwc and COSMIC binds stay in their own settings, which
+/// spells them: `(normalized, [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC, DriftWM, Jay, Pinnacle])`.
+/// From Aqueous on, binds stay in their own settings, which
 /// Mandara never writes: their columns only name the modifiers for display.
 /// Umbriel documents Super, Ctrl, Alt and Shift only (its `Mod` follows
 /// `general.mod_key`, so Mandara spells Super out). Sway takes xkb's
@@ -969,12 +1001,12 @@ pub(crate) fn normalize_mod(m: &str) -> Option<&'static str> {
 /// rejects `Hyper`; River takes `Super`, `Control`, `Alt`, `Shift`, `Mod3`
 /// and `Mod5` (`riverctl(1)`).
 const MOD_NAMES: &[(&str, [&str; Target::ALL.len()])] = &[
-    ("super", ["SUPER", "Mod", "SUPER", "Super", "Mod4", "Super", "Meta", "Super", "Super", "Super"]),
-    ("ctrl", ["CTRL", "Ctrl", "CTRL", "Ctrl", "Ctrl", "Control", "Ctrl", "Ctrl", "Ctrl", "Ctrl"]),
-    ("alt", ["ALT", "Alt", "ALT", "Alt", "Alt", "Alt", "Alt", "Alt", "Alt", "Alt"]),
-    ("shift", ["SHIFT", "Shift", "SHIFT", "Shift", "Shift", "Shift", "Shift", "Shift", "Shift", "Shift"]),
-    ("hyper", ["HYPER", "Mod3", "MOD3", "", "Mod3", "Mod3", "Hyper", "", "", ""]),
-    ("mod5", ["", "ISO_Level3_Shift", "MOD5", "", "Mod5", "Mod5", "Mod5", "", "", ""]),
+    ("super", ["SUPER", "Mod", "SUPER", "Super", "Mod4", "Super", "Meta", "Super", "Super", "Super", "logo", "super"]),
+    ("ctrl", ["CTRL", "Ctrl", "CTRL", "Ctrl", "Ctrl", "Control", "Ctrl", "Ctrl", "Ctrl", "Ctrl", "ctrl", "ctrl"]),
+    ("alt", ["ALT", "Alt", "ALT", "Alt", "Alt", "Alt", "Alt", "Alt", "Alt", "Alt", "alt", "alt"]),
+    ("shift", ["SHIFT", "Shift", "SHIFT", "Shift", "Shift", "Shift", "Shift", "Shift", "Shift", "Shift", "shift", "shift"]),
+    ("hyper", ["HYPER", "Mod3", "MOD3", "", "Mod3", "Mod3", "Hyper", "", "", "", "mod3", ""]),
+    ("mod5", ["", "ISO_Level3_Shift", "MOD5", "", "Mod5", "Mod5", "Mod5", "", "", "", "mod5", ""]),
 ];
 
 /// A key typed as a character (`,`) or a GPUI key name (`pageup`) → its
@@ -1312,12 +1344,15 @@ pub fn user_autostarts(target: Target) -> bool {
     if target == Target::KWin { return crate::kwin::autostart_installed(); }
     // Mandara writes nothing Aqueous, labwc or COSMIC reads, so it starts
     // nothing there (users add it to their own startup settings).
-    if matches!(target, Target::Aqueous | Target::Labwc | Target::Cosmic) { return false; }
+    if matches!(target, Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Pinnacle) { return false; }
     // The main file and every file it sources / includes (never Mandara's
     // own drop-in).
     let texts: Vec<String> = crate::conflicts::config_files(target).iter().filter_map(|f| std::fs::read_to_string(f).ok()).collect();
     if target == Target::River {
         return texts.iter().any(|t| river_starts_mandara(t));
+    }
+    if target == Target::Jay {
+        return texts.iter().any(|t| crate::jay::starts_mandara(t));
     }
     if target == Target::Umbriel {
         // `general.autostart` entries (an array, possibly over several
@@ -2706,6 +2741,8 @@ pub fn emit(target: Target, cfg: &ManagedConfig) -> Emitted {
         // be checker-verified, so nothing is written for either.
         Target::Labwc => Emitted { text: "# labwc settings remain in ~/.config/labwc. Mandara reads the ext-workspace protocol and writes nothing for it.\n".into(), skipped: Vec::new() },
         Target::Cosmic => Emitted { text: "# COSMIC settings remain in COSMIC Settings. Mandara reads the ext-workspace protocol and writes nothing for it.\n".into(), skipped: Vec::new() },
+        Target::Jay => Emitted { text: "# Jay settings remain in ~/.config/jay/config.toml. Mandara follows Jay over Wayland and writes nothing for it.\n".into(), skipped: Vec::new() },
+        Target::Pinnacle => Emitted { text: "# Pinnacle settings remain in your config program in ~/.config/pinnacle. Mandara talks to its gRPC socket and writes nothing for it.\n".into(), skipped: Vec::new() },
     }
 }
 
@@ -2730,7 +2767,7 @@ pub(crate) fn include_path(target: Target, line: &str) -> Option<String> {
         // [`includes_in`].
         Target::Mango | Target::Umbriel => None,
         // River's init is a program, not a config with includes.
-        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic => None,
+        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => None,
         // `include <path>`: a shell word (`~`, `$VAR`, globs), expanded by
         // [`included_files`].
         Target::Sway => line.strip_prefix("include").filter(|r| r.starts_with(char::is_whitespace)).map(|r| r.trim().to_string()).filter(|r| !r.is_empty()),
@@ -3185,7 +3222,12 @@ pub fn chords_by_line(target: Target, text: &str) -> Vec<(usize, String)> {
         Target::Umbriel => umbriel_chords(text),
         Target::Sway => sway_binds(text).into_iter().map(|b| (b.line, b.chord)).collect(),
         Target::River => river_binds(text).into_iter().map(|b| (b.line, b.chord)).collect(),
-        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic => Vec::new(),
+        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Pinnacle => Vec::new(),
+        Target::Jay => crate::keybinds::parse(target, Path::new("config.toml"), text)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|bind| Some((bind.line - 1, bind.chord?)))
+            .collect(),
     }
 }
 

@@ -54,6 +54,8 @@ pub(super) fn locked(path: &str, cfg: &mandara_config::ShellConfig) -> Option<&'
         Target::Cosmic => Some(tk("COSMIC sets its own window animations")),
         Target::KWin => Some(tk("Set window animations in Plasma's System Settings")),
         Target::Aqueous => Some(tk("Mandara can't set window animations on this compositor yet")),
+        Target::Jay => Some(mandara_config::compositor::JAY_SETTINGS),
+        Target::Pinnacle => Some(tk("Pinnacle has no window animations")),
     }
 }
 

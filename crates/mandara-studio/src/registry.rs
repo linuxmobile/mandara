@@ -789,6 +789,16 @@ pub fn choice_hidden(path: &str, raw: &str) -> bool {
     raw == "overview" && corner_action && matches!(running_compositor(), Some(mandara_config::compositor::Target::Sway | mandara_config::compositor::Target::River | mandara_config::compositor::Target::KWin | mandara_config::compositor::Target::Labwc | mandara_config::compositor::Target::Cosmic))
 }
 
+/// Why Mandara can't turn displays off under the running compositor.
+pub fn screen_off_locked() -> Option<&'static str> {
+    system_settings::native_locked("/idle/locked_screen_off_s", running_compositor())
+}
+
+/// Why the running compositor can't be asked to reload its config.
+pub fn reload_locked() -> Option<&'static str> {
+    system_settings::reload_locked(running_compositor())
+}
+
 /// Type in the overview needs a compositor that reports its own overview
 /// opening and closing (Niri, Umbriel).
 fn overview_typing_locked(running: Option<mandara_config::compositor::Target>, launcher: bool) -> Option<&'static str> {

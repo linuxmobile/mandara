@@ -332,7 +332,9 @@ pub fn overview_dispatch(
         | CompositorKind::River
         | CompositorKind::KWin
         | CompositorKind::Labwc
-        | CompositorKind::Cosmic => return None,
+        | CompositorKind::Cosmic
+        | CompositorKind::Jay
+        | CompositorKind::Pinnacle => return None,
     })
 }
 

@@ -34,12 +34,12 @@ pub struct InstallArgs {
     /// Keep your login screen (default: switch to Mandara Login, after asking).
     #[arg(long)]
     pub no_greeter: bool,
-    /// mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc or cosmic (default: detected).
+    /// mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected).
     /// Missing compositors can be installed after asking. KWin requires an
     /// existing Plasma installation.
     #[arg(long, value_name = "NAME", value_parser = clap::builder::PossibleValuesParser::new(COMPOSITORS),
         help = mandara_i18n::t("Compositor (default: detected)"),
-        long_help = mandara_i18n::t("Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc or cosmic (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation."))]
+        long_help = mandara_i18n::t("Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation."))]
     pub compositor: Option<String>,
     /// GitHub repository releases and sources come from (default
     /// theHamdiz/mandara, or $MANDARA_REPO). $MANDARA_RELEASE_BASE=<url>
