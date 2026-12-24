@@ -421,6 +421,17 @@ bursts of identical error lines for an icon that was never going to show.
 drew nothing either). `mandara_zero_size_svg_tests` covers it: painting at
 zero width, zero height and both returns `Ok` and inserts no sprite.
 
+## 20. Clamped text that fits (`elements/text.rs`, `text_system.rs`, `text_system/line_layout.rs`)
+
+Text with `line_clamp` and `text_ellipsis` decided what to cut from the summed
+advances of single characters. Letters that join (Hindi, Bengali) or are
+kerned take less room once shaped, so text that fits its lines got a `…` and
+lost its last words. `WindowTextSystem::fits_wrapped` asks the shaped, cached
+lines first, and only text that doesn't fit is cut. A layout measured again
+with the very widths it was laid out for is reused, truncated or not: upstream
+shaped every truncated text again on each measure pass.
+`a_clamped_text_that_fits_once_shaped_is_shown_whole` covers both sides.
+
 ## Packaging changes
 
 `Cargo.toml` spells out the workspace-inherited fields and dependencies with
