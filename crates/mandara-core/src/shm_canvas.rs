@@ -1330,16 +1330,19 @@ impl Host {
 
     /// Flushes requests, then sleeps until a Wayland event, a [`Waker`]
     /// wake-up or `timeout`, and dispatches what arrived. Returns `false`
-    /// when only pointer input arrived (motion, enter / leave): nothing the
-    /// app draws changed, so it can wait again without a redraw (presses
-    /// are queued for [`Host::take_presses`] either way).
+    /// when only pointer input arrived (motion within one output): nothing
+    /// the app draws changed, so it can wait again without a redraw
+    /// (presses are queued for [`Host::take_presses`] either way). The
+    /// pointer entering or leaving a canvas changes which output it is over,
+    /// which the app follows, so that wakes it like any other event.
     pub fn wait(&mut self, timeout: Option<Duration>, waker: &Waker) -> Result<bool> {
         self.state.input_events = 0;
+        let pointer_before = self.state.pointer.map(|p| p.0);
         let mut dispatched = self.queue.dispatch_pending(&mut self.state).context("Wayland dispatch")?;
         self.conn.flush().context("Wayland flush")?;
         let Some(guard) = self.queue.prepare_read() else {
             dispatched += self.queue.dispatch_pending(&mut self.state).context("Wayland dispatch")?;
-            return Ok(!self.input_only(dispatched, false));
+            return Ok(self.state.pointer.map(|p| p.0) != pointer_before || !self.input_only(dispatched, false));
         };
         let wl_ready;
         let woken;
@@ -1369,7 +1372,7 @@ impl Host {
         }
         dispatched += self.queue.dispatch_pending(&mut self.state).context("Wayland dispatch")?;
         // A timeout or a wake-up is never input only.
-        Ok(!self.input_only(dispatched, woken || !wl_ready))
+        Ok(self.state.pointer.map(|p| p.0) != pointer_before || !self.input_only(dispatched, woken || !wl_ready))
     }
 
     /// Everything dispatched was pointer input (and nothing else woke us).

@@ -35,6 +35,8 @@ impl KeyCode {
     pub const CAPSLOCK: Self = Self(58);
     pub const NUMLOCK: Self = Self(69);
     pub const SCROLLLOCK: Self = Self(70);
+    #[cfg(test)]
+    pub const KP7: Self = Self(71);
     pub const KPENTER: Self = Self(96);
     pub const RIGHTCTRL: Self = Self(97);
     pub const PRINT: Self = Self(99);
@@ -266,6 +268,10 @@ pub struct Press {
     pub label: String,
     /// The typed character, when the key produces exactly one.
     pub text: Option<char>,
+    /// The icon the layout translator chose for this press's effective
+    /// keysym, when the key code alone does not decide it (the keypad
+    /// navigation keys: `KP7` is Home with NumLock off, `7` with it on).
+    pub icon: Option<KeyIcon>,
     pub modifier: Option<Modifier>,
     pub repeat: bool,
 }
@@ -388,7 +394,7 @@ impl KeyLog {
             }
             MergeAction::Extend => {
                 if let Some(last) = self.entries.back_mut() {
-                    last.keys.push(KeyCap { key: press.key, label: press.label.clone(), icon: icon_for(press.key), modifier: None });
+                    last.keys.push(KeyCap { key: press.key, label: press.label.clone(), icon: press.icon.or_else(|| icon_for(press.key)), modifier: None });
                     last.touched = now;
                     last.held = true;
                 }
@@ -460,7 +466,7 @@ impl KeyLog {
             .iter()
             .map(|m| KeyCap { key: m.key(), label: m.label().to_string(), icon: Some(m.icon()), modifier: Some(*m) })
             .collect();
-        combo.push(KeyCap { key: press.key, label: press.label.clone(), icon: icon_for(press.key), modifier: None });
+        combo.push(KeyCap { key: press.key, label: press.label.clone(), icon: press.icon.or_else(|| icon_for(press.key)), modifier: None });
         combo
     }
 
@@ -730,7 +736,7 @@ mod tests {
     }
 
     fn press(key: KeyCode, label: &str) -> Press {
-        Press { key, label: label.into(), text: label.chars().next().filter(|_| label.chars().count() == 1), modifier: modifier_of(key), repeat: false }
+        Press { key, label: label.into(), text: label.chars().next().filter(|_| label.chars().count() == 1), modifier: modifier_of(key), repeat: false, icon: None }
     }
 
     fn tap(log: &mut KeyLog, key: KeyCode, label: &str, now: Instant, rules: &Rules) {
@@ -819,7 +825,7 @@ mod tests {
         }
         assert_eq!(log.entries().back().and_then(|e| e.text.clone()), Some("hi".into()));
         // Space closes the word and is not shown.
-        let space = Press { key: KeyCode::SPACE, label: "Space".into(), text: None, modifier: None, repeat: false };
+        let space = Press { key: KeyCode::SPACE, label: "Space".into(), text: None, modifier: None, repeat: false, icon: None };
         assert!(log.press(&space, now(), &rules));
         assert_eq!(log.entries().len(), 1);
         // The next letter starts a new word.
@@ -847,9 +853,26 @@ mod tests {
         rules.unify_words = true;
         let mut log = KeyLog::default();
         tap(&mut log, KeyCode::A, "a", now(), &rules);
-        let enter = Press { key: KeyCode::ENTER, label: "Enter".into(), text: None, modifier: None, repeat: false };
+        let enter = Press { key: KeyCode::ENTER, label: "Enter".into(), text: None, modifier: None, repeat: false, icon: None };
         assert!(log.press(&enter, now(), &rules), "Enter is shown as a key");
         assert_eq!(log.entries().len(), 2);
+    }
+
+    #[test]
+    fn a_translator_chosen_icon_overrides_the_key_code() {
+        // Keypad 7 with NumLock off is Home: the translator's icon wins over
+        // the (absent) code icon, and the same key typing a digit has none.
+        let mut log = KeyLog::default();
+        let home = Press { key: KeyCode::KP7, label: "Home".into(), text: None, icon: Some(KeyIcon::Home), modifier: None, repeat: false };
+        log.press(&home, now(), &rules());
+        let cap = log.entries().back().and_then(|e| e.keys.first()).expect("one cap");
+        assert_eq!(cap.icon, Some(KeyIcon::Home));
+        assert_eq!(log.entries().back().map(Entry::label), Some("Home".into()));
+
+        let mut log = KeyLog::default();
+        tap(&mut log, KeyCode::KP7, "7", now(), &rules());
+        let cap = log.entries().back().and_then(|e| e.keys.first()).expect("one cap");
+        assert_eq!(cap.icon, None, "a typed digit wears its digit, not Home");
     }
 
     #[test]

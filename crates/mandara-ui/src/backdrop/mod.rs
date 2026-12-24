@@ -226,6 +226,9 @@ enum Event {
     /// The pointer (or a drag) was shaken over the desktop at this logical
     /// position of that output (Stash).
     Shake(String, f32, f32),
+    /// Which output's desktop the pointer is over (`None` over a window or
+    /// a shell surface): overlays follow the cursor there.
+    PointerOutput(Option<String>),
     /// Painted widget geometry (edit mode).
     Boxes(Vec<OutputBoxes>),
     /// A click (or a scroll step) on a widget's clickable area.
@@ -345,6 +348,7 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
                     }
                 }
                 Event::Shake(output, x, y) => crate::plugins::stash::shake_at(&output, (x, y), cx),
+                Event::PointerOutput(name) => crate::outputs::set_cursor_output(name, cx),
                 Event::Boxes(boxes) => crate::desktop_edit::on_boxes(boxes, cx),
                 Event::Widget(id, action) => {
                     crate::desktop_actions::run(&id, action, cx);
@@ -1106,6 +1110,9 @@ struct Renderer {
     reported: Option<Vec<String>>,
     /// Widget geometry last posted in edit mode.
     boxes: Option<Vec<OutputBoxes>>,
+    /// The pointer-over-desktop output last posted (`None` outer: not yet
+    /// posted, so the first observation always posts).
+    reported_pointer: Option<Option<String>>,
     /// Playing video wallpapers, and what each output last painted of one.
     videos: video::Videos,
     video_states: HashMap<u32, video::OutVideo>,
@@ -1143,6 +1150,7 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
         tap: None,
         tap_tried: None,
         reported: None,
+        reported_pointer: None,
         boxes: None,
         videos: video::Videos::default(),
         video_states: HashMap::new(),
@@ -1194,6 +1202,7 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
         r.report_boxes(&events);
         r.report_presses(&mut host, &events);
         r.report_drag(&mut host, &events);
+        r.report_pointer(&host, &events);
         host.release_idle();
         if let Some(bd) = r.backdrop.as_mut() {
             bd.release_idle();
@@ -1201,7 +1210,8 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
         let deadline = r.next_wake(&host, Instant::now()).map(|d| Instant::now() + d);
         // Pointer motion over the desktop only moves the stored position
         // (and follows a right-drag on the menu): sleep on until something
-        // else happens (or a press arrives).
+        // else happens (or a press arrives). Entering or leaving a canvas
+        // wakes the wait so the pointer's output can be reported.
         while !host.wait(deadline.map(|d| d.saturating_duration_since(Instant::now())), &waker)? {
             r.pump_backdrop();
             r.report_drag(&mut host, &events);
@@ -1271,6 +1281,22 @@ impl Renderer {
         let Some(d) = host.take_drag().filter(|d| d.button == BTN_RIGHT) else { return };
         let Some(out) = self.outs.iter().find(|o| o.id == d.output && !o.name.is_empty()) else { return };
         let _ = events.send_blocking(Event::MenuDrag(out.name.clone(), d.x as f32, d.y as f32, d.released));
+    }
+
+    /// Posts which output's desktop the pointer is over when that changes
+    /// (over a window or a shell surface: `None`). Enter/leave wakes
+    /// [`Host::wait`], so this costs one event per crossing, nothing while
+    /// the pointer merely moves.
+    fn report_pointer(&mut self, host: &Host, events: &async_channel::Sender<Event>) {
+        let current = host
+            .pointer()
+            .and_then(|p| self.outs.iter().find(|o| o.id == p.0))
+            .map(|o| o.name.clone())
+            .filter(|name| !name.is_empty());
+        if self.reported_pointer.as_ref() != Some(&current) {
+            self.reported_pointer = Some(current.clone());
+            let _ = events.send_blocking(Event::PointerOutput(current));
+        }
     }
 
     /// In edit mode, posts where the widgets were painted when it changed.

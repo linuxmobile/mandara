@@ -9,7 +9,7 @@ pub use domains::Domains;
 use std::collections::HashMap;
 
 use gpui::{App, AppContext as _, AsyncApp, Entity, Global};
-use mandara_compositor::{ClientInfo, CompositorBackend, CompositorEvent, NavigationModel};
+use mandara_compositor::{ClientInfo, CompositorBackend, CompositorEvent, MonitorInfo, NavigationModel};
 use crate::widgets::system::SystemSampler;
 use mandara_services::{
     AudioService, AudioState, BluetoothService, BluetoothState, ClipboardService, ClipboardState, MediaService, MediaState,
@@ -31,6 +31,9 @@ pub struct Hub {
     pub resources: crate::widgets::system::SystemSampler,
     /// Navigation model per monitor name.
     pub navigation: HashMap<String, NavigationModel>,
+    /// The last monitor list a driver sent, whose `active` entry marks the
+    /// output holding focus.
+    pub monitors: Vec<MonitorInfo>,
     pub focused: Option<ClientInfo>,
     /// Every window (for per-workspace app icons).
     pub clients: Vec<ClientInfo>,
@@ -194,6 +197,11 @@ fn set<T: PartialEq>(slot: &mut T, value: T) -> bool {
     true
 }
 
+/// The name of the monitor marked active, if any.
+fn active_monitor(monitors: &[MonitorInfo]) -> Option<String> {
+    monitors.iter().find(|m| m.active).map(|m| m.name.clone())
+}
+
 /// Applies one native delta and identifies only the data it changed.
 /// The caller combines these domains before notifying; events themselves
 /// must remain ordered rather than being replaced by the newest message.
@@ -218,7 +226,16 @@ fn apply_compositor(hub: &mut Hub, event: CompositorEvent) -> Domains {
             }
             (Domains::NAVIGATION, changed)
         }
-        CompositorEvent::Monitors(_) => return Domains::NONE,
+        CompositorEvent::Monitors(monitors) => {
+            // A focus flip between outputs can leave the navigation models
+            // and the focused client unchanged (an empty workspace on each
+            // side), so the active monitor is its own focus signal: without
+            // it the shell's focused-monitor watcher never re-asks.
+            let before = active_monitor(&hub.monitors);
+            let changed = active_monitor(&monitors) != before;
+            hub.monitors = monitors;
+            (Domains::FOCUS, changed)
+        }
     };
     if changed { source } else { Domains::NONE }
 }
@@ -484,6 +501,12 @@ mod tests {
         assert_eq!(apply_compositor(&mut hub, CompositorEvent::Overview(true)), Domains::NAVIGATION);
         assert_eq!(apply_compositor(&mut hub, CompositorEvent::Overview(true)), Domains::NONE);
         assert_eq!(apply_compositor(&mut hub, CompositorEvent::Clients(vec![ClientInfo { id: 1, ..Default::default() }])), Domains::CLIENTS);
+        let monitors = |active: &str| {
+            CompositorEvent::Monitors(["DP-1", "DP-2"].iter().map(|name| MonitorInfo { name: (*name).into(), active: name == &active, ..Default::default() }).collect())
+        };
+        assert_eq!(apply_compositor(&mut hub, monitors("DP-1")), Domains::FOCUS, "the first active monitor is a focus change");
+        assert_eq!(apply_compositor(&mut hub, monitors("DP-1")), Domains::NONE, "the same active monitor changes nothing");
+        assert_eq!(apply_compositor(&mut hub, monitors("DP-2")), Domains::FOCUS, "the active monitor moving is a focus change");
     }
 
     #[test]

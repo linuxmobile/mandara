@@ -90,11 +90,34 @@ pub fn watch_focused_monitor(hub: &gpui::Entity<crate::hub::Hub>, cx: &mut App) 
     .detach();
 }
 
-/// The monitor you're on: the compositor's focused monitor (an empty
-/// workspace has no focused window), else the focused window's.
+/// The output whose desktop the pointer is over, as the wallpaper renderer
+/// last reported it (`None` while the pointer is over a window or a shell
+/// surface, and in the GPUI wallpaper fallback, which reports nothing).
+#[derive(Default)]
+struct CursorOutput(Option<String>);
+impl gpui::Global for CursorOutput {}
+
+/// Records the pointer-over-desktop output (see [`CursorOutput`]).
+pub fn set_cursor_output(name: Option<String>, cx: &mut App) {
+    cx.default_global::<CursorOutput>().0 = name;
+}
+
+/// The monitor you're on, in the order the evidence wins: the desktop under
+/// the pointer (keyboard focus stays on another output while the cursor
+/// rests on an empty workspace, and overlays belong where the cursor is),
+/// else the compositor's focused monitor (an empty workspace has no focused
+/// window), else the focused window's.
 pub fn focused_monitor(cx: &App) -> Option<String> {
     let hub = cx.try_global::<crate::hub::GlobalHub>()?.0.read(cx);
-    cx.try_global::<ActiveMonitor>().and_then(|a| a.name.clone()).or_else(|| hub.focused.as_ref().map(|c| c.monitor.clone()))
+    let cursor = cx.try_global::<CursorOutput>().and_then(|c| c.0.clone());
+    let active = cx.try_global::<ActiveMonitor>().and_then(|a| a.name.clone());
+    choose_monitor(cursor, active, hub.focused.as_ref().map(|c| c.monitor.clone()))
+}
+
+/// The first known monitor, in [`focused_monitor`]'s precedence order;
+/// blank names (a focused client that reports no output) count as unknown.
+fn choose_monitor(cursor: Option<String>, active: Option<String>, focused_window: Option<String>) -> Option<String> {
+    [cursor, active, focused_window].into_iter().flatten().find(|name| !name.trim().is_empty())
 }
 
 /// The output a surface of `kind` opens on: the monitor you're on when
@@ -172,6 +195,15 @@ mod tests {
         assert_eq!(names(pick_output(&outputs, None, &cfg, SurfaceKind::Overlays)), Some("DP-1"), "focus unknown: the first output");
         let main = DisplaysConfig { primary: Some("DP-2".into()), ..Default::default() };
         assert_eq!(names(pick_output(&outputs, None, &main, SurfaceKind::Overlays)), Some("DP-2"), "focus unknown: the main display");
+    }
+
+    #[test]
+    fn the_cursor_desktop_wins_over_keyboard_focus() {
+        let some = |name: &str| Some(name.to_string());
+        assert_eq!(choose_monitor(some("eDP-1"), some("HDMI-A-1"), some("HDMI-A-1")), some("eDP-1"), "the pointer's desktop");
+        assert_eq!(choose_monitor(None, some("HDMI-A-1"), some("eDP-1")), some("HDMI-A-1"), "the compositor's focused monitor next");
+        assert_eq!(choose_monitor(None, None, some("eDP-1")), some("eDP-1"), "the focused window's monitor last");
+        assert_eq!(choose_monitor(some("  "), some(""), None), None, "blank names are unknown");
     }
 
     #[test]

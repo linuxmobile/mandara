@@ -8,7 +8,9 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{Listener, spawn};
 
-/// The xkb names of the session's keyboard.
+/// The xkb names of the session's keyboard, from Mandara's config: only the
+/// fallback the Linux listener uses until the compositor's own keymap
+/// arrives (an empty list there means the compositor's layout is kept).
 #[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "no listener outside Linux"))]
 #[derive(Clone, Debug, Default)]
 pub struct Layout {

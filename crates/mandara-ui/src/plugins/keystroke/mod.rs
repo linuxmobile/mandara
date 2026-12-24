@@ -111,6 +111,9 @@ pub struct KeystrokeModel {
     visible: bool,
     keyboards: usize,
     window: Option<WindowHandle<KeystrokeView>>,
+    /// The output `window` was opened on, so a move to another monitor
+    /// reopens it there instead of leaving the caps behind.
+    window_output: Option<String>,
     input: Option<Listener>,
     pump: Option<Task<()>>,
     timer: Option<Task<()>>,
@@ -124,7 +127,7 @@ pub fn model(cx: &mut App) -> Entity<KeystrokeModel> {
     if let Some(global) = cx.try_global::<GlobalKeystroke>() {
         return global.0.clone();
     }
-    let entity = cx.new(|_| KeystrokeModel { log: KeyLog::default(), visible: false, keyboards: 0, window: None, input: None, pump: None, timer: None });
+    let entity = cx.new(|_| KeystrokeModel { log: KeyLog::default(), visible: false, keyboards: 0, window: None, window_output: None, input: None, pump: None, timer: None });
     cx.set_global(GlobalKeystroke(entity.clone()));
     entity
 }
@@ -201,6 +204,7 @@ impl KeystrokeModel {
                     return;
                 }
                 if self.log.press(&press, now, &s.rules()) {
+                    self.relocate(cx);
                     self.request_surface(cx);
                     cx.notify();
                     self.reschedule(cx);
@@ -221,19 +225,19 @@ impl KeystrokeModel {
         self.log.clear();
         let rules = current_settings(cx).rules();
         let now = Instant::now();
-        let ctrl = Press { key: KeyCode::LEFTCTRL, label: String::new(), text: None, modifier: Some(Modifier::Ctrl), repeat: false };
+        let ctrl = Press { key: KeyCode::LEFTCTRL, label: String::new(), text: None, modifier: Some(Modifier::Ctrl), repeat: false, icon: None };
         self.log.press(&ctrl, now, &rules);
-        let c = Press { key: KeyCode::C, label: "C".into(), text: Some('c'), modifier: None, repeat: false };
+        let c = Press { key: KeyCode::C, label: "C".into(), text: Some('c'), modifier: None, repeat: false, icon: None };
         self.log.press(&c, now, &rules);
         self.log.release(&Release { key: KeyCode::C, modifier: None }, now);
         self.log.release(&Release { key: KeyCode::LEFTCTRL, modifier: Some(Modifier::Ctrl) }, now);
-        let shift = Press { key: KeyCode::LEFTSHIFT, label: String::new(), text: None, modifier: Some(Modifier::Shift), repeat: false };
+        let shift = Press { key: KeyCode::LEFTSHIFT, label: String::new(), text: None, modifier: Some(Modifier::Shift), repeat: false, icon: None };
         self.log.press(&shift, now, &rules);
-        let at = Press { key: KeyCode::TWO, label: "@".into(), text: Some('@'), modifier: None, repeat: false };
+        let at = Press { key: KeyCode::TWO, label: "@".into(), text: Some('@'), modifier: None, repeat: false, icon: None };
         self.log.press(&at, now, &rules);
         self.log.release(&Release { key: KeyCode::TWO, modifier: None }, now);
         self.log.release(&Release { key: KeyCode::LEFTSHIFT, modifier: Some(Modifier::Shift) }, now);
-        let enter = Press { key: KeyCode::ENTER, label: keys::named_label(KeyCode::ENTER).unwrap_or("Enter").to_string(), text: None, modifier: None, repeat: false };
+        let enter = Press { key: KeyCode::ENTER, label: keys::named_label(KeyCode::ENTER).unwrap_or("Enter").to_string(), text: None, modifier: None, repeat: false, icon: None };
         self.log.press(&enter, now, &rules);
         self.log.release(&Release { key: KeyCode::ENTER, modifier: None }, now);
         self.request_surface(cx);
@@ -259,8 +263,21 @@ impl KeystrokeModel {
     }
 
     fn drop_window(&mut self, cx: &mut App) {
+        self.window_output = None;
         if let Some(handle) = self.window.take() {
             let _ = handle.update(cx, |_, window, _| window.remove_window());
+        }
+    }
+
+    /// Closes the surface when the monitor you're on is no longer the one it
+    /// opened on, so the next press reopens it where you now are.
+    fn relocate(&mut self, cx: &mut App) {
+        if self.window.is_some()
+            && self.is_open(cx)
+            && let Some(target) = crate::outputs::overlay_target_with_output(cx).2
+            && self.window_output.as_deref() != Some(target.as_str())
+        {
+            self.drop_window(cx);
         }
     }
 
@@ -592,7 +609,7 @@ fn open_surface(cx: &mut App) {
     if model.read(cx).is_open(cx) {
         return;
     }
-    let (display, (w, h)) = crate::outputs::overlay_target(cx);
+    let (display, (w, h), output) = crate::outputs::overlay_target_with_output(cx);
     let options = super::dock::layer_options(
         SurfaceRole::Floating,
         Layer::Top,
@@ -605,7 +622,10 @@ fn open_surface(cx: &mut App) {
     let me = model.clone();
     match cx.open_window(options, move |window, cx| cx.new(|cx| KeystrokeView::new(me, window, cx))) {
         Ok(handle) => {
-            model.update(cx, |model, _| model.window = Some(handle));
+            model.update(cx, |model, _| {
+                model.window = Some(handle);
+                model.window_output = output;
+            });
         }
         Err(error) => tracing::warn!("keystroke visualizer: no surface: {error:#}"),
     }
