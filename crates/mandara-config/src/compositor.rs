@@ -2739,9 +2739,11 @@ pub fn emit(target: Target, cfg: &ManagedConfig) -> Emitted {
         // labwc's rc.xml has no include Mandara's drop-in could use safely,
         // and COSMIC keeps its settings in COSMIC Settings: no line could
         // be checker-verified, so nothing is written for either.
-        Target::Labwc => Emitted { text: "# labwc settings remain in ~/.config/labwc. Mandara reads the ext-workspace protocol and writes nothing for it.\n".into(), skipped: Vec::new() },
+        Target::Labwc => Emitted { text: "# labwc settings remain in ~/.config/labwc. Mandara reads the ext-workspace protocol and writes only its colours there (themerc-override), once you turn on labwc in App themes.\n".into(), skipped: Vec::new() },
         Target::Cosmic => Emitted { text: "# COSMIC settings remain in COSMIC Settings. Mandara reads the ext-workspace protocol and writes nothing for it.\n".into(), skipped: Vec::new() },
-        Target::Jay => Emitted { text: "# Jay settings remain in ~/.config/jay/config.toml. Mandara follows Jay over Wayland and writes nothing for it.\n".into(), skipped: Vec::new() },
+        // Jay reads one config.toml without includes; Pinnacle's config is a
+        // program. Neither has a file Mandara could own.
+        Target::Jay => Emitted { text: "# Jay settings remain in ~/.config/jay/config.toml. Mandara follows Jay over Wayland and changes only its colours there, once you turn on Jay in App themes.\n".into(), skipped: Vec::new() },
         Target::Pinnacle => Emitted { text: "# Pinnacle settings remain in your config program in ~/.config/pinnacle. Mandara talks to its gRPC socket and writes nothing for it.\n".into(), skipped: Vec::new() },
     }
 }
@@ -4242,6 +4244,17 @@ mod look_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Where App themes can change a compositor's own colours, its note says
+    /// so instead of claiming that nothing is ever written.
+    #[test]
+    fn notes_name_the_colours_app_themes_can_change() {
+        for (target, name) in [(Target::Labwc, "labwc"), (Target::Jay, "Jay")] {
+            let note = emit(target, &managed(&CompositorConfig::default(), &[])).text;
+            assert!(note.contains("only its colours there") && note.contains(&format!("once you turn on {name} in App themes")), "{note}");
+            assert!(!note.contains("nothing"), "{note}");
+        }
+    }
 
     #[test]
     fn sparse_globs_limit_final_sources_instead_of_parent_directories() {

@@ -56,7 +56,7 @@ pub const SUPPORTED: &[Compositor] = &[
     // once installed. Mandara writes nothing into its configuration.
     Compositor { id: "aqueous", aliases: &[], label: "Aqueous", programs: &["aqueous"], packages: &[] },
     // Workspaces need labwc 0.8.3 or later (ext-workspace); Debian 13 has
-    // 0.8.3. Mandara writes nothing into its configuration.
+    // 0.8.3. The installer writes nothing into its configuration.
     Compositor { id: "labwc", aliases: &[], label: "labwc", programs: &["labwc"], packages: &[(Family::Arch, "labwc"), (Family::Debian, "labwc"), (Family::Fedora, "labwc"), (Family::Suse, "labwc"), (Family::Void, "labwc"), (Family::Alpine, "labwc"), (Family::FreeBSD, "labwc")] },
     // COSMIC is a desktop session, like Plasma: supported where it is
     // installed, never added as a lone compositor.
