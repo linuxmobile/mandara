@@ -656,6 +656,7 @@ impl GreeterPage {
                         }),
                     )
             });
+        let unit = super::unit_text(unit);
         let shown = if step >= 1.0 { format!("{value:.0}{unit}") } else if step >= ONE_DECIMAL_STEP { format!("{value:.1}{unit}") } else { format!("{value:.2}{unit}") };
         let readout = div()
             .w(px(VALUE_PILL_W_PX))

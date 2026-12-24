@@ -724,7 +724,7 @@ impl StudioView {
                                         });
                                 mandara_ui::slider_model::next_frame(window)
                             })))
-                            .child(div().w(px(DIM_56_PX)).text_end().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(if step >= 1.0 { format!("{v:.0}{unit}") } else { format!("{v:.2}{unit}") }))
+                            .child(div().w(px(DIM_56_PX)).text_end().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(slider_text(v, step, unit)))
                             .child(
                                 div()
                                     .id(SharedString::from(format!("rs{}", setting.path)))
@@ -2442,8 +2442,16 @@ fn snap_slider(f: f32, (min, max, step): (f64, f64, f64)) -> f64 {
     ((min + (max - min) * f64::from(f)) / step).round() * step
 }
 
+/// A slider's unit in the interface language, as written after its number:
+/// " min" → " د". Symbols such as "px" and "%" are the same everywhere.
+pub(crate) fn unit_text(unit: &str) -> String {
+    let word = unit.trim_start();
+    format!("{}{}", &unit[..unit.len() - word.len()], tr(word))
+}
+
 /// A setting slider's value as its readout and value bubble show it.
 fn slider_text(v: f64, step: f64, unit: &str) -> String {
+    let unit = unit_text(unit);
     if step >= 1.0 {
         format!("{v:.0}{unit}")
     } else if step >= TWO_DECIMAL_STEP {
@@ -2630,5 +2638,22 @@ mod group_order_tests {
             bar.iter().find(|(g, _)| *g == name).map_or(0, |(_, l)| l.len())
         };
         assert!(size("Layout") <= 7 && size("Spacing") >= 4 && size("Screen frame") == 3, "{:?}", bar.iter().map(|(g, l)| (*g, l.len())).collect::<Vec<_>>());
+    }
+}
+
+#[cfg(test)]
+mod slider_text_tests {
+    use super::slider_text;
+
+    #[test]
+    fn a_readout_speaks_the_interface_language() {
+        let minutes = |lang| mandara_i18n::with_language(Some(lang), || slider_text(30.0, 5.0, " min"));
+        assert_eq!(minutes(mandara_i18n::Lang::En), "30 min");
+        assert_eq!(minutes(mandara_i18n::Lang::Ar), "30 د");
+        mandara_i18n::with_language(Some(mandara_i18n::Lang::Ar), || {
+            assert_eq!(slider_text(0.5, 0.05, "%"), "0.50%", "symbols stay");
+            assert_eq!(slider_text(12.0, 1.0, " px"), "12 px");
+            assert_eq!(slider_text(3.0, 1.0, ""), "3");
+        });
     }
 }

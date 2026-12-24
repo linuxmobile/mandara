@@ -1222,7 +1222,7 @@ impl StudioView {
                                     .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(tr(plugin_modal::category(m)))),
                             ),
                     )
-                    .child(div().h(px(LEADING_17_PX * CARD_PITCH_LINES as f32)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).line_clamp(CARD_PITCH_LINES).child(m.display_description()))
+                    .child(div().h(px(LEADING_17_PX * CARD_PITCH_LINES as f32)).text_size(px(TEXT_12_PX)).line_height(px(LEADING_17_PX)).text_color(p.on_surface_variant.hsla()).line_clamp(CARD_PITCH_LINES).text_ellipsis().child(m.display_description()))
                     .child(div().flex_1())
                     .child(
                         div()
@@ -1410,7 +1410,7 @@ impl StudioView {
                     .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(tr(plugin_modal::category(&m)))),
             )
             .child(div().font_family(mandara_ui::fonts::fonts(cx).display.clone()).text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).line_height(px(HERO_TITLE_PX * HERO_TITLE_LEADING)).line_clamp(2).child(m.display_name()))
-            .child(div().text_size(px(TEXT_14_PX)).line_height(px(LEADING_21_PX)).text_color(p.on_surface.with_alpha(ALPHA_86).hsla()).line_clamp(HERO_PITCH_LINES).child(mandara_ui::bidi::paragraph(m.display_description())))
+            .child(div().text_size(px(TEXT_14_PX)).line_height(px(LEADING_21_PX)).text_color(p.on_surface.with_alpha(ALPHA_86).hsla()).line_clamp(HERO_PITCH_LINES).text_ellipsis().child(mandara_ui::bidi::paragraph(m.display_description())))
             .child(div().pt(px(SPACE_6_PX)).row().items_center().gap(px(SPACE_10_PX)).child(get).child(details));
         // Page dots and arrows under the text, on one tonal control bar.
         let dots = (0..count).map(|i| {
@@ -1837,7 +1837,7 @@ impl StudioView {
                             .child(div().min_w(px(0.0)).text_size(px(TEXT_14_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(m.display_name()))
                             .when(!m.version.is_empty(), |el| el.child(div().flex_none().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(format!("v{}", m.version)))),
                     )
-                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(if flag.is_some() { p.urgent_coral.hsla() } else { p.on_surface_variant.hsla() }).line_clamp(1).child(flag.as_ref().map_or_else(|| m.display_description(), |f| f.short_warning())))
+                    .child(div().text_size(px(TEXT_12_PX)).line_height(px(LEADING_16_PX)).text_color(if flag.is_some() { p.urgent_coral.hsla() } else { p.on_surface_variant.hsla() }).line_clamp(1).text_ellipsis().child(flag.as_ref().map_or_else(|| m.display_description(), |f| f.short_warning())))
                     .child(div().pt(px(SPACE_3_PX)).row().flex_wrap().items_center().gap(px(SPACE_6_PX)).child(badge(badge_text, badge_color)).when_some(flag.as_ref(), |el, f| el.child(badge(f.class.label(), p.urgent_coral)))),
             )
             .child(
