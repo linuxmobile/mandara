@@ -1185,8 +1185,11 @@ impl StudioView {
                     }
                 }
             }));
+        let resolutions = h.resolutions();
+        // A display inside another desktop's window reports no modes.
+        let any_resolution = !resolutions.is_empty();
         let mut res = chips();
-        for (n, (w, hgt)) in h.resolutions().into_iter().take(MAX_RESOLUTIONS).enumerate() {
+        for (n, (w, hgt)) in resolutions.into_iter().take(MAX_RESOLUTIONS).enumerate() {
             let active = c.width == Some(w as u32) && c.height == Some(hgt as u32);
             let best = h.refresh_rates(w, hgt).first().copied();
             res = res.child(chip(SharedString::from(format!("d{i}-res-{n}")), format!("{w}×{hgt}"), active, p).font_features(mandara_ui::fonts::tabular_nums()).on_click(Self::edit(i, move |c| {
@@ -1206,6 +1209,7 @@ impl StudioView {
                 rates = rates.child(chip(SharedString::from(format!("d{i}-hz-{n}")), rate_label(r as u32), active, p).font_features(mandara_ui::fonts::tabular_nums()).on_click(Self::edit(i, move |c| c.refresh_mhz = Some(r as u32))));
             }
         }
+        let any_rate = !rates.is_empty();
         let current_scale = c.scale.unwrap_or(1.0);
         let mut scales: Vec<f32> = SCALES.to_vec();
         if !scales.iter().any(|s| (s - current_scale).abs() < SCALE_EPSILON) {
@@ -1275,8 +1279,8 @@ impl StudioView {
                     .flex_col()
                     .child(row(tk("Power"), power.into_any_element()))
                     .when(c.enabled, |el| {
-                        el.child(row(tk("Resolution"), res.into_any_element()))
-                            .child(row(tk("Refresh rate"), rates.into_any_element()))
+                        el.when(any_resolution, |el| el.child(row(tk("Resolution"), res.into_any_element())))
+                            .when(any_rate, |el| el.child(row(tk("Refresh rate"), rates.into_any_element())))
                             .child(row(tk("Scale"), scale_row.into_any_element()))
                             .child(row(tk("Rotation"), rot.into_any_element()))
                             .when_some(vrr, |el, v| {

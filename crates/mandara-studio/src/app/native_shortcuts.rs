@@ -362,7 +362,7 @@ pub(super) fn source_caption(
                 ),
         )
         .child(super::expressive::badge(
-            tf("{count} shortcuts", &[("count", &count)]),
+            if count == 1 { t("1 shortcut").to_string() } else { tf("{count} shortcuts", &[("count", &count)]) },
             p.primary_container,
             p.primary,
         ))
