@@ -432,6 +432,16 @@ with the very widths it was laid out for is reused, truncated or not: upstream
 shaped every truncated text again on each measure pass.
 `a_clamped_text_that_fits_once_shaped_is_shown_whole` covers both sides.
 
+## 20. Shortened text keeps its lowest dots (`style.rs`, `elements/div.rs`)
+
+`truncate` and `line_clamp` hide what overflows, so an element's mask cut
+letters at the top and bottom of its line box. Latin letters fit in it; in
+Alexandria the dots of a final yeh stand 0.53 em under the baseline, and "ي"
+read as "ى" in every shortened title and in the last row of every clamped
+text. `Style::content_mask` lets such text (with `text_overflow` or
+`line_clamp`) reach 0.35 em further up and down. Sideways nothing changes,
+and an element with a border or round corners keeps its shape.
+
 ## Packaging changes
 
 `Cargo.toml` spells out the workspace-inherited fields and dependencies with
