@@ -102,6 +102,12 @@ pub trait Bidi: Styled + Sized {
         if rtl() { self.text_left() } else { self.text_right() }
     }
 
+    /// At most `lines` lines of text; one that has more ends with "…"
+    /// instead of in the middle of a letter.
+    fn clamp_text(self, lines: usize) -> Self {
+        self.line_clamp(lines).text_ellipsis()
+    }
+
     /// In a column: children hug the reading start.
     fn cross_start(self) -> Self {
         if rtl() { self.items_end() } else { self.items_start() }

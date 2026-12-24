@@ -516,8 +516,7 @@ impl LauncherView {
                                 // last line, where the clamp cuts them.
                                 .pb(px(TILE_PAD_BOTTOM))
                                 .text_center()
-                                .line_clamp(NAME_LINES)
-                                .text_ellipsis()
+                                .clamp_text(NAME_LINES)
                                 .text_size(px(text::BODY_S))
                                 .line_height(px(NAME_LINE_H))
                                 .when(selected, |el| el.text_color(accent.hsla()))

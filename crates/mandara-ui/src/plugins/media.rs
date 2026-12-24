@@ -879,7 +879,7 @@ fn hero(snap: &Snap, cover: Option<Arc<RenderImage>>, m: &ArtTheme, palette: &Ma
                         .line_height(px(if rtl_title { TITLE_LINE_RTL_PX } else { TITLE_LINE_PX }))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(palette.on_surface.hsla())
-                        .when(!rtl_title, |el| el.line_clamp(TITLE_MAX_LINES).text_ellipsis()),
+                        .when(!rtl_title, |el| el.clamp_text(TITLE_MAX_LINES)),
                 )
                 .when(!snap.state.artist.is_empty(), |el| {
                     el.child(script_text(&snap.artist, arabic).text_size(px(text::BODY)).font_weight(FontWeight::MEDIUM).text_color(m.a.hsla()).truncate())
