@@ -12979,3 +12979,8 @@
 "Pill corner" = "ピルの角"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "フローティング録画ピルが吸着する角。ピルを別の角へドラッグするとそこへ移動します"
 "For the Floating pill indicator" = "フローティングピルインジケーター用"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "壁紙ごとに色を記憶"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "壁紙ごとに選んだメインカラーとスタイルを記憶し、その壁紙に戻ったときに復元します"
+"Turn on Match colors to wallpaper first" = "先に「壁紙にカラーを合わせる」をオンにしてください"

@@ -12978,3 +12978,8 @@
 "Pill corner" = "Coin de la pastille"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Le coin où la pastille flottante d’enregistrement s’aimante ; faites glisser la pastille vers un autre coin pour l’y déplacer"
 "For the Floating pill indicator" = "Pour l’indicateur Pastille flottante"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Mémoriser les couleurs par fond d'écran"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Conserve la couleur principale et le style choisis pour chaque fond d'écran et les rétablit lorsqu'il revient"
+"Turn on Match colors to wallpaper first" = "Activez d'abord Assortir les couleurs au fond d'écran"

@@ -733,6 +733,17 @@
     "values": []
   },
   {
+    "path": "/wallpaper/remember_colors",
+    "section": "Wallpaper",
+    "group": "Picker",
+    "label": "Remember colors per wallpaper",
+    "help": "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/night_light/enabled",
     "section": "Displays",
     "group": "Schedule & colour",

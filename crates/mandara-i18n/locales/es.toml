@@ -12972,3 +12972,8 @@
 "Pill corner" = "Esquina de la píldora"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "A qué esquina se ajusta la píldora flotante de grabación; arrastra la píldora a otra esquina para moverla allí"
 "For the Floating pill indicator" = "Para el indicador Píldora flotante"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Recordar colores por fondo"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Guarda el color principal y el estilo que elegiste para cada fondo de pantalla y los recupera cuando vuelve"
+"Turn on Match colors to wallpaper first" = "Activa primero Ajustar colores al fondo de pantalla"

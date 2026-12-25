@@ -12977,3 +12977,8 @@
 "Pill corner" = "Kapsül köşesi"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Yüzen kayıt kapsülünün yapışacağı köşe; başka bir köşeye taşımak için kapsülü sürükleyin"
 "For the Floating pill indicator" = "Yüzen kapsül göstergesi için"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Duvar kağıdı başına renkleri hatırla"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Her duvar kağıdı için seçtiğiniz ana rengi ve stili saklar ve o duvar kağıdı geri geldiğinde bunları geri yükler"
+"Turn on Match colors to wallpaper first" = "Önce Renkleri duvar kağıdına eşle seçeneğini açın"

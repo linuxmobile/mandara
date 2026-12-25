@@ -12665,3 +12665,8 @@
 "Pill corner" = "Kona ya kidonge"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Kona ambayo kidonge cha kurekodi kinachoelea hushikamana nayo; buruta kidonge hadi kona nyingine kukihamishia hapo"
 "For the Floating pill indicator" = "Kwa kiashiria cha Kidonge kinachoelea"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Kumbuka rangi kwa kila pazia"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Hifadhi rangi kuu na mtindo uliochagua kwa kila pazia na uzirudishe pazia hilo linaporejea"
+"Turn on Match colors to wallpaper first" = "Kwanza washa Linganisha rangi na pazia"

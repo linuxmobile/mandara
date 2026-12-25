@@ -12666,3 +12666,8 @@
 "Pill corner" = "Angolo della pillola"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "L’angolo a cui si aggancia la pillola flottante di registrazione; trascina la pillola in un altro angolo per spostarla lì"
 "For the Floating pill indicator" = "Per l’indicatore Pillola flottante"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Ricorda i colori per sfondo"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Conserva il colore principale e lo stile scelti per ogni sfondo e li ripristina quando ritorna"
+"Turn on Match colors to wallpaper first" = "Attiva prima Abbina i colori allo sfondo"

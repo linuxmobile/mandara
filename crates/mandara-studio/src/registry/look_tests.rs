@@ -177,6 +177,25 @@ fn wallpaper_scheme_switches_a_designed_theme_to_wallpaper_colors() {
     led.theme.source = ThemeSource::Wallpaper { path: WALLPAPER.into(), variant: SchemeVariant::Vibrant, seed: 2 };
     let next = apply(&led, "/theme/source/variant", Value::from("expressive"));
     assert_eq!(next.theme.source, ThemeSource::Wallpaper { path: WALLPAPER.into(), variant: SchemeVariant::Expressive, seed: 2 });
+
+    // Switching from a designed theme keeps the wallpaper's remembered lead
+    // color while taking the chosen scheme style.
+    let mut saved = with_wallpaper();
+    saved.wallpaper.color_choices.insert(WALLPAPER.into(), mandara_config::WallpaperColorChoice { variant: SchemeVariant::Expressive, seed: 2 });
+    let next = apply(&saved, "/theme/source/variant", Value::from("vibrant"));
+    assert_eq!(next.theme.source, ThemeSource::Wallpaper { path: WALLPAPER.into(), variant: SchemeVariant::Vibrant, seed: 2 });
+}
+
+#[test]
+fn remembering_colors_needs_matching_colors() {
+    let path = "/wallpaper/remember_colors";
+    let setting = by_path(path).unwrap();
+    let off = with_wallpaper();
+    assert_eq!(super::locked(setting, &off), Some("Turn on Match colors to wallpaper first"));
+    let on = apply(&off, "/wallpaper/match_colors", Value::from(true));
+    assert_eq!(super::locked(setting, &on), None);
+    let next = apply(&on, path, Value::from(false));
+    assert!(!next.wallpaper.remember_colors);
 }
 
 #[test]

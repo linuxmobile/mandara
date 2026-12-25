@@ -11,7 +11,7 @@ The wallpaper picker and engine, plus Mandara's own wallpaper generator. Start h
 </tr>
 </table>
 
-Open the picker with Ctrl+Shift+W. It comes in two forms, slanted slices or a floating carousel, and typing filters it. **Match colors** themes the whole desktop from the wallpaper you pick. **Wallhaven** browsing lives in the opt-in `wallhaven` plugin: while that plugin is off, the picker has no Wallhaven source and Mandara makes no request to it.
+Open the picker with Ctrl+Shift+W. It comes in two forms, slanted slices or a floating carousel, and typing filters it. **Match colors** themes the whole desktop from the wallpaper you pick. With **Remember colors per wallpaper** on in Studio → Wallpaper, each wallpaper keeps the lead color and scheme style you chose and restores both when it returns (up to 256 wallpapers are remembered). **Wallhaven** browsing lives in the opt-in `wallhaven` plugin: while that plugin is off, the picker has no Wallhaven source and Mandara makes no request to it.
 
 The engine fills, fits, stretches, centres, or tiles your picture. Transitions include fade, wipe, grow, ripple, tide, tear, glitch, shatter, dissolve, and sketch, drawn per pixel on the GPU. [Motion](motion.md#wallpaper-change) shows how each one looks. You can ask for a random transition at every change, keep separate light and dark wallpapers, and give each display its own wallpaper.
 

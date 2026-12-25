@@ -710,6 +710,7 @@ pub fn locked(setting: &Setting, cfg: &ShellConfig) -> Option<&'static str> {
         path if path.starts_with("/wallpaper/slideshow/") => desktop_settings::slideshow_locked(path, cfg),
         path if path.starts_with("/desktop/menu/") => context_menu_settings::locked(path, cfg),
         "/wallpaper/transition" => desktop_settings::transition_locked(cfg),
+        "/wallpaper/remember_colors" if !cfg.wallpaper.match_colors => Some(tk("Turn on Match colors to wallpaper first")),
         path if path.starts_with("/wallpaper/sketch/") => desktop_settings::sketch_locked(cfg),
         path if path.starts_with("/typography/sync/") && path != "/typography/sync/enabled" && !cfg.typography.sync.enabled => {
             Some(tk("Turn on Apply Mandara fonts to the desktop first"))
@@ -909,6 +910,7 @@ fn build() -> Vec<Setting> {
         s(Wallpaper, tk("Wallhaven"), "/wallpaper/wallhaven_query", tk("Default search"), tk("Leave empty for the toplist, e.g. \"nature 4k\""), Text { placeholder: "toplist" }),
         s(Wallpaper, tk("Wallhaven"), "/wallpaper/wallhaven_sorting", tk("Sort by"), tk("Order of results without a search"), Choice(const { &[("toplist", tk("Top")), ("date_added", tk("Newest")), ("views", tk("Most viewed")), ("favorites", tk("Favorites")), ("random", tk("Random"))] })),
         s(Wallpaper, tk("Picker"), "/wallpaper/match_colors", tk("Match colors to wallpaper"), tk("Re-derive the theme (Material You) from each wallpaper you pick"), Toggle),
+        s(Wallpaper, tk("Picker"), "/wallpaper/remember_colors", tk("Remember colors per wallpaper"), tk("Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns"), Toggle),
         // Displays & night light (the page adds the arrangement, profiles and brightness)
         s(Displays, tk("Schedule & colour"), "/night_light/enabled", tk("Night light"), tk("Warm the screens in the evening (wlr-gamma-control: MangoWM, Hyprland, Sway; Niri can't)"), Toggle),
         s(Displays, tk("Schedule & colour"), "/night_light/schedule", tk("Schedule"), tk("Sunset to sunrise at your location (Date, time & location, else the weather location), fixed times, or always while on"), Choice(const { &[("sun", tk("Sunset to sunrise")), ("fixed", tk("Fixed times")), ("always", tk("Always"))] })),
@@ -1857,10 +1859,14 @@ fn use_wallpaper_colors(root: &mut Value) -> Result<(), String> {
     let Some(wallpaper) = root.pointer("/wallpaper/path").filter(|p| p.is_string()).cloned() else {
         return Err(t("Pick a wallpaper first: wallpaper schemes take their colors from it").to_string());
     };
+    let remembered_seed = wallpaper.as_str().and_then(|path| {
+        let key = mandara_config::paths::expand_tilde(path).to_string_lossy().into_owned();
+        root.pointer("/wallpaper/color_choices").and_then(Value::as_object).and_then(|choices| choices.get(&key)).and_then(|choice| choice.get("seed")).and_then(Value::as_u64)
+    }).unwrap_or(0);
     let preset = root.pointer("/theme/source/preset").cloned().unwrap_or(Value::Null);
     if let Some(theme) = root.pointer_mut("/theme").and_then(Value::as_object_mut) {
         theme.insert("last_preset".into(), preset);
-        theme.insert("source".into(), serde_json::json!({ "kind": "wallpaper", "path": wallpaper, "variant": Value::Null, "seed": 0 }));
+        theme.insert("source".into(), serde_json::json!({ "kind": "wallpaper", "path": wallpaper, "variant": Value::Null, "seed": remembered_seed }));
     }
     if let Some(w) = root.pointer_mut("/wallpaper").and_then(Value::as_object_mut) {
         w.insert("match_colors".into(), Value::Bool(true));

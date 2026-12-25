@@ -12739,3 +12739,8 @@
 "Pill corner" = "পিলের কোণ"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "ভাসমান রেকর্ডিং পিল কোন কোণে স্ন্যাপ করবে; পিলটিকে অন্য কোণে সরাতে সেটি টেনে আনুন"
 "For the Floating pill indicator" = "ভাসমান পিল সূচকের জন্য"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "প্রতি ওয়ালপেপারের রং মনে রাখুন"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "প্রতিটি ওয়ালপেপারের জন্য বেছে নেওয়া প্রধান রং ও স্টাইল মনে রাখুন এবং সেটি ফিরে এলে আবার ব্যবহার করুন"
+"Turn on Match colors to wallpaper first" = "আগে ওয়ালপেপারের সাথে রং মেলান চালু করুন"

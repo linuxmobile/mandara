@@ -12977,3 +12977,8 @@
 "Pill corner" = "Угол пилюли"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Угол, к которому прилипает плавающая пилюля записи; перетащите пилюлю в другой угол, чтобы переместить её туда"
 "For the Floating pill indicator" = "Для индикатора «Плавающая пилюля»"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Помнить цвета для каждых обоев"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Запоминает выбранный ведущий цвет и стиль для каждого изображения и возвращает их, когда оно снова появляется"
+"Turn on Match colors to wallpaper first" = "Сначала включите «Подбирать цвета под обои»"

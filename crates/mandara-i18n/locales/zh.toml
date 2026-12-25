@@ -12973,3 +12973,8 @@
 "Pill corner" = "药丸所在角落"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "浮动录制药丸吸附到的角落；将药丸拖到另一个角落即可移过去"
 "For the Floating pill indicator" = "用于“浮动药丸”指示"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "按壁纸记住颜色"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "记住每张壁纸所选的主色和样式，并在它再次出现时恢复"
+"Turn on Match colors to wallpaper first" = "请先开启“颜色匹配壁纸”"

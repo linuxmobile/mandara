@@ -392,9 +392,14 @@ impl StudioView {
     /// swatches (pick the lead) and the scheme styles as palette strips.
     pub(super) fn wallpaper_schemes(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
+        let remembered = cfg.wallpaper.path.as_ref().and_then(|path| cfg.wallpaper.remembered_colors_for(path));
         let (on, variant, seed) = match &cfg.theme.source {
             ThemeSource::Wallpaper { variant, seed, .. } => (true, *variant, *seed),
-            _ => (false, SchemeVariant::default(), 0),
+            _ => (
+                false,
+                remembered.map_or(SchemeVariant::default(), |choice| choice.variant),
+                remembered.map_or(0, |choice| choice.seed),
+            ),
         };
         let toggle = div().id("wall-colors-toggle").cursor_pointer().child(crate::app::expressive::switch(on, p)).on_click(cx.listener(move |_, _: &ClickEvent, _, cx| update_config(cx, |c| c.wallpaper.match_colors = !on))).into_any_element();
         let head = section_head(t("Colors from your wallpaper"), t("Material You: a full tonal palette generated from the wallpaper, re-derived whenever it changes"), vec![toggle], fonts.display.clone(), p);
@@ -432,7 +437,8 @@ impl StudioView {
                         }
                         c.wallpaper.match_colors = true;
                         if let Some(wp) = c.wallpaper.path.clone() {
-                            c.theme.source = ThemeSource::Wallpaper { path: wp, variant, seed: i };
+                            c.theme.source = ThemeSource::Wallpaper { path: wp.clone(), variant, seed: i };
+                            c.wallpaper.remember_wallpaper_colors(&wp, variant, i);
                         }
                     });
                 })
@@ -489,10 +495,16 @@ impl StudioView {
                         c.wallpaper.match_colors = true;
                         let seed = match &c.theme.source {
                             ThemeSource::Wallpaper { seed, .. } => *seed,
-                            _ => 0,
+                            _ => c
+                                .wallpaper
+                                .path
+                                .as_ref()
+                                .and_then(|path| c.wallpaper.remembered_colors_for(path))
+                                .map_or(0, |choice| choice.seed),
                         };
                         if let Some(wp) = c.wallpaper.path.clone() {
-                            c.theme.source = ThemeSource::Wallpaper { path: wp, variant: v, seed };
+                            c.theme.source = ThemeSource::Wallpaper { path: wp.clone(), variant: v, seed };
+                            c.wallpaper.remember_wallpaper_colors(&wp, v, seed);
                         }
                     });
                 })

@@ -12978,3 +12978,8 @@
 "Pill corner" = "Pillenecke"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Die Ecke, an der die schwebende Aufnahmepille einrastet; zieh die Pille in eine andere Ecke, um sie dorthin zu bewegen"
 "For the Floating pill indicator" = "Für die Anzeige „Schwebende Pille“"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "Farben je Hintergrund merken"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Merkt sich die gewählte Leitfarbe und den Stil für jeden Hintergrund und stellt beides wieder her, wenn er zurückkommt"
+"Turn on Match colors to wallpaper first" = "Schalte zuerst „Farben an Hintergrund anpassen“ ein"

@@ -16,11 +16,11 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, ParentElement, Render, ScrollEvent, StatefulInteractiveElement, Styled,
     StyledImage as _, Window, div, img, point, prelude::FluentBuilder as _, px,
 };
-use mandara_config::ConfigStore;
+use mandara_config::{ConfigStore, WallpaperColorChoice};
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf};
 use mandara_services::wallhaven::{self, Wall};
-use mandara_theme::{SchemeVariant, ThemeSource};
+use mandara_theme::ThemeSource;
 
 use crate::dismiss::KeepInside as _;
 use crate::first_frame::{self, FirstFrame};
@@ -1410,32 +1410,44 @@ pub fn apply(path: PathBuf, cx: &mut App) {
 
 /// Keeps the theme source consistent with `wallpaper.match_colors`:
 /// on → Material You colors from the current wallpaper (remembering the
-/// catalog theme it replaced); off → back to that theme. Returns `true` if
-/// it changed anything.
+/// catalog theme it replaced); off → back to that theme. With
+/// `wallpaper.remember_colors` on, the lead color and scheme style chosen
+/// for each wallpaper are remembered and brought back when it returns.
+/// Returns `true` if it changed anything.
 pub fn reconcile_theme(c: &mut mandara_config::ShellConfig) -> bool {
     // The colours follow the image on screen: the light / dark variant
     // when one is set, else the main wallpaper.
     let shown = mandara_config::desktop::effective_wallpaper(c.wallpaper.path.as_ref(), &c.wallpaper.variants, None, c.theme.mode.is_dark());
-    match (&c.theme.source, c.wallpaper.match_colors, shown) {
-        // A new wallpaper keeps the scheme style; the seed choice resets.
-        (ThemeSource::Wallpaper { path, variant, .. }, true, Some(wp)) if *path != wp => {
-            c.theme.source = ThemeSource::Wallpaper { path: wp, variant: *variant, seed: 0 };
-            true
+    let source = c.theme.source.clone();
+    let mut changed = false;
+    // Record the active choice before it is replaced (a new wallpaper, or
+    // switching colors off) so returning to that image restores it.
+    if let ThemeSource::Wallpaper { path, variant, seed } = &source {
+        changed |= c.wallpaper.remember_wallpaper_colors(path, *variant, *seed);
+    }
+    if c.wallpaper.match_colors {
+        let Some(wp) = shown else { return changed };
+        if matches!(&source, ThemeSource::Wallpaper { path, .. } if *path == wp) {
+            return changed;
         }
-        (ThemeSource::Wallpaper { .. }, true, _) => false,
-        (source, true, Some(wp)) => {
-            if let ThemeSource::Preset { preset } = source {
-                c.theme.last_preset = Some(preset.clone());
-            }
-            c.theme.source = ThemeSource::Wallpaper { path: wp, variant: SchemeVariant::default(), seed: 0 };
-            true
+        let choice = c.wallpaper.remembered_colors_for(&wp).unwrap_or(match &source {
+            // A previously unseen wallpaper keeps the scheme style and starts
+            // on its top-ranked seed.
+            ThemeSource::Wallpaper { variant, .. } => WallpaperColorChoice { variant: *variant, seed: 0 },
+            _ => WallpaperColorChoice::default(),
+        });
+        if let ThemeSource::Preset { preset } = &source {
+            c.theme.last_preset = Some(preset.clone());
         }
-        (ThemeSource::Wallpaper { .. }, false, _) => {
-            let preset = c.theme.last_preset.clone().unwrap_or_else(|| mandara_theme::DEFAULT_THEME.to_string());
-            c.theme.source = ThemeSource::Preset { preset };
-            true
-        }
-        _ => false,
+        c.theme.source = ThemeSource::Wallpaper { path: wp.clone(), variant: choice.variant, seed: choice.seed };
+        c.wallpaper.remember_wallpaper_colors(&wp, choice.variant, choice.seed);
+        true
+    } else if matches!(&source, ThemeSource::Wallpaper { .. }) {
+        let preset = c.theme.last_preset.clone().unwrap_or_else(|| mandara_theme::DEFAULT_THEME.to_string());
+        c.theme.source = ThemeSource::Preset { preset };
+        true
+    } else {
+        changed
     }
 }
 
@@ -4465,6 +4477,7 @@ impl Render for PickerView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mandara_theme::SchemeVariant;
 
     /// GPUI-painted visualizers on a covered output: the spectrum is asked
     /// for when widgets keep animating while covered (else the bars stay
@@ -5730,6 +5743,79 @@ mod tests {
         c.wallpaper.match_colors = false;
         assert!(reconcile_theme(&mut c));
         assert_eq!(c.theme.source, ThemeSource::Preset { preset: "rose-pine".into() });
+    }
+
+    #[test]
+    fn wallpaper_colors_remember_the_lead_and_style_per_image() {
+        let mut c = mandara_config::ShellConfig::default();
+        c.wallpaper.path = Some(PathBuf::from("/w/a.jpg"));
+        c.wallpaper.match_colors = true;
+        assert!(reconcile_theme(&mut c));
+        c.theme.source = ThemeSource::Wallpaper { path: "/w/a.jpg".into(), variant: SchemeVariant::Vibrant, seed: 2 };
+        assert!(reconcile_theme(&mut c), "the choice is remembered");
+        assert_eq!(
+            c.wallpaper.remembered_colors_for(Path::new("/w/a.jpg")),
+            Some(WallpaperColorChoice { variant: SchemeVariant::Vibrant, seed: 2 })
+        );
+        assert!(!reconcile_theme(&mut c), "stable once remembered");
+
+        // A new wallpaper starts on its top seed and keeps the scheme style.
+        c.wallpaper.path = Some(PathBuf::from("/w/b.jpg"));
+        assert!(reconcile_theme(&mut c));
+        assert_eq!(c.theme.source, ThemeSource::Wallpaper { path: "/w/b.jpg".into(), variant: SchemeVariant::Vibrant, seed: 0 });
+        c.theme.source = ThemeSource::Wallpaper { path: "/w/b.jpg".into(), variant: SchemeVariant::Expressive, seed: 1 };
+        assert!(reconcile_theme(&mut c));
+        assert!(!reconcile_theme(&mut c));
+
+        // Returning to the first brings its lead color and style back.
+        c.wallpaper.path = Some(PathBuf::from("/w/a.jpg"));
+        assert!(reconcile_theme(&mut c));
+        assert_eq!(c.theme.source, ThemeSource::Wallpaper { path: "/w/a.jpg".into(), variant: SchemeVariant::Vibrant, seed: 2 });
+        assert!(!reconcile_theme(&mut c));
+
+        // Off: the memory is neither used nor updated.
+        c.wallpaper.remember_colors = false;
+        c.wallpaper.path = Some(PathBuf::from("/w/b.jpg"));
+        assert!(reconcile_theme(&mut c));
+        assert_eq!(c.theme.source, ThemeSource::Wallpaper { path: "/w/b.jpg".into(), variant: SchemeVariant::Vibrant, seed: 0 });
+    }
+
+    #[test]
+    fn turning_wallpaper_colors_off_and_on_restores_the_remembered_choice() {
+        let mut c = mandara_config::ShellConfig::default();
+        c.wallpaper.path = Some(PathBuf::from("/w/a.jpg"));
+        c.wallpaper.match_colors = true;
+        assert!(reconcile_theme(&mut c));
+        c.theme.source = ThemeSource::Wallpaper { path: "/w/a.jpg".into(), variant: SchemeVariant::Vibrant, seed: 3 };
+        assert!(reconcile_theme(&mut c));
+        c.wallpaper.match_colors = false;
+        assert!(reconcile_theme(&mut c));
+        assert_eq!(c.theme.source, ThemeSource::Preset { preset: mandara_theme::DEFAULT_THEME.into() });
+        assert_eq!(
+            c.wallpaper.remembered_colors_for(Path::new("/w/a.jpg")),
+            Some(WallpaperColorChoice { variant: SchemeVariant::Vibrant, seed: 3 })
+        );
+        assert!(!reconcile_theme(&mut c));
+        c.wallpaper.match_colors = true;
+        assert!(reconcile_theme(&mut c));
+        assert_eq!(c.theme.source, ThemeSource::Wallpaper { path: "/w/a.jpg".into(), variant: SchemeVariant::Vibrant, seed: 3 });
+    }
+
+    #[test]
+    fn remembered_colors_follow_a_tilde_path_to_its_expanded_key() {
+        let mut c = mandara_config::ShellConfig::default();
+        let tilde = PathBuf::from("~/Pictures/a.png");
+        assert!(c.wallpaper.remember_wallpaper_colors(&tilde, SchemeVariant::Expressive, 2));
+        let expanded = mandara_config::paths::expand_tilde("~/Pictures/a.png");
+        assert_eq!(
+            c.wallpaper.remembered_colors_for(&expanded),
+            Some(WallpaperColorChoice { variant: SchemeVariant::Expressive, seed: 2 })
+        );
+        c.wallpaper.path = Some(tilde.clone());
+        c.wallpaper.match_colors = true;
+        c.theme.source = ThemeSource::Wallpaper { path: tilde, variant: SchemeVariant::Expressive, seed: 2 };
+        assert!(reconcile_theme(&mut c));
+        assert_eq!(c.theme.source, ThemeSource::Wallpaper { path: expanded, variant: SchemeVariant::Expressive, seed: 2 });
     }
 
     #[test]

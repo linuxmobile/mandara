@@ -12737,3 +12737,8 @@
 "Pill corner" = "필 모서리"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "떠 있는 녹화 필이 붙는 모서리입니다. 필을 다른 모서리로 끌어 옮기세요"
 "For the Floating pill indicator" = "떠 있는 알약 표시용"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "배경화면별 색상 기억"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "배경화면마다 선택한 주 색상과 스타일을 기억하고, 그 배경화면으로 돌아오면 다시 적용합니다"
+"Turn on Match colors to wallpaper first" = "먼저 배경화면에 색상 맞추기를 켜세요"

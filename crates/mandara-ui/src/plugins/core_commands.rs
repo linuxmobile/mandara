@@ -464,6 +464,7 @@ pub fn register(r: &mut PluginRegistry) {
                     c.theme.last_preset = Some(preset.clone());
                 }
                 c.wallpaper.match_colors = true;
+                c.wallpaper.remember_wallpaper_colors(&path, variant, seed);
                 c.theme.source = ThemeSource::Wallpaper { path, variant, seed };
             });
             Ok(json!({ "variant": variant, "seed": seed }))

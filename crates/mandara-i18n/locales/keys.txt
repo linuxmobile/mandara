@@ -3685,6 +3685,7 @@ Keep the file
 Keep the focused column in the middle of the screen
 Keep the home folder
 Keep the launcher in the Dock
+Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns
 Keep the newest
 Keep the outline
 Keep the pointer inside the window (games)
@@ -6073,6 +6074,7 @@ Reload languages
 Reload the config
 Remaining
 Remember brightness
+Remember colors per wallpaper
 Remember floating panels
 Remember the last search
 Remember the layout per window
@@ -8383,6 +8385,7 @@ Turn on Custom spring first
 Turn on Feeds
 Turn on Item capsules first
 Turn on Magnification first
+Turn on Match colors to wallpaper first
 Turn on Only at certain times first
 Turn on Privacy indicators first
 Turn on Refresh in the background first

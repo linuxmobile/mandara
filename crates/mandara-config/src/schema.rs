@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use mandara_theme::{PaletteAdjustments, ThemeSource};
+use mandara_theme::{PaletteAdjustments, SchemeVariant, ThemeSource};
 use serde::{Deserialize, Serialize};
 
 pub use crate::motion::MotionConfig;
@@ -29,6 +29,9 @@ pub mod defaults {
     pub const THEME_TRANSITION_MS: u64 = 450;
     /// Light / dark travels between the shell and the desktop.
     pub const THEME_SYNC_SYSTEM: bool = true;
+    /// Wallpapers whose remembered colors are kept: bounds the config while a
+    /// slideshow can visit thousands of images.
+    pub const REMEMBERED_WALLPAPERS_MAX: usize = 256;
     /// Bar geometry, logical px: height (slim, ~30 px), gaps to the screen
     /// edge and sides, pill corner radius, the flare joining a panel to the
     /// bar, and panel corner radius.
@@ -1736,6 +1739,11 @@ pub struct WallpaperConfig {
     pub directory: String,
     /// Re-derive the theme from each wallpaper you pick.
     pub match_colors: bool,
+    /// Keep the lead color and scheme style chosen for each wallpaper.
+    pub remember_colors: bool,
+    /// The remembered lead color and scheme style for each wallpaper, by path.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub color_choices: BTreeMap<String, WallpaperColorChoice>,
     /// How the picker lays out wallpapers.
     pub picker_style: PickerStyle,
     /// Tile size multiplier (0.6–1.6).
@@ -1799,6 +1807,8 @@ impl Default for WallpaperConfig {
             // Your Pictures folder's Wallpapers (`~/Imagens/…` in Portuguese).
             directory: crate::paths::default_wallpaper_dir_display(),
             match_colors: false,
+            remember_colors: true,
+            color_choices: BTreeMap::new(),
             share_with_login: true,
             picker_style: PickerStyle::Slices,
             picker_size: 1.0,
@@ -1830,12 +1840,48 @@ impl Default for WallpaperConfig {
     }
 }
 
+/// The lead color and scheme style remembered for one wallpaper.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WallpaperColorChoice {
+    pub variant: SchemeVariant,
+    pub seed: usize,
+}
+
+fn wallpaper_color_key(path: &std::path::Path) -> String {
+    crate::paths::expand_tilde(&path.to_string_lossy()).to_string_lossy().into_owned()
+}
+
 impl WallpaperConfig {
     /// The transition for one wallpaper change: a fresh random pick when
     /// [`Self::random_transition`] is on, else [`Self::transition`].
     #[must_use]
     pub fn change_transition(&self, last: Option<crate::desktop::WallpaperTransition>, seed: u64) -> crate::desktop::WallpaperTransition {
         if self.random_transition { crate::desktop::next_transition(last, seed) } else { self.transition }
+    }
+
+    /// The lead color and scheme style remembered for `path`, when
+    /// remembering is on.
+    pub fn remembered_colors_for(&self, path: &std::path::Path) -> Option<WallpaperColorChoice> {
+        if !self.remember_colors { return None; }
+        self.color_choices.get(&wallpaper_color_key(path)).copied()
+    }
+
+    /// Remembers the lead color and scheme style for `path` while
+    /// [`Self::remember_colors`] is on. Returns whether the config changed.
+    pub fn remember_wallpaper_colors(&mut self, path: &std::path::Path, variant: SchemeVariant, seed: usize) -> bool {
+        if !self.remember_colors { return false; }
+        let key = wallpaper_color_key(path);
+        let choice = WallpaperColorChoice { variant, seed };
+        if self.color_choices.get(&key) == Some(&choice) { return false; }
+        if !self.color_choices.contains_key(&key)
+            && self.color_choices.len() >= defaults::REMEMBERED_WALLPAPERS_MAX
+            && let Some(old) = self.color_choices.keys().next().cloned()
+        {
+            self.color_choices.remove(&old);
+        }
+        self.color_choices.insert(key, choice);
+        true
     }
 }
 
@@ -2089,6 +2135,31 @@ mod units_tests {
         assert_eq!(legacy.units(), Units::Imperial);
         let round = toml::to_string(&ShellConfig::default()).unwrap();
         assert!(round.contains("units = \"metric\""));
+    }
+
+    #[test]
+    fn wallpaper_color_choices_are_bounded_and_round_trip() {
+        use std::path::Path;
+        let mut c = WallpaperConfig::default();
+        assert!(c.remember_colors);
+        assert!(c.remember_wallpaper_colors(Path::new("/w/a.jpg"), SchemeVariant::Vibrant, 2));
+        assert!(!c.remember_wallpaper_colors(Path::new("/w/a.jpg"), SchemeVariant::Vibrant, 2));
+        assert_eq!(
+            c.remembered_colors_for(Path::new("/w/a.jpg")),
+            Some(WallpaperColorChoice { variant: SchemeVariant::Vibrant, seed: 2 })
+        );
+        for i in 0..defaults::REMEMBERED_WALLPAPERS_MAX + 5 {
+            c.remember_wallpaper_colors(Path::new(&format!("/w/{i}.jpg")), SchemeVariant::Expressive, 1);
+        }
+        assert_eq!(c.color_choices.len(), defaults::REMEMBERED_WALLPAPERS_MAX);
+        assert!(c.remembered_colors_for(Path::new("/w/a.jpg")).is_some(), "a recent path survives");
+        assert_eq!(c.remembered_colors_for(Path::new("/w/0.jpg")), None, "oldest paths make room");
+        let text = toml::to_string(&ShellConfig { wallpaper: c.clone(), ..Default::default() }).unwrap();
+        let back: ShellConfig = toml::from_str(&text).unwrap();
+        assert_eq!(back.wallpaper, c);
+        c.remember_colors = false;
+        assert!(!c.remember_wallpaper_colors(Path::new("/w/off.jpg"), SchemeVariant::Neutral, 0));
+        assert_eq!(c.remembered_colors_for(Path::new("/w/a.jpg")), None, "off ignores the memory");
     }
 
     #[test]

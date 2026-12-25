@@ -12666,3 +12666,8 @@
 "Pill corner" = "गोळीचा कोपरा"
 "Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "तरंगती रेकॉर्डिंग गोळी कोणत्या कोपऱ्यात चिकटते; ती दुसऱ्या कोपऱ्यात हलवण्यासाठी गोळी ओढा"
 "For the Floating pill indicator" = "तरंगत्या गोळी सूचकासाठी"
+
+# ── Remember wallpaper colors ──
+"Remember colors per wallpaper" = "प्रत्येक वॉलपेपरसाठी रंग लक्षात ठेवा"
+"Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "प्रत्येक वॉलपेपरसाठी निवडलेला प्रमुख रंग आणि शैली लक्षात ठेवून तो परत आल्यावर पुन्हा लागू करा"
+"Turn on Match colors to wallpaper first" = "आधी रंग वॉलपेपरशी जुळवा चालू करा"
