@@ -587,6 +587,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Translator takes the keyboard when it opens.** Opening the translator panel now puts focus straight in its text box, even when the panel surface or the launcher held focus before, and the box takes it back when the language picker closes without stealing it while you type.
 - **Notification popups have one background.** A free popup no longer paints the bar's frame colour behind its card, which showed as a second, paler edge around the corners; its clip and shadow now follow the card's own radius.
 - **Fetch opens from the launcher.** The Fetch entry in the launcher now opens the poster window; it used to ask for a panel Fetch does not have, so clicking it did nothing.
 - **The screenshot toolbar steps aside while you select over it.** While a drag's selection covers the toolbar, it hides so the area you're choosing stays visible, and it comes back when you let go.

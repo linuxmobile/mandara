@@ -1,6 +1,6 @@
 //! The translation editor and searchable provider language picker.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -150,6 +150,12 @@ pub(super) struct State {
     model: Rc<RefCell<Model>>,
     input: Entity<TextField>,
     search: Entity<TextField>,
+    /// The panel opening ([`PanelCx::opening`]) the editor last took the
+    /// keyboard on: once per opening, however the panel closed.
+    focused: Cell<u32>,
+    /// The language picker was open on the last render: the editor takes
+    /// the keyboard back once it closes (a language chosen, or Back).
+    picking: Cell<bool>,
 }
 
 impl State {
@@ -163,16 +169,7 @@ impl State {
             change.borrow_mut().query = value;
             notify(&change, cx);
         }), cx).bare().min_width(0.0));
-        Self { model, input, search }
-    }
-
-    /// Take the keyboard as the panel opens: the launcher's closed search
-    /// field would otherwise keep it and the typing would go nowhere.
-    fn focus_on_open(&self, window: &mut Window, cx: &mut App) {
-        let elsewhere = window.focused(cx).filter(|handle| handle.is_focused(window));
-        if elsewhere.is_none() && !self.input.read(cx).is_focused(window) {
-            self.input.update(cx, |field, cx| field.focus(window, cx));
-        }
+        Self { model, input, search, focused: Cell::new(0), picking: Cell::new(false) }
     }
 }
 
@@ -565,7 +562,17 @@ fn sheet_ease(t: f32) -> f32 {
 
 /// Preserve typed input while service work runs and submit only from explicit controls.
 pub(super) fn render(state: &State, context: &PanelCx, p: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
-    state.focus_on_open(window, cx);
+    // Opening the panel puts the keyboard in the editor, so typing goes
+    // straight into the text to translate. While the language picker is
+    // open it keeps the keyboard, and the editor takes it once it closes.
+    let picking = state.model.borrow().picker.is_some();
+    let dismissed = state.picking.replace(picking) && !picking;
+    if context.progress() > 0.0 && !picking {
+        let opened = state.focused.replace(context.opening()) != context.opening();
+        if opened || dismissed {
+            state.input.update(cx, |field, cx| field.focus(window, cx));
+        }
+    }
     // Closing drops the request the idle timer was about to make.
     if context.progress() <= 0.0 { state.model.borrow_mut().timer = None; }
     let preferences = settings(&crate::state::config(cx).read(cx).snapshot());
