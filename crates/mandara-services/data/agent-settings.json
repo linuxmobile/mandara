@@ -3358,6 +3358,17 @@
     "values": []
   },
   {
+    "path": "/plugins/settings/updates/cargo",
+    "section": "Plugins",
+    "group": "Updates",
+    "label": "Cargo",
+    "help": "Also check packages installed with cargo install against crates.io",
+    "kind": "bool",
+    "minimum": null,
+    "maximum": null,
+    "values": []
+  },
+  {
     "path": "/plugins/settings/updates/notify",
     "section": "Plugins",
     "group": "Updates",
@@ -4937,7 +4948,8 @@
     "maximum": null,
     "values": [
       "main-menu",
-      "desktop-menu"
+      "desktop-menu",
+      "menu"
     ]
   },
   {
@@ -5565,6 +5577,37 @@
     "minimum": null,
     "maximum": null,
     "values": []
+  },
+  {
+    "path": "/wallpaper/video/codec",
+    "section": "Wallpaper",
+    "group": "Video",
+    "label": "Codec",
+    "help": "Auto plays a codec this GPU can decode in hardware, and converts only when it must",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "auto",
+      "av1",
+      "vp9",
+      "h264"
+    ]
+  },
+  {
+    "path": "/wallpaper/video/decode",
+    "section": "Wallpaper",
+    "group": "Video",
+    "label": "Decode",
+    "help": "Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU",
+    "kind": "value-enum",
+    "minimum": null,
+    "maximum": null,
+    "values": [
+      "auto",
+      "hardware",
+      "software"
+    ]
   },
   {
     "path": "/style/radius_scale",

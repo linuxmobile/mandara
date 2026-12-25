@@ -473,13 +473,16 @@ fn cap_colors(scheme: &gpui_m3::Scheme, dark: bool, tone: Tone, press: f32) -> C
     }
 }
 
+/// Inset shadow offset that lifts each cap off its tonal rim.
+const CAP_SHADOW_INSET_Y_PX: f32 = -2.0;
+
 /// The cap's outer lift and rim shading, shallower while pressed. Kept tight:
 /// MangoWM blurs layer surfaces wherever alpha is above zero, so a wide soft
 /// shadow would show as a halo around every cap.
 fn cap_shadows(scheme: &gpui_m3::Scheme, press: f32) -> Vec<BoxShadow> {
     let lift = 1.0 - press * 0.7;
     vec![
-        BoxShadow::new(px(0.0), px(-2.0), scheme.on_surface.opacity(0.25)).inset(),
+        BoxShadow::new(px(0.0), px(CAP_SHADOW_INSET_Y_PX), scheme.on_surface.opacity(0.25)).inset(),
         BoxShadow::new(px(0.0), px(1.0), scheme.surface_container_lowest.opacity(0.35)).inset(),
         BoxShadow::new(px(0.0), px(2.0 * lift), scheme.shadow.opacity(0.16)).blur_radius(px(3.0 * lift)),
     ]
@@ -498,7 +501,7 @@ fn toward(a: Hsla, b: Hsla, share: f32) -> Hsla {
 fn face_shadows(scheme: &gpui_m3::Scheme) -> Vec<BoxShadow> {
     vec![
         BoxShadow::new(px(0.0), px(1.0), scheme.on_surface.opacity(0.18)).inset(),
-        BoxShadow::new(px(0.0), px(-2.0), scheme.on_surface.opacity(0.38)).blur_radius(px(1.0)).inset(),
+        BoxShadow::new(px(0.0), px(CAP_SHADOW_INSET_Y_PX), scheme.on_surface.opacity(0.38)).blur_radius(px(1.0)).inset(),
     ]
 }
 

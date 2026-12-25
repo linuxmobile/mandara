@@ -83,7 +83,7 @@ impl Target {
     pub const ALL: [Target; 12] = [Target::Mango, Target::Niri, Target::Hyprland, Target::Umbriel, Target::Sway, Target::River, Target::KWin, Target::Aqueous, Target::Labwc, Target::Cosmic, Target::Jay, Target::Pinnacle];
 
     /// This compositor's column in the `[MangoWM, Niri, Hyprland, Umbriel,
-    /// Sway, River, KWin, Aqueous, labwc, COSMIC, DriftWM, Jay, Pinnacle]` support tables ([`RULE_OPTIONS`], `input::INPUT_OPTIONS`).
+    /// Sway, River, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle]` support tables ([`RULE_OPTIONS`], `input::INPUT_OPTIONS`).
     pub const fn index(self) -> usize {
         match self {
             Target::Mango => 0,
@@ -115,8 +115,8 @@ impl Target {
     /// Aqueous (its hot-reloaded TOML files in `~/.config/aqueous`, which
     /// document no include directive), labwc (`rc.xml` has no include
     /// Mandara's drop-in could use safely), COSMIC (COSMIC Settings,
-    /// stored in its own files under `~/.config/cosmic`), DriftWM and Jay
-    /// (one TOML file each, without includes) and Pinnacle (its config is
+    /// stored in its own files under `~/.config/cosmic`), Jay
+    /// (one TOML file, without includes) and Pinnacle (its config is
     /// the user's own Rust or Lua program). Mandara drives them over their
     /// native protocols only.
     pub const fn self_configured(self) -> bool {
@@ -992,7 +992,7 @@ pub(crate) fn normalize_mod(m: &str) -> Option<&'static str> {
 }
 
 /// The modifiers a Studio-captured chord may carry, as each compositor
-/// spells them: `(normalized, [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC, DriftWM, Jay, Pinnacle])`.
+/// spells them: `(normalized, [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle])`.
 /// From Aqueous on, binds stay in their own settings, which
 /// Mandara never writes: their columns only name the modifiers for display.
 /// Umbriel documents Super, Ctrl, Alt and Shift only (its `Mod` follows

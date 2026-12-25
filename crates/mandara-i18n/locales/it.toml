@@ -12674,3 +12674,203 @@
 "Remember colors per wallpaper" = "Ricorda i colori per sfondo"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Conserva il colore principale e lo stile scelti per ogni sfondo e li ripristina quando ritorna"
 "Turn on Match colors to wallpaper first" = "Attiva prima Abbina i colori allo sfondo"
+
+"1 area" = "1 area"
+
+"1 setting · changes apply live" = "1 impostazione · le modifiche si applicano subito"
+
+"2 areas" = "2 aree"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "Una pillola breve per volume, luminosità, layout di tastiera, tasti di blocco e altro"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "Una capsula solo sotto questi elementi della barra, senza attivare le capsule per tutto il gruppo."
+
+"A saved profile" = "Un profilo salvato"
+
+"Add a custom action" = "Aggiungi un'azione personalizzata"
+
+"Add a hover menu" = "Aggiungi un menu al passaggio"
+
+"Add people to this computer and look after their accounts and photos" = "Aggiungi persone a questo computer e gestisci i loro account e le loro foto"
+
+"Adds a row that applies that profile." = "Aggiunge una riga che applica quel profilo."
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "Aggiunge e rimuove account e cambia nomi, password, foto e accesso automatico"
+
+"Another wallpaper was chosen first" = "È stato scelto prima un altro sfondo."
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "Disponi gli schermi, salvali come profili e regola la luminosità dei monitor"
+
+"Auto (follow the GPU)" = "Auto (segui la GPU)"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "Auto riproduce un codec che questa GPU può decodificare in hardware e converte solo quando serve"
+
+"Automations" = "Automazioni"
+
+"Capsule on one item" = "Capsula su un elemento"
+
+"Cargo updates run in Mandara from Update or Update all" = "Gli aggiornamenti Cargo avvengono in Mandara da Aggiorna o Aggiorna tutto"
+
+"Change an account, a photo or automatic login when you switch it off" = "Modificare un account, una foto o l'accesso automatico quando lo spegni"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "Cambiare il comportamento di tastiera, mouse o touchpad quando lo spegni"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "Cambiare le tue app predefinite o impedire l'avvio di qualcosa all'accesso quando lo spegni"
+
+"Change your screens when you switch it off" = "Modificare i tuoi schermi quando lo spegni"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "Modifica le app predefinite in mimeapps.list e le voci di avvio in ~/.config/autostart"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "Modifica la disposizione degli schermi; una modifica che non tieni si annulla da sola"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "Scegli mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay o pinnacle (predefinito: rilevato). I compositor mancanti possono essere installati dopo conferma. KWin richiede un'installazione di Plasma esistente."
+
+"Choose which app opens what, and what starts when you log in" = "Scegli quale app apre cosa e che cosa si avvia all'accesso"
+
+"Decode" = "Decodifica"
+
+"Default apps & startup" = "App predefinite e avvio"
+
+"Focus previous window" = "Attiva la finestra precedente"
+
+"Focus the parent container" = "Attiva il contenitore superiore"
+
+"Hardware (VA-API)" = "Hardware (VA-API)"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "La decodifica hardware usa la GPU quando VA-API può; ogni fotogramma è ancora dipinto sulla CPU"
+
+"Hover menus" = "Menu al passaggio"
+
+"Input devices" = "Dispositivi di input"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay avvia anche questi programmi, ma Mandara fa già il loro lavoro. Rimuovi le loro voci da ~/.config/jay/config.toml:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay non permette ancora a Mandara di vedere spazi di lavoro, finestre, appunti, schermata di blocco o schermi. Esegui “mandara setup --compositor jay” per le righe da aggiungere."
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay non ha un protocollo per spegnere i suoi schermi da Mandara"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay tiene le impostazioni in ~/.config/jay/config.toml. Mandara segue i suoi spazi di lavoro e le sue finestre tramite protocolli Wayland. Lì cambia solo i colori di Jay, e solo dopo che attivi Jay in “Temi delle app”. Esegui “mandara setup --compositor jay” per le righe che avviano Mandara e gli permettono di vederli."
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay permette ai programmi di vedere spazi di lavoro, finestre, appunti, schermata di blocco e schermi solo tramite una regola. Aggiungi questa per Mandara alla fine del file:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay esegue il tuo config.so compilato al posto di config.toml, e Mandara non lo esegue per controllarlo."
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Le impostazioni di Jay restano in ~/.config/jay/config.toml"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Le impostazioni di Jay restano in ~/.config/jay/config.toml. Mandara lì cambia solo i colori di Jay, e solo dopo che attivi Jay in “Temi delle app”. Mandara controlla una copia privata in un Jay nascosto, senza i programmi che avvia."
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay mostra una barra propria. Per vedere solo quella di Mandara, imposta questo vicino all'inizio di ~/.config/jay/config.toml, prima della prima [sezione]:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay spegne gli schermi da solo: imposta “idle” in ~/.config/jay/config.toml"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "Alla regola di Jay per Mandara manca: {capabilities}"
+
+"Lets scripts and plugins show their own" = "Permette a script e plugin di mostrare le proprie"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "Ti permette di aggiungere e ordinare i layout di tastiera e di impostare la ripetizione dei tasti e Bloc Num"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "Ti permette di disporre gli schermi e impostare risoluzione, scala e rotazione, con annullamento automatico"
+
+"Lets you pick the app each kind of file and link opens in" = "Ti permette di scegliere l'app con cui si apre ogni tipo di file e link"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "Elenca le persone che usano questo computer, con foto e ultimo accesso"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "Elenca ciò che si avvia all'accesso e ti permette di aggiungere, sospendere e rimuovere voci"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "Mandara non può aggiungere scorciatoie in {target_name}. Aggiungile nelle sue impostazioni e fai eseguire loro un comando di Mandara, come “mandara msg launcher toggle”."
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "Mandara non può chiedere a Jay di ricaricare le impostazioni. Modifica questa scorciatoia in ~/.config/jay/config.toml."
+
+"Mandara can't run this update here ({command})" = "Mandara non può eseguire questo aggiornamento qui ({command})"
+
+"Mandara can't update every pending source here" = "Mandara non può aggiornare qui ogni origine in sospeso"
+
+"Next edge" = "Bordo successivo"
+
+"No shortcut runs Mandara yet" = "Nessuna scorciatoia avvia ancora Mandara"
+
+"Open Jay's control center" = "Apri il centro di controllo di Jay"
+
+"Pick the displays each part of the shell appears on." = "Scegli su quali schermi appare ogni parte della shell."
+
+"Pinnacle has no window animations" = "Pinnacle non ha animazioni delle finestre"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Le impostazioni di Pinnacle restano nel tuo programma di configurazione in ~/.config/pinnacle"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Le impostazioni di Pinnacle sono un tuo programma in Rust o Lua in ~/.config/pinnacle. Mandara mostra e cambia i suoi tag tramite il suo socket, elenca le sue scorciatoie e non scrive nulla lì. Esegui “mandara setup --compositor pinnacle” per la riga che avvia Mandara."
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Le impostazioni di Pinnacle sono un tuo programma in ~/.config/pinnacle. Mandara legge quale programma avvia pinnacle.toml, non lo esegue mai e non scrive nulla lì."
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "Legge e modifica gli account tramite AccountsService del sistema; le modifiche chiedono la tua password"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "Legge le spie dei tasti di blocco e della retroilluminazione della tastiera in /sys/class/leds, solo finché le loro pillole sono attive"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "Lascia il puntatore su un bordo dello schermo per aprire un menu di scorciatoie o la barra laterale. Ogni menu ha le proprie voci."
+
+"Right-clicking empty bar space opens the shortcuts menu" = "Il clic destro su uno spazio vuoto della barra apre il menu scorciatoie"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "Esegui i tuoi comandi quando succede qualcosa: blocco, sospensione, sfondo, Wi-Fi, batteria e altro"
+
+"Runs the commands you add when their events happen, each with a time limit" = "Esegue i comandi che aggiungi quando si verificano i loro eventi, ognuno con un limite di tempo"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "Salva le disposizioni come profili e le applica quando si collegano gli stessi monitor"
+
+"Set up your keyboard layouts, mouse and touchpad" = "Configura layout di tastiera, mouse e touchpad"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "Imposta velocità, scorrimento e tocchi di mouse e touchpad"
+
+"Shortcuts menu" = "Menu scorciatoie"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Le scorciatoie che assegni a Mandara nelle Impostazioni di sistema di Plasma non possono essere elencate qui. Cercale lì e aggiungine una con un comando di Mandara, come “mandara msg launcher toggle”."
+
+"Show one window or all of them" = "Mostra una finestra o tutte"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "Mostra una pillola breve quando cambiano volume, luminosità, layout di tastiera o un tasto di blocco"
+
+"Shows and sets the brightness of external monitors" = "Mostra e imposta la luminosità dei monitor esterni"
+
+"Split side by side" = "Dividi fianco a fianco"
+
+"Split top and bottom" = "Dividi sopra e sotto"
+
+"Switch the split direction" = "Cambia la direzione della divisione"
+
+"Switch to console {n}" = "Passa alla console {n}"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "Impossessarsi dei tasti volume e luminosità: funzionano sia che sia acceso sia che sia spento"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "Il compositor non segnala schermi da disporre, come quando è in esecuzione in una finestra di un altro desktop."
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "Il file inizia con un indicatore dell'ordine dei byte invisibile, quindi Jay legge male la prima riga. Salva il file come UTF-8 senza quell'indicatore."
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "Questo clip viene convertito una volta con ffmpeg così la GPU può riprodurlo. Lo sfondo resta finché non è pronto."
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "Questa configurazione avvia programmi in un modo che Mandara non può escludere, quindi non è stata controllata."
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Per avviare Mandara con Jay, aggiungi questo all'elenco on-graphics-initialized in ~/.config/jay/config.toml:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Per avviare Mandara con Jay, imposta questo vicino all'inizio di ~/.config/jay/config.toml, prima della prima [sezione]:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Per avviare Mandara con Pinnacle, aggiungi la riga per il linguaggio della tua configurazione alla fine della sua funzione di avvio, dopo i tag:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Aggiorna in Mandara (tutte le origini con aggiornamenti, o una); non apre mai un terminale"
+
+"Use the shortcuts menu on right-click" = "Usa il menu delle scorciatoie con il clic destro"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "Cosa apre un clic destro quando Barre → Clic destro è Menu scorciatoie. Disattiva le righe, riordinale, aggiungi un profilo salvato o un programma."
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "Scrive le impostazioni di tastiera, mouse e touchpad nel drop-in del compositor di Mandara"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "Non hai ancora una configurazione di Jay, e una nuova sostituisce tutti i valori predefiniti di Jay. Esegui prima “jay config init”, poi di nuovo questo comando."
+
+"Your shortcuts are in System Settings" = "Le tue scorciatoie sono nelle Impostazioni di sistema"
+
+"{name} needs converting before it can play. {fix}" = "{name} deve essere convertito prima di poter essere riprodotto. {fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} non ha un pannello. Esegui invece “mandara msg {command}”."
+
+"{speed} kn" = "{speed} nodi"
+
+"{speed} m/s" = "{speed} m/s"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” deve contenere il tuo programma di configurazione e i suoi argomenti, come [\"cargo\", \"run\"]."

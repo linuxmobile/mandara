@@ -12747,3 +12747,203 @@
 "Remember colors per wallpaper" = "প্রতি ওয়ালপেপারের রং মনে রাখুন"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "প্রতিটি ওয়ালপেপারের জন্য বেছে নেওয়া প্রধান রং ও স্টাইল মনে রাখুন এবং সেটি ফিরে এলে আবার ব্যবহার করুন"
 "Turn on Match colors to wallpaper first" = "আগে ওয়ালপেপারের সাথে রং মেলান চালু করুন"
+
+"1 area" = "1টি এলাকা"
+
+"1 setting · changes apply live" = "1টি সেটিং · পরিবর্তন সঙ্গে সঙ্গে প্রয়োগ হয়"
+
+"2 areas" = "2টি এলাকা"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "ভলিউম, উজ্জ্বলতা, কিবোর্ড লেআউট, লক কি ও আরও কিছুর জন্য একটি ক্ষণস্থায়ী পিল"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "পুরো দলের জন্য ক্যাপসুল না চালিয়ে শুধু এই বার আইটেমের নিচে ক্যাপসুল।"
+
+"A saved profile" = "সংরক্ষিত প্রোফাইল"
+
+"Add a custom action" = "নিজস্ব কাজ যোগ করুন"
+
+"Add a hover menu" = "হোভার মেনু যোগ করুন"
+
+"Add people to this computer and look after their accounts and photos" = "এই কম্পিউটারে মানুষ যোগ করুন এবং তাদের অ্যাকাউন্ট ও ছবির দেখভাল করুন"
+
+"Adds a row that applies that profile." = "সেই প্রোফাইল প্রয়োগ করা একটি সারি যোগ করে।"
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "অ্যাকাউন্ট যোগ ও মুছে ফেলে এবং নাম, পাসওয়ার্ড, ছবি ও স্বয়ংক্রিয় লগইন বদলায়"
+
+"Another wallpaper was chosen first" = "আগে অন্য একটি ওয়ালপেপার বেছে নেওয়া হয়েছে।"
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "আপনার স্ক্রিন সাজান, প্রোফাইল হিসেবে সংরক্ষণ করুন এবং মনিটরের উজ্জ্বলতা ঠিক করুন"
+
+"Auto (follow the GPU)" = "স্বয়ং (GPU অনুসরণ)"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "স্বয়ং সেই কোডেক চালায় যা এই GPU হার্ডওয়্যারে ডিকোড করতে পারে, এবং প্রয়োজনেই রূপান্তর করে"
+
+"Automations" = "অটোমেশন"
+
+"Capsule on one item" = "একটি আইটেমে ক্যাপসুল"
+
+"Cargo updates run in Mandara from Update or Update all" = "Cargo আপডেট Mandara-তে আপডেট বা সব আপডেট থেকে চলে"
+
+"Change an account, a photo or automatic login when you switch it off" = "বন্ধ করলে কোনো অ্যাকাউন্ট, ছবি বা স্বয়ংক্রিয় লগইন বদলানো"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "বন্ধ করলে আপনার কিবোর্ড, মাউস বা টাচপ্যাডের আচরণ বদলানো"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "বন্ধ করলে আপনার ডিফল্ট অ্যাপ বদলানো বা লগইনের সময় কিছু চালু হওয়া থামানো"
+
+"Change your screens when you switch it off" = "বন্ধ করলে আপনার স্ক্রিন বদলানো"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "mimeapps.list-এ আপনার ডিফল্ট অ্যাপ এবং ~/.config/autostart-এ স্টার্টআপ এন্ট্রি বদলায়"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "আপনার ডিসপ্লের বিন্যাস বদলায়; যে পরিবর্তন রাখবেন না তা নিজে থেকেই ফিরে যায়"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay অথবা pinnacle বেছে নিন (ডিফল্ট: স্বয়ংক্রিয় শনাক্তকরণ)। অনুপস্থিত কম্পোজিটর অনুমতি চেয়ে ইনস্টল করা যায়। KWin-এর জন্য আগে থেকে Plasma ইনস্টল থাকতে হবে।"
+
+"Choose which app opens what, and what starts when you log in" = "কোন অ্যাপ কী খুলবে এবং লগইন করলে কী চালু হবে তা বেছে নিন"
+
+"Decode" = "ডিকোড"
+
+"Default apps & startup" = "ডিফল্ট অ্যাপ ও স্টার্টআপ"
+
+"Focus previous window" = "আগের উইন্ডোতে ফোকাস করুন"
+
+"Focus the parent container" = "মূল কন্টেইনারে ফোকাস করুন"
+
+"Hardware (VA-API)" = "হার্ডওয়্যার (VA-API)"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "VA-API পারলে হার্ডওয়্যার ডিকোড GPU ব্যবহার করে; প্রতিটি ফ্রেম এখনও CPU-তে আঁকা হয়"
+
+"Hover menus" = "হোভার মেনু"
+
+"Input devices" = "ইনপুট ডিভাইস"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay এই প্রোগ্রামগুলোও চালু করে, অথচ মান্দারা এগুলোর কাজ আগেই করে। ~/.config/jay/config.toml থেকে এগুলোর এন্ট্রি সরিয়ে দিন:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay এখনও মান্দারাকে ওয়ার্কস্পেস, উইন্ডো, ক্লিপবোর্ড, লক স্ক্রিন বা ডিসপ্লে দেখতে দেয় না। যোগ করার লাইনগুলোর জন্য “mandara setup --compositor jay” চালান।"
+
+"Jay has no protocol to switch its displays off from Mandara" = "Mandara থেকে Jay-এর ডিসপ্লে বন্ধ করার কোনো প্রোটোকল নেই"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay তার সেটিং ~/.config/jay/config.toml-এ রাখে। মান্দারা Wayland প্রোটোকল দিয়ে তার ওয়ার্কস্পেস ও উইন্ডো অনুসরণ করে। সেখানে এটি শুধু Jay-এর রং বদলায়, তাও কেবল আপনি “অ্যাপ থিম”-এ Jay চালু করার পরে। মান্দারা চালু করার ও এগুলো দেখতে দেওয়ার লাইনগুলোর জন্য “mandara setup --compositor jay” চালান।"
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay শুধু একটি নিয়মের মাধ্যমে প্রোগ্রামকে ওয়ার্কস্পেস, উইন্ডো, ক্লিপবোর্ড, লক স্ক্রিন ও ডিসপ্লে দেখতে দেয়। মান্দারার জন্য এই নিয়মটি ফাইলের শেষে যোগ করুন:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay config.toml-এর বদলে আপনার কম্পাইল করা config.so চালায়, আর মান্দারা পরীক্ষার জন্য সেটি চালায় না।"
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Jay-এর সেটিং ~/.config/jay/config.toml-এ থাকে"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Jay-এর সেটিং ~/.config/jay/config.toml-এ থাকে। সেখানে মান্দারা শুধু Jay-এর রং বদলায়, তাও কেবল আপনি “অ্যাপ থিম”-এ Jay চালু করার পরে। মান্দারা একটি ব্যক্তিগত অনুলিপি লুকানো Jay-তে, সেটি যেসব প্রোগ্রাম চালু করে সেগুলো ছাড়া, পরীক্ষা করে।"
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay নিজের একটি বার দেখায়। শুধু মান্দারার বার দেখতে ~/.config/jay/config.toml-এর শুরুর দিকে, প্রথম [section]-এর আগে এটি লিখুন:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay নিজেই ডিসপ্লে বন্ধ করে: ~/.config/jay/config.toml-এ “idle” ঠিক করুন"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "মান্দারার জন্য Jay-এর নিয়মে যা নেই: {capabilities}"
+
+"Lets scripts and plugins show their own" = "স্ক্রিপ্ট ও প্লাগইনকে নিজেদের পিল দেখাতে দেয়"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "কিবোর্ড লেআউট যোগ ও সাজাতে এবং কী পুনরাবৃত্তি ও Num Lock ঠিক করতে দেয়"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "স্ক্রিন সাজাতে এবং রেজোলিউশন, স্কেল ও ঘূর্ণন ঠিক করতে দেয়, স্বয়ংক্রিয়ভাবে ফেরানোর সুবিধাসহ"
+
+"Lets you pick the app each kind of file and link opens in" = "প্রতিটি ধরনের ফাইল ও লিংক কোন অ্যাপে খুলবে তা বেছে নিতে দেয়"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "যারা এই কম্পিউটার ব্যবহার করেন তাদের ছবি ও শেষ সাইন-ইনসহ তালিকা দেখায়"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "লগইন করলে কী চালু হয় তার তালিকা দেখায় এবং এন্ট্রি যোগ, বিরতি ও মুছতে দেয়"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "মান্দারা {target_name}-এ শর্টকাট যোগ করতে পারে না। তার নিজের সেটিংয়ে সেগুলো যোগ করুন এবং “mandara msg launcher toggle”-এর মতো কোনো মান্দারা কমান্ড চালাতে দিন।"
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "মান্দারা Jay-কে সেটিং আবার লোড করতে বলতে পারে না। এই শর্টকাট ~/.config/jay/config.toml-এ সম্পাদনা করুন।"
+
+"Mandara can't run this update here ({command})" = "Mandara এখানে এই আপডেট চালাতে পারে না ({command})"
+
+"Mandara can't update every pending source here" = "Mandara এখানে প্রতিটি অপেক্ষমাণ উৎস আপডেট করতে পারে না"
+
+"Next edge" = "পরের প্রান্ত"
+
+"No shortcut runs Mandara yet" = "এখনও কোনো শর্টকাট মান্দারা চালায় না"
+
+"Open Jay's control center" = "Jay-এর কন্ট্রোল সেন্টার খুলুন"
+
+"Pick the displays each part of the shell appears on." = "শেলের প্রতিটি অংশ কোন ডিসপ্লেতে দেখা যাবে তা বেছে নিন।"
+
+"Pinnacle has no window animations" = "Pinnacle-এ উইন্ডো অ্যানিমেশন নেই"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Pinnacle-এর সেটিং ~/.config/pinnacle-এ আপনার নিজের কনফিগারেশন প্রোগ্রামে থাকে"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Pinnacle-এর সেটিং হলো ~/.config/pinnacle-এ আপনার নিজের Rust বা Lua প্রোগ্রাম। মান্দারা তার সকেট দিয়ে ট্যাগ দেখায় ও বদলায়, শর্টকাটের তালিকা দেয় এবং সেখানে কিছু লেখে না। মান্দারা চালু করার লাইনটির জন্য “mandara setup --compositor pinnacle” চালান।"
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Pinnacle-এর সেটিং হলো ~/.config/pinnacle-এ আপনার নিজের প্রোগ্রাম। pinnacle.toml কোন প্রোগ্রাম চালু করে মান্দারা তা পড়ে, সেটি কখনও চালায় না এবং সেখানে কিছু লেখে না।"
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "সিস্টেমের AccountsService-এর মাধ্যমে অ্যাকাউন্ট পড়ে ও বদলায়; পরিবর্তনে আপনার পাসওয়ার্ড চাওয়া হয়"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "/sys/class/leds থেকে আপনার কিবোর্ডের লক কি ও ব্যাকলাইটের আলো পড়ে, শুধু সেগুলোর পিল চালু থাকলে"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "শর্টকাট মেনু বা সাইডবার খুলতে পয়েন্টার স্ক্রিনের প্রান্তে রাখুন। প্রতিটি শর্টকাট মেনুর নিজস্ব আইটেম আছে।"
+
+"Right-clicking empty bar space opens the shortcuts menu" = "বারের খালি জায়গায় ডান-ক্লিক করলে শর্টকাট মেনু খোলে"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "কিছু ঘটলে নিজের কমান্ড চালান: লক, স্লিপ, ওয়ালপেপার, Wi-Fi, ব্যাটারি ও আরও অনেক কিছু"
+
+"Runs the commands you add when their events happen, each with a time limit" = "আপনার যোগ করা কমান্ড তাদের ঘটনা ঘটলে চালায়, প্রতিটির সময়সীমা আছে"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "বিন্যাস প্রোফাইল হিসেবে সংরক্ষণ করে এবং একই মনিটর যুক্ত হলে প্রয়োগ করে"
+
+"Set up your keyboard layouts, mouse and touchpad" = "আপনার কিবোর্ড লেআউট, মাউস ও টাচপ্যাড সেট আপ করুন"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "মাউস ও টাচপ্যাডের গতি, স্ক্রল ও ট্যাপ ঠিক করে"
+
+"Shortcuts menu" = "শর্টকাট মেনু"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Plasma সিস্টেম সেটিংসে মান্দারাকে দেওয়া শর্টকাট এখানে দেখানো যায় না। সেগুলো সেখানে খুঁজুন, আর “mandara msg launcher toggle”-এর মতো কোনো মান্দারা কমান্ড দিয়ে নতুন একটি যোগ করুন।"
+
+"Show one window or all of them" = "একটি বা সব উইন্ডো দেখান"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "ভলিউম, উজ্জ্বলতা, কিবোর্ড লেআউট বা কোনো লক কি বদলালে ক্ষণিকের জন্য একটি পিল দেখায়"
+
+"Shows and sets the brightness of external monitors" = "বাহ্যিক মনিটরের উজ্জ্বলতা দেখায় ও ঠিক করে"
+
+"Split side by side" = "পাশাপাশি ভাগ করুন"
+
+"Split top and bottom" = "উপরে-নিচে ভাগ করুন"
+
+"Switch the split direction" = "ভাগের দিক বদলান"
+
+"Switch to console {n}" = "কনসোল {n}-এ যান"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "আপনার ভলিউম ও উজ্জ্বলতার কী দখল করা: এটি চালু বা বন্ধ যাই থাকুক, সেগুলো কাজ করে"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "কম্পোজিটর সাজানোর মতো কোনো ডিসপ্লে জানাচ্ছে না, যেমন অন্য ডেস্কটপের একটি উইন্ডোতে চললে হয়।"
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "ফাইলটি একটি অদৃশ্য বাইট-অর্ডার মার্ক দিয়ে শুরু হয়, তাই Jay এর প্রথম লাইন ভুল পড়ে। ফাইলটি বাইট-অর্ডার মার্ক ছাড়া UTF-8 হিসেবে সংরক্ষণ করুন।"
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "GPU চালাতে পারে এজন্য এই ক্লিপ ffmpeg দিয়ে একবার রূপান্তর হয়। প্রস্তুত না হওয়া পর্যন্ত ওয়ালপেপার থাকে।"
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "এই কনফিগারেশন এমনভাবে প্রোগ্রাম চালু করে যা মান্দারা বাদ দিতে পারে না, তাই এটি পরীক্ষা করা হয়নি।"
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Jay-এর সঙ্গে মান্দারা চালু করতে এটি ~/.config/jay/config.toml-এর on-graphics-initialized তালিকায় যোগ করুন:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay-এর সঙ্গে মান্দারা চালু করতে ~/.config/jay/config.toml-এর শুরুর দিকে, প্রথম [section]-এর আগে এটি লিখুন:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Pinnacle-এর সঙ্গে মান্দারা চালু করতে আপনার কনফিগারেশনের ভাষার লাইনটি তার সেটআপ ফাংশনের শেষে, ট্যাগগুলোর পরে, যোগ করুন:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Mandara-তে আপডেট (আপডেটসহ সব উৎস, বা একটি); কখনো টার্মিনাল খোলে না"
+
+"Use the shortcuts menu on right-click" = "ডান-ক্লিকে শর্টকাট মেনু ব্যবহার করুন"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "বার → ডান-ক্লিক শর্টকাট মেনু হলে ডান-ক্লিক যা খোলে। সারি বন্ধ করুন, সাজান, সংরক্ষিত প্রোফাইল বা প্রোগ্রাম যোগ করুন।"
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "আপনার কিবোর্ড, মাউস ও টাচপ্যাড সেটিংস Mandara-র কম্পোজিটর ড্রপ-ইনে লেখে"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "আপনার এখনও Jay কনফিগারেশন নেই, আর নতুন ফাইল Jay-এর সব ডিফল্টের জায়গা নেয়। আগে “jay config init” চালান, তারপর এই কমান্ডটি আবার চালান।"
+
+"Your shortcuts are in System Settings" = "আপনার শর্টকাটগুলো সিস্টেম সেটিংসে আছে"
+
+"{name} needs converting before it can play. {fix}" = "{name} চালানোর আগে রূপান্তর লাগবে। {fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin}-এর কোনো প্যানেল নেই। এর বদলে “mandara msg {command}” চালান।"
+
+"{speed} kn" = "{speed} নট"
+
+"{speed} m/s" = "{speed} মি/সে"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run”-এ আপনার কনফিগারেশন প্রোগ্রাম ও তার আর্গুমেন্ট থাকতে হবে, যেমন [\"cargo\", \"run\"]।"

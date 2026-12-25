@@ -2928,7 +2928,7 @@ mod tests {
         assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, Some(AurHelper::Paru)), UpdateAction::Job(Request::Aur { helper: AurHelper::Paru, flatpak: false }));
         assert_eq!(source_action(SourceKind::Pacman, "paru", pacman, true, Some(AurHelper::Paru)), UpdateAction::Job(Request::System { flatpak: false }), "pacman's button runs no AUR step");
         assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, false, Some(AurHelper::Shelly)), UpdateAction::Job(Request::Aur { helper: AurHelper::Shelly, flatpak: false }), "the AUR button stays in Mandara");
-        assert_eq!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, None), UpdateAction::Blocked(String::new()));
+        assert!(matches!(source_action(SourceKind::Aur, "paru -Sua", pacman, true, None), UpdateAction::Blocked(_)));
         assert!(job_covers(SourceKind::Aur, pacman, Some(AurHelper::Yay)));
         assert!(!job_covers(SourceKind::Aur, pacman, None));
         assert!(

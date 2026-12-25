@@ -11,6 +11,10 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **Jay and Pinnacle join the supported compositors.** Jay is followed over Wayland protocols, with setup lines for its config and a private config check; Pinnacle is followed over its gRPC socket, including tags, windows, shortcuts and reconnect after config reloads. Both are available in `mandara setup` and `mandara install`.
+- **Six more plugin switches.** On-screen displays, Displays, Input devices, Default apps & startup, Automations and Users can now each be switched off in Studio or with `plugins`, and the shell releases what they hold while their settings remain available where they still apply. Their artwork and Studio pages come with them.
+- **Bar extras.** A right-click shortcuts menu in the bar, hover menus on bar edges, capsules under individual bar items without turning on the whole group, and a profile switcher switchable from behind the user chip.
+- **In-Mandara updates.** Cargo-installed tools can be checked and updated from Studio's Update page and Update all runs without opening a terminal.
 - **Keystroke visualizer.** A new opt-in plugin shows every key you press as Material 3 Expressive key caps: modifiers combine with the key, repeats stay separate or count on one cap, and typed letters can fold into one cap per word. It reads your keyboards through evdev without grabbing them, so your typing still reaches the app; the cap size, corner, opacity, position, display duration and Google Sans Flex axes are settings in Studio. Super+Alt+K shows it (with an OSD saying whether it is on), and `mandara msg keystroke toggle|show|hide|preview|clear|status` drives it too.
 - **Every variable-font axis.** Text can now be drawn at any axis of a variable font, not just weight: width, optical size, grade, roundness, slant and font-specific axes, with the same fallbacks and per-style caching as before. Bubble chat's font settings use it.
 - **Bubble chat.** A new opt-in plugin shows what you type in floating Material 3 Expressive chat bubbles. Super+Shift+B gives the bubble the keyboard without moving it from your window, and Escape or the same shortcut gives it back, with an OSD saying which. The font (Google Sans Flex's weight, slant, size and OpenType features), corner radius, opacity, width, position and display duration are settings in Studio. `mandara msg bubble toggle|show|preview|hide|focus|unfocus|clear|send|status` drives it too.
@@ -587,6 +591,8 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- Fixed weather wind units on the desktop widget and condition lookup across languages, readable repeat counts in dark mode, disk figures beside long names, text clamping and line-wrapper panics while fonts change, streamed image/lighting, video and wallpaper decoding fixes, display profile/undo handling, and several test-suite and build fixes across services, doctor, and Studio.
+- The lock screen, panels, launcher, desktop widgets and Studio received the upstream text and layout fixes, including ellipses on clamped text, keeping a text whole when it fits, and keybind descriptions for Jay and Pinnacle.
 - **Translator takes the keyboard when it opens.** Opening the translator panel now puts focus straight in its text box, even when the panel surface or the launcher held focus before, and the box takes it back when the language picker closes without stealing it while you type.
 - **Notification popups have one background.** A free popup no longer paints the bar's frame colour behind its card, which showed as a second, paler edge around the corners; its clip and shadow now follow the card's own radius.
 - **Fetch opens from the launcher.** The Fetch entry in the launcher now opens the poster window; it used to ask for a panel Fetch does not have, so clicking it did nothing.

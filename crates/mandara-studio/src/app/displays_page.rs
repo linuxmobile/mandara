@@ -1198,6 +1198,7 @@ impl StudioView {
             })));
         }
         let mut rates = chips();
+        let mut any_rate = false;
         if let (Some(w), Some(hgt)) = (c.width, c.height) {
             let offered = h.refresh_rates(w as i32, hgt as i32);
             // The offered rate closest to the chosen one is the active chip.
@@ -1207,9 +1208,9 @@ impl StudioView {
             for (n, r) in offered.into_iter().take(MAX_RATES).enumerate() {
                 let active = closest == Some(r);
                 rates = rates.child(chip(SharedString::from(format!("d{i}-hz-{n}")), rate_label(r as u32), active, p).font_features(mandara_ui::fonts::tabular_nums()).on_click(Self::edit(i, move |c| c.refresh_mhz = Some(r as u32))));
+                any_rate = true;
             }
         }
-        let any_rate = !rates.is_empty();
         let current_scale = c.scale.unwrap_or(1.0);
         let mut scales: Vec<f32> = SCALES.to_vec();
         if !scales.iter().any(|s| (s - current_scale).abs() < SCALE_EPSILON) {

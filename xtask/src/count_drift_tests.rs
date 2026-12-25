@@ -9,8 +9,8 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-/// MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc and COSMIC.
-const COMPOSITORS: usize = 10;
+/// MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC, Jay and Pinnacle.
+const COMPOSITORS: usize = 12;
 
 /// Taskbar draws the pinned and running applications' icons. It has no
 /// standalone artwork entry in the embedded plugin-art catalog.

@@ -30,7 +30,7 @@ use super::designer::{Lane, bar_capable, place};
 use super::market_page::reload_plugins;
 use super::store_page as store;
 use super::sheet_header::Strip;
-use super::{PLUGIN_CATEGORIES, StudioView, grid, plugin_icon, plugin_tile};
+use super::{PLUGIN_CATEGORIES, StudioView, expressive, grid, plugin_icon, plugin_tile};
 use crate::registry::{self, Control, Section, Setting};
 use crate::tokens::*;
 use gpui::{
@@ -44,13 +44,7 @@ use mandara_plugins::{ManifestSetting, PluginManifest, PluginOrigin, PluginRegis
 use mandara_theme::{Color, MandaraPalette};
 use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
-use super::designer::{Lane, bar_capable, place};
 use mandara_ui::plugins::lifecycle::Action;
-use super::market_page::reload_plugins;
-use super::store_page as store;
-use super::{PLUGIN_CATEGORIES, StudioView, expressive, grid, plugin_icon, plugin_tile};
-use crate::registry::{self, Control, Section, Setting};
-use crate::tokens::*;
 
 /// Which modal a plugin is shown in.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

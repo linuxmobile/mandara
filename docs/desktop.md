@@ -15,6 +15,7 @@ Start with one dial. Corner roundness scales every radius in the shell, from the
 The bar itself comes in several shapes. You can have an edge frame, flush or floating, glass pills, an island, a 24 px hairline dense with live stats, a single micro pill, a notch hanging from the top edge on curved shoulders, or a slim side bar on the left or right edge with an optional screen frame. Panels open sideways from a side bar.
 
 Each style carries its own radius, item padding and spacing, separators, and capsules. Capsules can be soft, card-toned, or accent coloured, with an optional outline. You also set centre-group alignment, accent tint, glass rim, shadow, text and icon size, text weight, and a hover highlight you can switch off. Keep extra space between the bar and your windows if you like room to breathe. Right-click, middle-click, and scrolling on empty bar space are yours to assign too: the main menu or the desktop menu, any hot-corner action, and workspaces or volume. `mandara msg bar hide`, `show`, and `toggle` put the bar away until you want it back.
+Right-clicking empty bar space opens your shortcuts menu (configurable in Bars → Right-click), and the bar’s edges can each hold a hover menu that opens from that edge. A pill per bar item can be switched on for one item alone without turning capsules on for the whole group, and a profile switcher can live behind the user chip.
 
 ### Bar presets
 

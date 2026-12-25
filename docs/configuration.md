@@ -379,6 +379,17 @@ labwc keeps its settings in `~/.config/labwc` (`rc.xml`, `autostart`).
 COSMIC keeps its settings in COSMIC Settings. Mandara writes no drop-in or
 include line for either. Studio locks the compositor settings it cannot
 apply and explains why. See
+## Jay and Pinnacle integration
+
+Jay is followed over `ext-workspace-v1` and the wlr foreign-toplevel
+protocol on one background connection. Pinnacle is followed over its gRPC
+socket on one background connection, including its outputs, tags, windows
+and shortcuts. Both keep their settings in their own files or config
+programs, so Mandara writes no drop-in or include line for them and Studio
+locks the compositor settings it cannot apply and explains why. See
+[Jay](install.md#jay) and [Pinnacle](install.md#pinnacle) for setup and what
+the bar can control.
+
 [labwc](install.md#labwc) and [COSMIC](install.md#cosmic) for setup and what
 the bar can control.
 

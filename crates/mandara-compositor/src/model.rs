@@ -221,33 +221,3 @@ mod navigation_tests {
         assert_eq!(model.active_mask(), 0);
     }
 }
-
-#[cfg(test)]
-mod navigation_tests {
-    use super::*;
-
-    #[test]
-    fn active_membership_preserves_named_and_large_numbered_workspaces() {
-        let model = NavigationModel::Workspaces {
-            workspaces: [7, 64, UNNUMBERED_ID_BASE]
-                .into_iter()
-                .map(|id| WorkspaceStatus {
-                    id,
-                    name: id.to_string(),
-                    active: id != 7,
-                    occupied: true,
-                    urgent: false,
-                    layout: String::new(),
-                })
-                .collect(),
-        };
-        assert!(model.contains_active(&[64]));
-        assert!(model.contains_active(&[UNNUMBERED_ID_BASE]));
-        assert!(!model.contains_active(&[7]));
-        assert_eq!(
-            model.active_ids().collect::<Vec<_>>(),
-            [64, UNNUMBERED_ID_BASE]
-        );
-        assert_eq!(model.active_mask(), 0);
-    }
-}

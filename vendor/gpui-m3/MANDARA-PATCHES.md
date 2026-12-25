@@ -128,3 +128,9 @@ elevation (the same flat groups the launcher's Poster look draws by hand).
 
 Re-vendoring a newer gpui-m3 means replaying these sections against the new
 source; the GPUI API section shrinks as GPUI's API converges.
+
+## 3. No X11 in the workspace
+
+`Cargo.toml` depends on `gpui` with `default-features = false` (the workspace
+patches it to the vendored pure-Wayland build), so gpui-m3 does not pull X11
+crates into `Cargo.lock`.

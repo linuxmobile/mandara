@@ -940,7 +940,9 @@ mod tests {
     #[test]
     fn punctuation_inside_arabic_keeps_its_place() {
         let mut painter = TextPainter::new();
-        if painter.fallbacks.is_empty() {
+        if painter.fallbacks.is_empty()
+            || !painter.fonts.db().faces().any(|face| face.families.iter().any(|(name, _)| name == "Inter"))
+        {
             return;
         }
         let text = "مجدول: التبديل";

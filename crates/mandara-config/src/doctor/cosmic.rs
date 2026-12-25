@@ -61,7 +61,7 @@ mod tests {
             assert!(crate::input::INPUT_OPTIONS.iter().all(|(_, s)| !s[target.index()]));
         }
         assert_eq!(Target::parse("cosmic-comp"), Some(Target::Cosmic));
-        assert_eq!(Target::ALL.iter().filter(|t| t.self_configured()).count(), 4);
+        assert_eq!(Target::ALL.iter().filter(|t| t.self_configured()).count(), 6);
         assert_eq!(Target::ALL.iter().map(|t| t.index()).collect::<Vec<_>>(), (0..Target::ALL.len()).collect::<Vec<_>>());
     }
 }

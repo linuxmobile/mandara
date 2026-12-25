@@ -12746,3 +12746,203 @@
 "Remember colors per wallpaper" = "Ingat warna per wallpaper"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Simpan warna utama dan gaya yang Anda pilih untuk setiap wallpaper dan kembalikan saat wallpaper itu kembali"
 "Turn on Match colors to wallpaper first" = "Aktifkan Cocokkan warna dengan wallpaper terlebih dahulu"
+
+"1 area" = "1 area"
+
+"1 setting · changes apply live" = "1 pengaturan · perubahan langsung diterapkan"
+
+"2 areas" = "2 area"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "Pil singkat untuk volume, kecerahan, tata letak keyboard, tombol lock, dan lainnya"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "Kapsul hanya di bawah item bilah ini, tanpa menyalakan kapsul untuk seluruh grup."
+
+"A saved profile" = "Profil tersimpan"
+
+"Add a custom action" = "Tambah tindakan khusus"
+
+"Add a hover menu" = "Tambah menu arahkan"
+
+"Add people to this computer and look after their accounts and photos" = "Tambahkan orang ke komputer ini dan kelola akun serta foto mereka"
+
+"Adds a row that applies that profile." = "Menambah baris yang menerapkan profil itu."
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "Menambah dan menghapus akun serta mengubah nama, kata sandi, foto, dan masuk otomatis"
+
+"Another wallpaper was chosen first" = "Wallpaper lain sudah dipilih lebih dulu."
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "Atur layar Anda, simpan sebagai profil, dan atur kecerahan monitor"
+
+"Auto (follow the GPU)" = "Otomatis (ikuti GPU)"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "Otomatis memutar codec yang dapat didekode GPU ini secara perangkat keras, dan mengonversi hanya jika perlu"
+
+"Automations" = "Otomatisasi"
+
+"Capsule on one item" = "Kapsul pada satu item"
+
+"Cargo updates run in Mandara from Update or Update all" = "Pembaruan Cargo berjalan di Mandara dari Perbarui atau Perbarui semua"
+
+"Change an account, a photo or automatic login when you switch it off" = "Mengubah akun, foto, atau masuk otomatis saat Anda mematikannya"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "Mengubah perilaku keyboard, mouse, atau touchpad saat Anda mematikannya"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "Mengubah aplikasi bawaan Anda atau menghentikan apa pun yang dimulai saat masuk ketika Anda mematikannya"
+
+"Change your screens when you switch it off" = "Mengubah layar Anda saat Anda mematikannya"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "Mengubah aplikasi bawaan di mimeapps.list dan entri saat memulai di ~/.config/autostart"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "Mengubah susunan layar Anda; perubahan yang tidak Anda simpan akan kembali sendiri"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "Pilih mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay atau pinnacle (bawaan: terdeteksi). Kompositor yang belum ada dapat dipasang setelah meminta persetujuan. KWin memerlukan instalasi Plasma yang sudah ada."
+
+"Choose which app opens what, and what starts when you log in" = "Pilih aplikasi mana yang membuka apa, dan apa yang dimulai saat Anda masuk"
+
+"Decode" = "Dekode"
+
+"Default apps & startup" = "Aplikasi bawaan & saat memulai"
+
+"Focus previous window" = "Fokus ke jendela sebelumnya"
+
+"Focus the parent container" = "Fokus ke wadah induk"
+
+"Hardware (VA-API)" = "Perangkat keras (VA-API)"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "Dekode perangkat keras memakai GPU bila VA-API bisa; setiap bingkai tetap digambar di CPU"
+
+"Hover menus" = "Menu arahkan"
+
+"Input devices" = "Perangkat masukan"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay juga memulai program-program ini, padahal Mandara sudah melakukan tugasnya. Hapus entrinya dari ~/.config/jay/config.toml:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay belum mengizinkan Mandara melihat ruang kerja, jendela, papan klip, layar kunci, atau layar. Jalankan “mandara setup --compositor jay” untuk baris yang perlu ditambahkan."
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay tidak memiliki protokol untuk mematikan layarnya dari Mandara"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay menyimpan pengaturannya di ~/.config/jay/config.toml. Mandara mengikuti ruang kerja dan jendelanya lewat protokol Wayland. Di sana Mandara hanya mengubah warna Jay, dan hanya setelah Anda menyalakan Jay di “Tema aplikasi”. Jalankan “mandara setup --compositor jay” untuk baris yang memulai Mandara dan mengizinkannya melihat semua itu."
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay hanya mengizinkan program melihat ruang kerja, jendela, papan klip, layar kunci, dan layar lewat sebuah aturan. Tambahkan aturan ini untuk Mandara di akhir berkas:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay menjalankan config.so hasil kompilasi Anda, bukan config.toml, dan Mandara tidak menjalankannya untuk memeriksanya."
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Pengaturan Jay tetap di ~/.config/jay/config.toml"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Pengaturan Jay tetap di ~/.config/jay/config.toml. Di sana Mandara hanya mengubah warna Jay, dan hanya setelah Anda menyalakan Jay di “Tema aplikasi”. Mandara memeriksa salinan pribadi di Jay tersembunyi, tanpa program yang dimulainya."
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay menampilkan bilahnya sendiri. Untuk melihat hanya bilah Mandara, atur ini di dekat awal ~/.config/jay/config.toml, sebelum [section] pertama:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay mematikan layar sendiri: atur “idle” di ~/.config/jay/config.toml"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "Aturan Jay untuk Mandara belum memuat: {capabilities}"
+
+"Lets scripts and plugins show their own" = "Memungkinkan skrip dan plugin menampilkan pilnya sendiri"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "Memungkinkan Anda menambah dan mengurutkan tata letak keyboard, serta mengatur pengulangan tombol dan Num Lock"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "Memungkinkan Anda menyusun layar serta mengatur resolusi, skala, dan rotasi, dengan pembatalan otomatis"
+
+"Lets you pick the app each kind of file and link opens in" = "Memungkinkan Anda memilih aplikasi untuk membuka tiap jenis berkas dan tautan"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "Menampilkan orang yang memakai komputer ini, beserta foto dan waktu masuk terakhir"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "Menampilkan apa yang dimulai saat Anda masuk, dan memungkinkan Anda menambah, menjeda, serta menghapus entri"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "Mandara tidak dapat menambahkan pintasan di {target_name}. Tambahkan di pengaturannya sendiri, dan buat pintasan itu menjalankan perintah Mandara seperti “mandara msg launcher toggle”."
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "Mandara tidak dapat meminta Jay memuat ulang pengaturannya. Ubah pintasan ini di ~/.config/jay/config.toml."
+
+"Mandara can't run this update here ({command})" = "Mandara tidak dapat menjalankan pembaruan ini di sini ({command})"
+
+"Mandara can't update every pending source here" = "Mandara tidak dapat memperbarui setiap sumber tertunda di sini"
+
+"Next edge" = "Tepi berikutnya"
+
+"No shortcut runs Mandara yet" = "Belum ada pintasan yang menjalankan Mandara"
+
+"Open Jay's control center" = "Buka pusat kontrol Jay"
+
+"Pick the displays each part of the shell appears on." = "Pilih layar tempat tiap bagian shell muncul."
+
+"Pinnacle has no window animations" = "Pinnacle tidak memiliki animasi jendela"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Pengaturan Pinnacle tetap di program konfigurasi Anda sendiri di ~/.config/pinnacle"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Pengaturan Pinnacle adalah program Rust atau Lua Anda sendiri di ~/.config/pinnacle. Mandara menampilkan dan mengganti tagnya lewat soketnya, mendaftar pintasannya, dan tidak menulis apa pun di sana. Jalankan “mandara setup --compositor pinnacle” untuk baris yang memulai Mandara."
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Pengaturan Pinnacle adalah program Anda sendiri di ~/.config/pinnacle. Mandara membaca program mana yang dimulai pinnacle.toml, tidak pernah menjalankannya, dan tidak menulis apa pun di sana."
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "Membaca dan mengubah akun lewat AccountsService sistem; perubahan meminta kata sandi Anda"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "Membaca lampu tombol lock dan lampu latar keyboard Anda di /sys/class/leds, hanya selama pilnya aktif"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "Diamkan penunjuk di tepi layar untuk membuka menu pintasan atau bilah sisi. Setiap menu pintasan punya item sendiri."
+
+"Right-clicking empty bar space opens the shortcuts menu" = "Klik kanan pada area kosong bilah membuka menu pintasan"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "Jalankan perintah Anda saat sesuatu terjadi: kunci, tidur, wallpaper, Wi-Fi, baterai, dan lainnya"
+
+"Runs the commands you add when their events happen, each with a time limit" = "Menjalankan perintah yang Anda tambahkan saat peristiwanya terjadi, masing-masing dengan batas waktu"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "Menyimpan susunan sebagai profil dan menerapkannya saat monitor yang sama tersambung"
+
+"Set up your keyboard layouts, mouse and touchpad" = "Atur tata letak keyboard, mouse, dan touchpad Anda"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "Mengatur kecepatan, gulir, dan ketukan mouse serta touchpad Anda"
+
+"Shortcuts menu" = "Menu pintasan"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Pintasan yang Anda berikan untuk Mandara di Pengaturan Sistem Plasma tidak dapat ditampilkan di sini. Cari di sana, dan tambahkan satu dengan perintah Mandara seperti “mandara msg launcher toggle”."
+
+"Show one window or all of them" = "Tampilkan satu jendela atau semuanya"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "Menampilkan pil singkat saat volume, kecerahan, tata letak keyboard, atau tombol lock berubah"
+
+"Shows and sets the brightness of external monitors" = "Menampilkan dan mengatur kecerahan monitor eksternal"
+
+"Split side by side" = "Bagi berdampingan"
+
+"Split top and bottom" = "Bagi atas dan bawah"
+
+"Switch the split direction" = "Ubah arah pembagian"
+
+"Switch to console {n}" = "Pindah ke konsol {n}"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "Mengambil alih tombol volume dan kecerahan: tombol itu tetap berfungsi, aktif atau tidak"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "Compositor tidak melaporkan layar untuk ditata, misalnya saat berjalan di dalam jendela desktop lain."
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "Berkas ini diawali tanda urutan bita yang tidak terlihat, sehingga Jay salah membaca baris pertamanya. Simpan berkas sebagai UTF-8 tanpa tanda itu."
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "Klip ini dikonversi sekali dengan ffmpeg agar GPU dapat memutarnya. Wallpaper tetap sampai siap."
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "Konfigurasi ini memulai program dengan cara yang tidak dapat dilewati Mandara, jadi tidak diperiksa."
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Untuk memulai Mandara bersama Jay, tambahkan ini ke daftar on-graphics-initialized di ~/.config/jay/config.toml:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Untuk memulai Mandara bersama Jay, atur ini di dekat awal ~/.config/jay/config.toml, sebelum [section] pertama:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Untuk memulai Mandara bersama Pinnacle, tambahkan baris untuk bahasa konfigurasi Anda di akhir fungsi penyiapannya, setelah tag:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Perbarui di Mandara (semua sumber yang punya pembaruan, atau satu); tidak pernah membuka terminal"
+
+"Use the shortcuts menu on right-click" = "Pakai menu pintasan saat klik kanan"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "Yang dibuka klik kanan saat Bilah → Klik kanan adalah Menu pintasan. Matikan baris, urutkan ulang, tambah profil tersimpan atau program."
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "Menulis pengaturan keyboard, mouse, dan touchpad ke drop-in kompositor Mandara"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "Anda belum memiliki konfigurasi Jay, dan berkas baru menggantikan semua bawaan Jay. Jalankan “jay config init” dahulu, lalu perintah ini lagi."
+
+"Your shortcuts are in System Settings" = "Pintasan Anda ada di Pengaturan Sistem"
+
+"{name} needs converting before it can play. {fix}" = "{name} perlu dikonversi sebelum dapat diputar. {fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} tidak punya panel. Jalankan “mandara msg {command}” sebagai gantinya."
+
+"{speed} kn" = "{speed} knot"
+
+"{speed} m/s" = "{speed} m/dtk"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” harus memuat program konfigurasi Anda dan argumennya, seperti [\"cargo\", \"run\"]."

@@ -126,7 +126,7 @@ pub fn setup(o: Options) -> Result<()> {
         if matches!(target, Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle) {
             // No drop-in, no include line, no startup entry: these read only
             // their own settings, and Mandara follows them over their socket
-            // (Aqueous, DriftWM, Pinnacle) or Wayland protocols (labwc,
+            // (Aqueous, Pinnacle) or Wayland protocols (labwc,
             // COSMIC, Jay).
             if let Some(note) = target.settings_elsewhere() {
                 println!("{}", mandara_i18n::t(note));

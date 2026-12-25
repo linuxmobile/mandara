@@ -344,7 +344,7 @@ impl StudioView {
                 });
             }));
         }
-        for fix in doctor::fixes_for(report.target, d) {
+        for fix in doctor::fixes_for(target, d) {
             let (glyph, label, filled) = match fix {
                 Fix::Comment => ("note", t("Comment out"), true),
                 Fix::Remove => ("trash", t("Remove line"), false),

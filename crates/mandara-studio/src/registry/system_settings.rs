@@ -23,7 +23,7 @@ pub const HYPRLAND_UMBRIEL_ONLY: &str = tk("Hyprland and Umbriel only");
 const MANGO_NIRI_ONLY: &str = tk("MangoWM and Niri only");
 
 /// Why Mandara can't turn displays off on Jay.
-pub const JAY_SCREEN_OFF: &str = tk("Jay turns displays off itself: set `idle` in ~/.config/jay/config.toml");
+pub const JAY_SCREEN_OFF: &str = tk("Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml");
 
 /// Group names (also used by the bespoke pages to pick rows).
 pub const KEYBOARD: &str = tk("Keyboard");

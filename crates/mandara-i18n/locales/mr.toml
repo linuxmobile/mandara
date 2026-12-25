@@ -12673,3 +12673,205 @@
 "Remember colors per wallpaper" = "प्रत्येक वॉलपेपरसाठी रंग लक्षात ठेवा"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "प्रत्येक वॉलपेपरसाठी निवडलेला प्रमुख रंग आणि शैली लक्षात ठेवून तो परत आल्यावर पुन्हा लागू करा"
 "Turn on Match colors to wallpaper first" = "आधी रंग वॉलपेपरशी जुळवा चालू करा"
+
+"1 area" = "1 भाग"
+
+"1 setting · changes apply live" = "1 सेटिंग · बदल लगेच लागू"
+
+"2 areas" = "2 भाग"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "आवाज, चमक, कळफलक मांडणी, लॉक कळा आणि इतर गोष्टींसाठी क्षणभर दिसणारी पिल"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "संपूर्ण गटासाठी कॅप्सूल न चालवता फक्त या बार आयटमखाली कॅप्सूल."
+
+"A saved profile" = "जतन केलेले प्रोफाइल"
+
+"Add a custom action" = "सानुकूल क्रिया जोडा"
+
+"Add a hover menu" = "होव्हर मेनू जोडा"
+
+"Add people to this computer and look after their accounts and photos" = "या संगणकावर लोक जोडा आणि त्यांची खाती व फोटो सांभाळा"
+
+"Adds a row that applies that profile." = "ते प्रोफाइल लागू करणारी ओळ जोडते."
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "खाती जोडते व काढते आणि नावे, पासवर्ड, फोटो व आपोआप लॉगिन बदलते"
+
+"Another wallpaper was chosen first" = "आधी दुसरा वॉलपेपर निवडला गेला."
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "तुमचे स्क्रीन मांडा, प्रोफाइल म्हणून जतन करा आणि मॉनिटरची चमक ठरवा"
+
+"Auto (follow the GPU)" = "स्वयं (GPU चे अनुसरण)"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "स्वयं तो कोडेक चालवते जो हा GPU हार्डवेअरमध्ये डिकोड करू शकतो, आणि गरज असेल तेव्हाच रूपांतरित करते"
+
+"Automations" = "ऑटोमेशन"
+
+"Capsule on one item" = "एका आयटमवर कॅप्सूल"
+
+"Cargo updates run in Mandara from Update or Update all" = "Cargo अद्यतने Mandara मध्ये अद्यतन किंवा सर्व अद्यतनित करा मधून चालतात"
+
+"Change an account, a photo or automatic login when you switch it off" = "बंद केल्यावर एखादे खाते, फोटो किंवा आपोआप लॉगिन बदलणे"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "बंद केल्यावर तुमच्या कळफलकाचे, माउसचे किंवा टचपॅडचे वागणे बदलणे"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "बंद केल्यावर तुमचे डीफॉल्ट अॅप्स बदलणे किंवा लॉगिनवेळी काही सुरू होणे थांबवणे"
+
+"Change your screens when you switch it off" = "बंद केल्यावर तुमचे स्क्रीन बदलणे"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "mimeapps.list मधील डीफॉल्ट अॅप्स आणि ~/.config/autostart मधील सुरूवातीच्या नोंदी बदलते"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "तुमच्या डिस्प्लेची मांडणी बदलते; तुम्ही न ठेवलेला बदल आपोआप परत होतो"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay किंवा pinnacle निवडा (पूर्वनियोजित: शोधलेला). नसलेले कंपोझिटर परवानगी विचारून बसवता येतात. KWin साठी आधीपासून Plasma बसवलेला असणे आवश्यक आहे."
+
+"Choose which app opens what, and what starts when you log in" = "कोणते अॅप काय उघडेल आणि लॉगिन केल्यावर काय सुरू होईल ते निवडा"
+
+"Clear sky" = "निरभ्र"
+
+"Decode" = "डिकोड"
+
+"Default apps & startup" = "डीफॉल्ट अॅप्स आणि सुरूवात"
+
+"Focus previous window" = "मागील विंडोवर फोकस करा"
+
+"Focus the parent container" = "मूळ कंटेनरवर फोकस करा"
+
+"Hardware (VA-API)" = "हार्डवेअर (VA-API)"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "VA-API शक्य असेल तेव्हा हार्डवेअर डिकोड GPU वापरते; प्रत्येक फ्रेम अजूनही CPU वर काढला जातो"
+
+"Hover menus" = "होव्हर मेनू"
+
+"Input devices" = "इनपुट साधने"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay हे प्रोग्रॅमही सुरू करतो, पण त्यांचे काम मंदरा आधीच करते. ~/.config/jay/config.toml मधून त्यांच्या नोंदी काढा:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay अजून मंदराला वर्कस्पेस, विंडो, क्लिपबोर्ड, लॉक स्क्रीन किंवा डिस्प्ले पाहू देत नाही. जोडायच्या ओळींसाठी “mandara setup --compositor jay” चालवा."
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay मध्ये Mandara वरून त्याचे डिस्प्ले बंद करण्याचे कोणतेही प्रोटोकॉल नाही"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay आपल्या सेटिंग्ज ~/.config/jay/config.toml मध्ये ठेवतो. मंदरा त्याचे वर्कस्पेस आणि विंडो Wayland प्रोटोकॉलवरून पाहते. तिथे ती फक्त Jay चे रंग बदलते, तेही तुम्ही “अॅप थीम” मध्ये Jay चालू केल्यावरच. मंदरा सुरू करणाऱ्या आणि तिला हे पाहू देणाऱ्या ओळींसाठी “mandara setup --compositor jay” चालवा."
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay प्रोग्रॅमना वर्कस्पेस, विंडो, क्लिपबोर्ड, लॉक स्क्रीन आणि डिस्प्ले फक्त नियमानेच पाहू देतो. मंदरासाठी हा नियम फाइलच्या शेवटी जोडा:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay config.toml ऐवजी तुमची कंपाइल केलेली config.so चालवतो, आणि मंदरा ती तपासण्यासाठी चालवत नाही."
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Jay च्या सेटिंग्ज ~/.config/jay/config.toml मध्ये राहतात"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Jay च्या सेटिंग्ज ~/.config/jay/config.toml मध्ये राहतात. तिथे मंदरा फक्त Jay चे रंग बदलते, तेही तुम्ही “अॅप थीम” मध्ये Jay चालू केल्यावरच. मंदरा एक खाजगी प्रत लपवलेल्या Jay मध्ये, ती सुरू करत असलेल्या प्रोग्रॅमशिवाय, तपासते."
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay स्वतःचा बार दाखवतो. फक्त मंदराचा बार पाहण्यासाठी हे ~/.config/jay/config.toml च्या सुरुवातीजवळ, पहिल्या [section] च्या आधी ठेवा:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay डिस्प्ले स्वतः बंद करतो: ~/.config/jay/config.toml मध्ये “idle” सेट करा"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "मंदरासाठीच्या Jay च्या नियमात हे नाही: {capabilities}"
+
+"Lets scripts and plugins show their own" = "स्क्रिप्ट आणि प्लगइनना स्वतःची पिल दाखवू देते"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "कळफलक मांडण्या जोडू व क्रमाने लावू देते, आणि कळ पुनरावृत्ती व Num Lock ठरवू देते"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "स्क्रीन मांडू देते आणि रिझोल्यूशन, स्केल व फिरवणे ठरवू देते, आपोआप पूर्ववत होण्यासह"
+
+"Lets you pick the app each kind of file and link opens in" = "प्रत्येक प्रकारची फाइल व दुवा कोणत्या अॅपमध्ये उघडावा ते निवडू देते"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "हा संगणक वापरणाऱ्या लोकांची यादी त्यांचे फोटो व शेवटच्या साइन-इनसह दाखवते"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "लॉगिन केल्यावर काय सुरू होते ते दाखवते, आणि नोंदी जोडू, थांबवू व काढू देते"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "मंदरा {target_name} मध्ये शॉर्टकट जोडू शकत नाही. ते त्याच्या स्वतःच्या सेटिंग्जमध्ये जोडा आणि त्यांना “mandara msg launcher toggle” सारखी मंदरा आज्ञा चालवू द्या."
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "मंदरा Jay ला सेटिंग्ज पुन्हा लोड करायला सांगू शकत नाही. हा शॉर्टकट ~/.config/jay/config.toml मध्ये बदला."
+
+"Mandara can't run this update here ({command})" = "Mandara येथे हे अद्यतन चालवू शकत नाही ({command})"
+
+"Mandara can't update every pending source here" = "Mandara येथे प्रत्येक प्रलंबित स्रोत अद्यतनित करू शकत नाही"
+
+"Next edge" = "पुढची कडा"
+
+"No shortcut runs Mandara yet" = "अजून कोणताही शॉर्टकट मंदरा चालवत नाही"
+
+"Open Jay's control center" = "Jay चे कंट्रोल सेंटर उघडा"
+
+"Pick the displays each part of the shell appears on." = "शेलचा प्रत्येक भाग कोणत्या डिस्प्लेवर दिसावा ते निवडा."
+
+"Pinnacle has no window animations" = "Pinnacle मध्ये विंडो अॅनिमेशन नाहीत"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Pinnacle च्या सेटिंग्ज ~/.config/pinnacle मधील तुमच्या स्वतःच्या कॉन्फिगरेशन प्रोग्रॅममध्ये राहतात"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Pinnacle च्या सेटिंग्ज म्हणजे ~/.config/pinnacle मधील तुमचा स्वतःचा Rust किंवा Lua प्रोग्रॅम. मंदरा त्याच्या सॉकेटवरून टॅग दाखवते व बदलते, त्याच्या शॉर्टकटची यादी देते आणि तिथे काही लिहित नाही. मंदरा सुरू करणाऱ्या ओळीसाठी “mandara setup --compositor pinnacle” चालवा."
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Pinnacle च्या सेटिंग्ज म्हणजे ~/.config/pinnacle मधील तुमचा स्वतःचा प्रोग्रॅम. pinnacle.toml कोणता प्रोग्रॅम सुरू करते हे मंदरा वाचते, तो कधीच चालवत नाही आणि तिथे काही लिहित नाही."
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "सिस्टमच्या AccountsService मार्फत खाती वाचते व बदलते; बदलांसाठी तुमचा पासवर्ड विचारला जातो"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "तुमच्या कळफलकाच्या लॉक कळा आणि बॅकलाइटचे दिवे /sys/class/leds मधून वाचते, फक्त त्यांच्या पिल चालू असेपर्यंत"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "शॉर्टकट मेनू किंवा साइडबार उघडण्यासाठी पॉइंटर स्क्रीनच्या कडेवर ठेवा. प्रत्येक शॉर्टकट मेनूचे स्वतःचे आयटम असतात."
+
+"Right-clicking empty bar space opens the shortcuts menu" = "रिकाम्या पट्टी जागेवर उजवे-क्लिक केल्यास शॉर्टकट मेनू उघडते"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "काही घडल्यावर स्वतःच्या आज्ञा चालवा: लॉक, स्लीप, वॉलपेपर, Wi-Fi, बॅटरी आणि बरेच काही"
+
+"Runs the commands you add when their events happen, each with a time limit" = "तुम्ही जोडलेल्या आज्ञा त्यांची घटना घडल्यावर चालवते, प्रत्येकीला वेळमर्यादा असते"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "मांडण्या प्रोफाइल म्हणून जतन करते आणि तेच मॉनिटर जोडल्यावर लागू करते"
+
+"Set up your keyboard layouts, mouse and touchpad" = "तुमच्या कळफलक मांडण्या, माउस आणि टचपॅड लावा"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "माउस व टचपॅडचा वेग, स्क्रोल आणि टॅप ठरवते"
+
+"Shortcuts menu" = "शॉर्टकट मेनू"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Plasma प्रणाली सेटिंग्जमध्ये मंदराला दिलेले शॉर्टकट येथे दाखवता येत नाहीत. ते तिथे पाहा, आणि “mandara msg launcher toggle” सारख्या मंदरा आज्ञेसह एक शॉर्टकट जोडा."
+
+"Show one window or all of them" = "एक किंवा सर्व विंडो दाखवा"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "आवाज, चमक, कळफलक मांडणी किंवा लॉक कळ बदलल्यावर क्षणभर पिल दाखवते"
+
+"Shows and sets the brightness of external monitors" = "बाहेरील मॉनिटरची चमक दाखवते व ठरवते"
+
+"Split side by side" = "शेजारी शेजारी विभागा"
+
+"Split top and bottom" = "वर आणि खाली विभागा"
+
+"Switch the split direction" = "विभाजनाची दिशा बदला"
+
+"Switch to console {n}" = "कन्सोल {n} वर जा"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "तुमच्या आवाज व चमक कळांचा ताबा घेणे: हे चालू असो वा बंद, त्या काम करतात"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "कंपोझिटर मांडण्यासाठी कोणतेही डिस्प्ले सांगत नाही, जसे तो दुसऱ्या डेस्कटॉपच्या विंडोमध्ये चालतो तेव्हा."
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "फाइलची सुरुवात अदृश्य बाइट-ऑर्डर मार्कने होते, म्हणून Jay तिची पहिली ओळ चुकीची वाचतो. फाइल बाइट-ऑर्डर मार्कशिवाय UTF-8 म्हणून जतन करा."
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "GPU चालवू शकेल म्हणून ही क्लिप ffmpeg ने एकदा रूपांतरित होते. तयार होईपर्यंत वॉलपेपर राहतो."
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "हे कॉन्फिगरेशन प्रोग्रॅम अशा प्रकारे सुरू करते की मंदरा ते वगळू शकत नाही, म्हणून ते तपासले गेले नाही."
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Jay सोबत मंदरा सुरू करण्यासाठी हे ~/.config/jay/config.toml मधील on-graphics-initialized यादीत जोडा:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay सोबत मंदरा सुरू करण्यासाठी हे ~/.config/jay/config.toml च्या सुरुवातीजवळ, पहिल्या [section] च्या आधी ठेवा:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Pinnacle सोबत मंदरा सुरू करण्यासाठी तुमच्या कॉन्फिगरेशनच्या भाषेची ओळ त्याच्या सेटअप फंक्शनच्या शेवटी, टॅगनंतर, जोडा:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Mandara मध्ये अद्यतनित करा (अद्यतने असलेले सर्व स्रोत, किंवा एक); टर्मिनल कधीही उघडत नाही"
+
+"Use the shortcuts menu on right-click" = "उजवे-क्लिकवर शॉर्टकट मेनू वापरा"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "बार → उजवे-क्लिक शॉर्टकट मेनू असताना उजवे-क्लिक काय उघडते. ओळी बंद करा, क्रम बदला, जतन प्रोफाइल किंवा प्रोग्राम जोडा."
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "तुमच्या कळफलक, माउस व टचपॅड सेटिंग्ज Mandara च्या कंपोझिटर ड्रॉप-इनमध्ये लिहिते"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "तुमच्याकडे अजून Jay चे कॉन्फिगरेशन नाही, आणि नवीन फाइल Jay च्या सर्व डीफॉल्टची जागा घेते. आधी “jay config init” चालवा, मग ही आज्ञा पुन्हा चालवा."
+
+"Your shortcuts are in System Settings" = "तुमचे शॉर्टकट प्रणाली सेटिंग्जमध्ये आहेत"
+
+"{name} needs converting before it can play. {fix}" = "{name} चालवण्यापूर्वी रूपांतरित करणे आवश्यक आहे. {fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} ला पॅनेल नाही. त्याऐवजी “mandara msg {command}” चालवा."
+
+"{speed} kn" = "{speed} नॉट"
+
+"{speed} m/s" = "{speed} मी/से"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” मध्ये तुमचा कॉन्फिगरेशन प्रोग्रॅम आणि त्याचे आर्ग्युमेंट असले पाहिजेत, जसे [\"cargo\", \"run\"]."

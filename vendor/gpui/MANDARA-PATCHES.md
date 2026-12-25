@@ -474,3 +474,10 @@ fixes a long-standing gap (the `ContentMask` doc comment always planned for
 `slnt`…) beside weight and style, with `.font_variations()` on `Styled`. The
 platform text system receives them per run; `gpui_wgpu` hands them to the
 patched cosmic-text and keeps them in its scaler coordinates.
+
+## 10. Pure Wayland without X11 crates
+
+`test-support` omits the `x11` feature so workspace dev-dependencies never
+resolve X11 crates into `Cargo.lock`; `xtask`'s X11 guard checks every shipped
+lockfile. `vendor/gpui-m3` depends on GPUI with `default-features = false` for
+the same reason.

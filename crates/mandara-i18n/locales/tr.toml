@@ -12984,3 +12984,205 @@
 "Remember colors per wallpaper" = "Duvar kağıdı başına renkleri hatırla"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Her duvar kağıdı için seçtiğiniz ana rengi ve stili saklar ve o duvar kağıdı geri geldiğinde bunları geri yükler"
 "Turn on Match colors to wallpaper first" = "Önce Renkleri duvar kağıdına eşle seçeneğini açın"
+
+"1 area" = "1 alan"
+
+"1 setting · changes apply live" = "1 ayar · değişiklikler canlı uygulanır"
+
+"2 areas" = "2 alan"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "Ses, parlaklık, klavye düzeni, kilit tuşları ve daha fazlası için kısa bir kapsül"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "Yalnızca bu çubuk öğelerinin altında bir kapsül; grubun tamamı için kapsül açılmaz."
+
+"A saved profile" = "Kayıtlı bir profil"
+
+"Add a custom action" = "Özel eylem ekle"
+
+"Add a hover menu" = "Üzerine gelince açılan menü ekle"
+
+"Add people to this computer and look after their accounts and photos" = "Bu bilgisayara kişi ekleyin, hesaplarını ve fotoğraflarını yönetin"
+
+"Adds a row that applies that profile." = "O profili uygulayan bir satır ekler."
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "Hesap ekler ve kaldırır; adları, parolaları, fotoğrafları ve otomatik girişi değiştirir"
+
+"Another wallpaper was chosen first" = "Önce başka bir duvar kağıdı seçildi."
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "Ekranlarınızı düzenleyin, profil olarak kaydedin ve monitör parlaklığını ayarlayın"
+
+"Auto (follow the GPU)" = "Otomatik (GPU'yu izle)"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "Otomatik, bu GPU'nun donanımda çözebildiği bir kodeği oynatır ve yalnızca gerektiğinde dönüştürür"
+
+"Automations" = "Otomasyonlar"
+
+"Capsule on one item" = "Tek öğede kapsül"
+
+"Cargo updates run in Mandara from Update or Update all" = "Cargo güncellemeleri Mandara içinde Güncelle veya Tümünü güncelle ile çalışır"
+
+"Change an account, a photo or automatic login when you switch it off" = "Kapattığınızda bir hesabı, fotoğrafı ya da otomatik girişi değiştirmek"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "Kapattığınızda klavye, fare ya da dokunmatik yüzey davranışını değiştirmek"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "Kapattığınızda varsayılan uygulamalarınızı değiştirmek ya da girişte başlayan bir şeyi durdurmak"
+
+"Change your screens when you switch it off" = "Kapattığınızda ekranlarınızı değiştirmek"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "mimeapps.list içindeki varsayılan uygulamaları ve ~/.config/autostart içindeki başlangıç girdilerini değiştirir"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "Ekran düzeninizi değiştirir; korumadığınız değişiklik kendiliğinden geri alınır"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay veya pinnacle seçin (varsayılan: otomatik algılanır). Eksik olanlar onayınız alındıktan sonra kurulabilir. KWin için Plasma önceden kurulmuş olmalıdır."
+
+"Choose which app opens what, and what starts when you log in" = "Neyi hangi uygulamanın açacağını ve girişte nelerin başlayacağını seçin"
+
+"Clear sky" = "Açık"
+
+"Decode" = "Çözme"
+
+"Default apps & startup" = "Varsayılan uygulamalar ve başlangıç"
+
+"Focus previous window" = "Önceki pencereye odaklan"
+
+"Focus the parent container" = "Üst kapsayıcıya odaklan"
+
+"Hardware (VA-API)" = "Donanım (VA-API)"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "VA-API yapabildiğinde donanım çözme GPU kullanır; her kare yine CPU üzerinde çizilir"
+
+"Hover menus" = "Üzerine gelince menüler"
+
+"Input devices" = "Giriş aygıtları"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay bu programları da başlatır, oysa Mandara onların işini zaten yapar. Girdilerini ~/.config/jay/config.toml dosyasından kaldırın:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay henüz Mandara’nın çalışma alanlarını, pencereleri, panoyu, kilit ekranını veya ekranları görmesine izin vermiyor. Eklenecek satırlar için “mandara setup --compositor jay” komutunu çalıştırın."
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay'in Mandara'dan ekranlarını kapatması için bir protokolü yok"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay ayarlarını ~/.config/jay/config.toml içinde tutar. Mandara çalışma alanlarını ve pencereleri Wayland protokolleriyle izler. Orada yalnızca Jay’in renklerini değiştirir, onu da ancak “Uygulama temaları” içinde Jay’i açtıktan sonra. Mandara’yı başlatan ve bunları görmesini sağlayan satırlar için “mandara setup --compositor jay” komutunu çalıştırın."
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay, programların çalışma alanlarını, pencereleri, panoyu, kilit ekranını ve ekranları görmesine yalnızca bir kuralla izin verir. Mandara için şu kuralı dosyanın sonuna ekleyin:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay, config.toml yerine derlenmiş config.so dosyanızı çalıştırır ve Mandara onu denetlemek için çalıştırmaz."
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Jay ayarları ~/.config/jay/config.toml içinde kalır"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Jay ayarları ~/.config/jay/config.toml içinde kalır. Mandara orada yalnızca Jay’in renklerini değiştirir, onu da ancak “Uygulama temaları” içinde Jay’i açtıktan sonra. Mandara özel bir kopyayı, başlattığı programlar olmadan gizli bir Jay içinde denetler."
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay kendi çubuğunu gösterir. Yalnızca Mandara’nınkini görmek için bunu ~/.config/jay/config.toml dosyasının başına yakın, ilk [bölüm]den önce ayarlayın:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay ekranları kendisi kapatır: ~/.config/jay/config.toml içinde “idle” değerini ayarlayın"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "Jay’in Mandara kuralında eksik olanlar: {capabilities}"
+
+"Lets scripts and plugins show their own" = "Betiklerin ve eklentilerin kendi kapsüllerini göstermesini sağlar"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "Klavye düzenleri ekleyip sıralamanızı, tuş yinelemeyi ve Num Lock'u ayarlamanızı sağlar"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "Ekranlarınızı düzenlemenizi; çözünürlük, ölçek ve döndürmeyi otomatik geri almayla ayarlamanızı sağlar"
+
+"Lets you pick the app each kind of file and link opens in" = "Her dosya ve bağlantı türünü hangi uygulamanın açacağını seçmenizi sağlar"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "Bu bilgisayarı kullanan kişileri fotoğrafları ve son girişleriyle listeler"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "Girişte nelerin başladığını listeler; girdi eklemenizi, duraklatmanızı ve kaldırmanızı sağlar"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "Mandara, {target_name} içine kısayol ekleyemez. Kısayolları onun kendi ayarlarında ekleyin ve “mandara msg launcher toggle” gibi bir Mandara komutunu çalıştırmalarını sağlayın."
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "Mandara, Jay’den ayarlarını yeniden yüklemesini isteyemez. Bu kısayolu ~/.config/jay/config.toml içinde düzenleyin."
+
+"Mandara can't run this update here ({command})" = "Mandara bu güncellemeyi burada çalıştıramıyor ({command})"
+
+"Mandara can't update every pending source here" = "Mandara burada bekleyen her kaynağı güncelleyemiyor"
+
+"Next edge" = "Sonraki kenar"
+
+"No shortcut runs Mandara yet" = "Henüz hiçbir kısayol Mandara’yı çalıştırmıyor"
+
+"Open Jay's control center" = "Jay'in denetim merkezini aç"
+
+"Pick the displays each part of the shell appears on." = "Kabuğun her bölümünün hangi ekranlarda görüneceğini seçin."
+
+"Pinnacle has no window animations" = "Pinnacle’da pencere animasyonu yok"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Pinnacle ayarları ~/.config/pinnacle içindeki kendi yapılandırma programınızda kalır"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Pinnacle’ın ayarları ~/.config/pinnacle içindeki kendi Rust veya Lua programınızdır. Mandara etiketlerini soketinden gösterir ve değiştirir, kısayollarını listeler ve oraya bir şey yazmaz. Mandara’yı başlatan satır için “mandara setup --compositor pinnacle” komutunu çalıştırın."
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Pinnacle’ın ayarları ~/.config/pinnacle içindeki kendi programınızdır. Mandara, pinnacle.toml dosyasının hangi programı başlattığını okur, onu asla çalıştırmaz ve oraya bir şey yazmaz."
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "Hesapları sistemin AccountsService hizmetiyle okur ve değiştirir; değişiklikler parolanızı ister"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "Klavyenizin kilit tuşu ve arka aydınlatma ışıklarını /sys/class/leds içinden okur, yalnızca kapsülleri açıkken"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "Kısayol menüsünü veya kenar çubuğunu açmak için işaretçiyi ekran kenarında tutun. Her kısayol menüsünün kendi öğeleri vardır."
+
+"Right-clicking empty bar space opens the shortcuts menu" = "Çubuğun boş alanına sağ tıklamak kısayol menüsünü açar"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "Bir şey olduğunda kendi komutlarınızı çalıştırın: kilit, uyku, duvar kâğıdı, Wi-Fi, pil ve daha fazlası"
+
+"Runs the commands you add when their events happen, each with a time limit" = "Eklediğiniz komutları olayları gerçekleştiğinde çalıştırır; her birinin süre sınırı vardır"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "Düzenleri profil olarak kaydeder ve aynı monitörler bağlandığında uygular"
+
+"Set up your keyboard layouts, mouse and touchpad" = "Klavye düzenlerinizi, farenizi ve dokunmatik yüzeyinizi ayarlayın"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "Fare ve dokunmatik yüzeyin hızını, kaydırmasını ve dokunuşlarını ayarlar"
+
+"Shortcuts menu" = "Kısayol menüsü"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Plasma Sistem Ayarları’nda Mandara’ya verdiğiniz kısayollar burada listelenemez. Onlara oradan bakın ve “mandara msg launcher toggle” gibi bir Mandara komutuyla yeni bir kısayol ekleyin."
+
+"Show one window or all of them" = "Bir pencereyi veya tümünü göster"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "Ses, parlaklık, klavye düzeni ya da bir kilit tuşu değiştiğinde kısa bir kapsül gösterir"
+
+"Shows and sets the brightness of external monitors" = "Harici monitörlerin parlaklığını gösterir ve ayarlar"
+
+"Split side by side" = "Yan yana böl"
+
+"Split top and bottom" = "Üst ve alt olarak böl"
+
+"Switch the split direction" = "Bölme yönünü değiştir"
+
+"Switch to console {n}" = "{n}. konsola geç"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "Ses ve parlaklık tuşlarınızı ele geçirmek: açık da olsa kapalı da olsa çalışırlar"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "Compositor düzenlenecek ekran bildirmiyor; örneğin başka bir masaüstünün penceresinde çalışırken böyle olur."
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "Dosya görünmez bir bayt sırası işaretiyle başlıyor, bu yüzden Jay ilk satırı yanlış okuyor. Dosyayı bu işaret olmadan UTF-8 olarak kaydedin."
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "Bu klip GPU oynatabilsin diye ffmpeg ile bir kez dönüştürülür. Hazır olana kadar duvar kâğıdınız kalır."
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "Bu yapılandırma programları Mandara’nın dışarıda bırakamadığı bir biçimde başlattığı için denetlenmedi."
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Mandara’yı Jay ile başlatmak için bunu ~/.config/jay/config.toml içindeki on-graphics-initialized listesine ekleyin:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Mandara’yı Jay ile başlatmak için bunu ~/.config/jay/config.toml dosyasının başına yakın, ilk [bölüm]den önce ayarlayın:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Mandara’yı Pinnacle ile başlatmak için yapılandırmanızın dilindeki satırı kurulum işlevinin sonuna, etiketlerden sonra ekleyin:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Mandara içinde güncelle (güncellemesi olan tüm kaynaklar veya biri); asla terminal açmaz"
+
+"Use the shortcuts menu on right-click" = "Sağ tıkta kısayol menüsünü kullan"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "Çubuklar → Sağ tık, Kısayol menüsü olduğunda sağ tıkın açtığı şey. Satırları kapatın, sıralayın, kayıtlı profil veya program ekleyin."
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "Klavye, fare ve dokunmatik yüzey ayarlarınızı Mandara'nın compositor drop-in dosyasına yazar"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "Henüz bir Jay yapılandırmanız yok ve yeni bir dosya Jay’in tüm varsayılanlarının yerini alır. Önce “jay config init”, ardından bu komutu yeniden çalıştırın."
+
+"Your shortcuts are in System Settings" = "Kısayollarınız Sistem Ayarları’nda"
+
+"{name} needs converting before it can play. {fix}" = "{name} oynatılmadan önce dönüştürülmeli. {fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} için panel yok. Bunun yerine “mandara msg {command}” komutunu çalıştırın."
+
+"{speed} kn" = "{speed} knot"
+
+"{speed} m/s" = "{speed} m/sn"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run”, yapılandırma programınızı ve argümanlarını içermelidir; örneğin [\"cargo\", \"run\"]."

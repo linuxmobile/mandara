@@ -787,7 +787,6 @@ fn wind(units: Units, kmh: f32, unit: WindUnit) -> String {
     let (written, speed) = wind_parts(units, kmh, unit);
     mandara_i18n::tf(written, &[("speed", &speed)])
 }
-}
 
 fn weekday(date: &str, index: usize) -> String {
     if index == 0 {

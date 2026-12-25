@@ -874,7 +874,7 @@ mod tests {
     fn an_empty_sheet_says_what_to_do_on_each_compositor() {
         let (title, text) = nothing_listed(Some(Target::KWin));
         assert!(title.contains("System Settings") && text.contains("mandara msg launcher toggle"), "{title}: {text}");
-        for target in [Target::Aqueous, Target::Labwc, Target::Cosmic, Target::Drift] {
+        for target in [Target::Aqueous, Target::Labwc, Target::Cosmic] {
             let (title, text) = nothing_listed(Some(target));
             assert!(title.contains("runs Mandara") && text.contains(target.name()), "{target:?} {title}: {text}");
         }

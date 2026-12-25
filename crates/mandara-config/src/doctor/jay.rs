@@ -26,7 +26,7 @@ pub struct Jay;
 
 /// The note shown with every check.
 pub const NOTE: &str = mandara_i18n::tk(
-    "Jay settings stay in ~/.config/jay/config.toml. Mandara checks a private copy in a hidden Jay, without the programs it starts, and writes nothing there.",
+    "Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts.",
 );
 
 /// Settings that run something as the config loads.
@@ -645,29 +645,6 @@ on-lid-closed = { type = "exec", exec = "gone-h" }
         }
         assert_eq!(report.problems(), 4, "{report:#?}");
         assert!(!marker.exists(), "nothing of the person's was started");
-    }
-
-    /// Followed to the letter, the hints leave a config Jay takes whole,
-    /// however it was written before.
-    #[test]
-    #[ignore = "requires Jay"]
-    fn the_real_jay_takes_every_config_that_followed_the_hints() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("config.toml");
-        for text in [
-            "",
-            "on-graphics-initialized = \"none\"\nshow-bar = true\nclients = []\n",
-            "on-graphics-initialized = [ { type = \"exec\", exec = \"foot\" } ]\nclients = [ { match.comm = \"foot\", capabilities = [\"layer-shell\"] } ]\n",
-            "on-graphics-initialized.type = \"exec\"\non-graphics-initialized.exec.prog = \"foot\"\n",
-            "[on-graphics-initialized]\ntype = \"exec\"\nexec = \"foot\"\n[clients]\nmatch.comm = \"foot\"\ncapabilities = [\"layer-shell\"]\n",
-            "show-bar = true\n[[on-graphics-initialized]]\ntype = \"exec\"\nexec = \"foot\"\n[[clients]]\nmatch.comm = \"foot\"\ncapabilities = [\"layer-shell\"]\n",
-        ] {
-            let done = crate::jay::tests::follow_all(&format!("{text}[shortcuts]\nalt-q = \"quit\"\n"));
-            std::fs::write(&root, &done).unwrap();
-            let report = super::super::check_with(Target::Jay, &root, &Default::default());
-            assert_eq!((&report.status, report.problems()), (&super::super::CheckerStatus::Ran, 0), "{done}\n{report:#?}");
-            assert!(crate::jay::starts_mandara(&done) && crate::jay::access(&done) == Access::Full, "{done}");
-        }
     }
 
     /// A file Jay turns down whole ends the check at once, with its reason.

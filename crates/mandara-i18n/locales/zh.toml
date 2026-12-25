@@ -12981,3 +12981,203 @@
 "Remember colors per wallpaper" = "按壁纸记住颜色"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "记住每张壁纸所选的主色和样式，并在它再次出现时恢复"
 "Turn on Match colors to wallpaper first" = "请先开启“颜色匹配壁纸”"
+
+"1 area" = "1 项"
+
+"1 setting · changes apply live" = "1 项设置 · 更改即时生效"
+
+"2 areas" = "2 项"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "音量、亮度、键盘布局、锁定键等变化时短暂显示的胶囊提示"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "只在这些栏项目下显示胶囊，而不为整组打开胶囊。"
+
+"A saved profile" = "已保存的配置"
+
+"Add a custom action" = "添加自定义操作"
+
+"Add a hover menu" = "添加悬停菜单"
+
+"Add people to this computer and look after their accounts and photos" = "在这台电脑上添加人员，并管理他们的账户和照片"
+
+"Adds a row that applies that profile." = "添加一行以应用该配置。"
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "添加和删除账户，更改姓名、密码、照片和自动登录"
+
+"Another wallpaper was chosen first" = "已先选择了另一张壁纸。"
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "排列屏幕，保存为配置方案，并设置显示器亮度"
+
+"Auto (follow the GPU)" = "自动（跟随 GPU）"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "自动播放此 GPU 能硬件解码的编码，仅在必要时转换"
+
+"Automations" = "自动化"
+
+"Capsule on one item" = "单个项目的胶囊"
+
+"Cargo updates run in Mandara from Update or Update all" = "Cargo 更新在 Mandara 内通过“更新”或“全部更新”运行"
+
+"Change an account, a photo or automatic login when you switch it off" = "关闭时更改账户、照片或自动登录"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "关闭时改变键盘、鼠标或触摸板的行为"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "关闭时更改默认应用，或阻止任何项目在登录时启动"
+
+"Change your screens when you switch it off" = "关闭时更改你的屏幕"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "更改 mimeapps.list 中的默认应用和 ~/.config/autostart 中的启动项"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "更改显示器排列；未保留的更改会自动还原"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "选择 mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay 或 pinnacle（默认：自动检测）。缺少的合成器可在询问后安装。KWin 需要已安装的 Plasma 环境。"
+
+"Choose which app opens what, and what starts when you log in" = "选择用哪个应用打开什么，以及登录时启动什么"
+
+"Decode" = "解码"
+
+"Default apps & startup" = "默认应用与启动项"
+
+"Focus previous window" = "聚焦上一个窗口"
+
+"Focus the parent container" = "聚焦父容器"
+
+"Hardware (VA-API)" = "硬件（VA-API）"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "VA-API 可用时硬件解码走 GPU；每一帧仍由 CPU 绘制"
+
+"Hover menus" = "悬停菜单"
+
+"Input devices" = "输入设备"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay 还会启动以下程序，而 Mandara 已经承担了它们的工作。请从 ~/.config/jay/config.toml 中删除它们的条目："
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay 尚未允许 Mandara 查看工作区、窗口、剪贴板、锁屏或显示器。运行 “mandara setup --compositor jay” 可查看需要添加的行。"
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay 没有协议让 Mandara 关闭它的显示器"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay 的设置保存在 ~/.config/jay/config.toml。Mandara 通过 Wayland 协议跟随其工作区和窗口。它在那里只会更改 Jay 的颜色，而且仅在你于“应用主题”中开启 Jay 之后。运行 “mandara setup --compositor jay” 可查看用于启动 Mandara 并允许它看到这些内容的行。"
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay 只通过规则允许程序查看工作区、窗口、剪贴板、锁屏和显示器。请在文件末尾为 Mandara 添加这条规则："
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay 运行的是你编译的 config.so 而不是 config.toml，Mandara 不会为了检查而运行它。"
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Jay 的设置保存在 ~/.config/jay/config.toml"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Jay 的设置保存在 ~/.config/jay/config.toml。Mandara 在那里只会更改 Jay 的颜色，而且仅在你于“应用主题”中开启 Jay 之后。Mandara 在隐藏的 Jay 中检查一份私有副本，不启动其中的程序。"
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay 会显示自己的栏。若只想看到 Mandara 的栏，请在 ~/.config/jay/config.toml 靠近开头、第一个 [节] 之前设置："
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay 会自行关闭显示器：请在 ~/.config/jay/config.toml 中设置 “idle”"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "Jay 给 Mandara 的规则缺少：{capabilities}"
+
+"Lets scripts and plugins show their own" = "允许脚本和插件显示自己的胶囊提示"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "可添加和排序键盘布局，并设置按键重复和 Num Lock"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "可排列屏幕并设置分辨率、缩放和旋转，支持自动撤销"
+
+"Lets you pick the app each kind of file and link opens in" = "可为每种文件和链接选择打开它的应用"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "列出使用这台电脑的人，以及他们的照片和上次登录时间"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "列出登录时启动的项目，并可添加、暂停和移除"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "Mandara 无法在 {target_name} 中添加快捷键。请在它自己的设置中添加，并让它们运行 Mandara 命令，例如 “mandara msg launcher toggle”。"
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "Mandara 无法让 Jay 重新加载设置。请在 ~/.config/jay/config.toml 中编辑此快捷键。"
+
+"Mandara can't run this update here ({command})" = "Mandara 无法在此运行此更新（{command}）"
+
+"Mandara can't update every pending source here" = "Mandara 无法在此更新所有待处理来源"
+
+"Next edge" = "下一条边"
+
+"No shortcut runs Mandara yet" = "还没有运行 Mandara 的快捷键"
+
+"Open Jay's control center" = "打开 Jay 的控制中心"
+
+"Pick the displays each part of the shell appears on." = "选择外壳各部分显示在哪些显示器上。"
+
+"Pinnacle has no window animations" = "Pinnacle 没有窗口动画"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Pinnacle 的设置保存在 ~/.config/pinnacle 中你自己的配置程序里"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Pinnacle 的设置是 ~/.config/pinnacle 中你自己的 Rust 或 Lua 程序。Mandara 通过其套接字显示和切换标签、列出快捷键，并且不向那里写入任何内容。运行 “mandara setup --compositor pinnacle” 可查看启动 Mandara 的那一行。"
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Pinnacle 的设置是 ~/.config/pinnacle 中你自己的程序。Mandara 只读取 pinnacle.toml 启动哪个程序，从不运行它，也不向那里写入任何内容。"
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "通过系统的 AccountsService 读取和更改账户；更改时需要你的密码"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "从 /sys/class/leds 读取键盘的锁定键指示灯和背光灯，仅在对应的胶囊提示开启时"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "将指针停在屏幕边缘以打开快捷菜单或侧栏。每个快捷菜单有自己的项目。"
+
+"Right-clicking empty bar space opens the shortcuts menu" = "右键单击栏的空白处会打开快捷菜单"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "在事件发生时运行你自己的命令：锁定、睡眠、壁纸、Wi-Fi、电池等"
+
+"Runs the commands you add when their events happen, each with a time limit" = "在相应事件发生时运行你添加的命令，每条都有时间限制"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "将排列保存为配置方案，并在连接相同显示器时应用"
+
+"Set up your keyboard layouts, mouse and touchpad" = "设置键盘布局、鼠标和触摸板"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "设置鼠标和触摸板的速度、滚动和轻触"
+
+"Shortcuts menu" = "快捷菜单"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "你在 Plasma 系统设置中分配给 Mandara 的快捷键无法在此列出。请在那里查看，并添加一个运行 Mandara 命令的快捷键，例如 “mandara msg launcher toggle”。"
+
+"Show one window or all of them" = "显示一个或全部窗口"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "音量、亮度、键盘布局或锁定键变化时短暂显示胶囊提示"
+
+"Shows and sets the brightness of external monitors" = "显示并设置外接显示器的亮度"
+
+"Split side by side" = "左右拆分"
+
+"Split top and bottom" = "上下拆分"
+
+"Switch the split direction" = "切换拆分方向"
+
+"Switch to console {n}" = "切换到控制台 {n}"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "接管你的音量键和亮度键：无论开启还是关闭，它们都能使用"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "合成器没有报告可排列的显示器，例如它在另一个桌面的窗口中运行时。"
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "文件开头有一个不可见的字节顺序标记，因此 Jay 会误读第一行。请将文件保存为不带字节顺序标记的 UTF-8。"
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "此片段会用 ffmpeg 转换一次，以便 GPU 播放。壁纸会保留到转换完成。"
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "此配置启动程序的方式让 Mandara 无法将其排除，因此未进行检查。"
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "要让 Mandara 随 Jay 启动，请把以下内容加入 ~/.config/jay/config.toml 的 on-graphics-initialized 列表："
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "要让 Mandara 随 Jay 启动，请在 ~/.config/jay/config.toml 靠近开头、第一个 [节] 之前设置："
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "要让 Mandara 随 Pinnacle 启动，请在配置的设置函数末尾、标签之后，添加对应你所用语言的那一行："
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "在 Mandara 中更新（所有有更新的来源，或其中一个）；从不打开终端"
+
+"Use the shortcuts menu on right-click" = "右键时使用快捷菜单"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "当栏 → 右键为快捷菜单时，右键打开的内容。可关闭、重排行，添加已保存配置或程序。"
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "将键盘、鼠标和触摸板设置写入 Mandara 的合成器附加配置"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "你还没有 Jay 配置，而新文件会取代 Jay 的全部默认设置。请先运行 “jay config init”，然后再次运行此命令。"
+
+"Your shortcuts are in System Settings" = "你的快捷键在系统设置中"
+
+"{name} needs converting before it can play. {fix}" = "{name} 需要先转换才能播放。{fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} 没有面板。请改为运行 “mandara msg {command}”。"
+
+"{speed} kn" = "{speed} 节"
+
+"{speed} m/s" = "{speed} m/s"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” 必须列出你的配置程序及其参数，例如 [\"cargo\", \"run\"]。"

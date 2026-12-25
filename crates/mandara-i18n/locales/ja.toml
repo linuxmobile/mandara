@@ -12987,3 +12987,203 @@
 "Remember colors per wallpaper" = "壁紙ごとに色を記憶"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "壁紙ごとに選んだメインカラーとスタイルを記憶し、その壁紙に戻ったときに復元します"
 "Turn on Match colors to wallpaper first" = "先に「壁紙にカラーを合わせる」をオンにしてください"
+
+"1 area" = "1 項目"
+
+"1 setting · changes apply live" = "1 件の設定 · 変更は即時反映"
+
+"2 areas" = "2 項目"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "音量、明るさ、キーボードレイアウト、ロックキーなどを短く知らせるピル"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "グループ全体のカプセルをオンにせず、これらのバー項目だけにカプセルを付けます。"
+
+"A saved profile" = "保存したプロファイル"
+
+"Add a custom action" = "カスタム操作を追加"
+
+"Add a hover menu" = "ホバーメニューを追加"
+
+"Add people to this computer and look after their accounts and photos" = "このコンピューターに人を追加し、アカウントと写真を管理します"
+
+"Adds a row that applies that profile." = "そのプロファイルを適用する行を追加します。"
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "アカウントを追加・削除し、名前、パスワード、写真、自動ログインを変更します"
+
+"Another wallpaper was chosen first" = "先に別の壁紙が選ばれました。"
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "画面を配置し、プロファイルとして保存し、モニターの明るさを設定します"
+
+"Auto (follow the GPU)" = "自動（GPU に合わせる）"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "自動はこの GPU がハードウェアでデコードできるコーデックを再生し、必要なときだけ変換します"
+
+"Automations" = "オートメーション"
+
+"Capsule on one item" = "1 項目のカプセル"
+
+"Cargo updates run in Mandara from Update or Update all" = "Cargo の更新は「更新」または「すべて更新」から Mandara 内で実行されます"
+
+"Change an account, a photo or automatic login when you switch it off" = "オフにしたときにアカウント、写真、自動ログインを変更すること"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "オフにしたときにキーボード、マウス、タッチパッドの動作を変えること"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "オフにしたときに既定のアプリを変えたり、ログイン時の起動を止めたりすること"
+
+"Change your screens when you switch it off" = "オフにしたときに画面を変更すること"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "mimeapps.list の既定のアプリと ~/.config/autostart のスタートアップ項目を変更します"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "ディスプレイの配置を変更します。保持しなかった変更は自動で元に戻ります"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay または pinnacle を選択します（既定：自動検出）。未インストールのコンポジターは確認後にインストールできます。KWin には既存の Plasma 環境が必要です。"
+
+"Choose which app opens what, and what starts when you log in" = "どのアプリで何を開くか、ログイン時に何を起動するかを選びます"
+
+"Decode" = "デコード"
+
+"Default apps & startup" = "既定のアプリとスタートアップ"
+
+"Focus previous window" = "前のウインドウにフォーカス"
+
+"Focus the parent container" = "親コンテナにフォーカス"
+
+"Hardware (VA-API)" = "ハードウェア（VA-API）"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "VA-API が使えるときハードウェアデコードは GPU を使います。各フレームの描画は CPU のままです"
+
+"Hover menus" = "ホバーメニュー"
+
+"Input devices" = "入力デバイス"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay は次のプログラムも起動しますが、その役割は Mandara が果たしています。~/.config/jay/config.toml からこれらの項目を削除してください:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay はまだ Mandara にワークスペース、ウインドウ、クリップボード、ロック画面、ディスプレイを見せていません。追加する行は「mandara setup --compositor jay」で確認できます。"
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay には Mandara からディスプレイをオフにするプロトコルがありません"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay の設定は ~/.config/jay/config.toml にあります。Mandara は Wayland プロトコルでワークスペースとウインドウを追います。そこで変更するのは Jay の色だけで、それも「アプリのテーマ」で Jay をオンにした後だけです。Mandara を起動し、それらを見られるようにする行は「mandara setup --compositor jay」で確認できます。"
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay は、ルールがある場合だけプログラムにワークスペース、ウインドウ、クリップボード、ロック画面、ディスプレイを見せます。Mandara 用に次のルールをファイルの末尾に追加してください:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay は config.toml ではなくコンパイル済みの config.so を実行します。Mandara は確認のためにそれを実行しません。"
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Jay の設定は ~/.config/jay/config.toml に残ります"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Jay の設定は ~/.config/jay/config.toml に残ります。Mandara がそこで変更するのは Jay の色だけで、それも「アプリのテーマ」で Jay をオンにした後だけです。Mandara は非公開のコピーを、そこから起動するプログラムを除いて、隠れた Jay で確認します。"
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay は独自のバーを表示します。Mandara のバーだけを表示するには、~/.config/jay/config.toml の先頭近く、最初の [セクション] より前に次を設定してください:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay は自分でディスプレイをオフにします: ~/.config/jay/config.toml の「idle」を設定してください"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "Mandara 用の Jay のルールに足りないもの: {capabilities}"
+
+"Lets scripts and plugins show their own" = "スクリプトやプラグインが独自のピルを出せるようにします"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "キーボードレイアウトの追加と並べ替え、キーリピートと Num Lock の設定ができます"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "画面の配置、解像度、拡大率、回転を設定できます。自動で元に戻す機能付きです"
+
+"Lets you pick the app each kind of file and link opens in" = "ファイルやリンクの種類ごとに、開くアプリを選べます"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "このコンピューターを使う人を、写真と最後のサインインとともに一覧表示します"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "ログイン時に起動するものを一覧表示し、項目の追加・一時停止・削除ができます"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "Mandara は {target_name} にショートカットを追加できません。コンポジター自身の設定で追加し、「mandara msg launcher toggle」のような Mandara のコマンドを実行させてください。"
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "Mandara は Jay に設定の再読み込みを頼めません。このショートカットは ~/.config/jay/config.toml で編集してください。"
+
+"Mandara can't run this update here ({command})" = "Mandara はここではこの更新を実行できません（{command}）"
+
+"Mandara can't update every pending source here" = "Mandara はここでは保留中のすべてのソースを更新できません"
+
+"Next edge" = "次の辺"
+
+"No shortcut runs Mandara yet" = "Mandara を実行するショートカットはまだありません"
+
+"Open Jay's control center" = "Jayのコントロールセンターを開く"
+
+"Pick the displays each part of the shell appears on." = "シェルの各部分を表示するディスプレイを選びます。"
+
+"Pinnacle has no window animations" = "Pinnacle にはウインドウアニメーションがありません"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Pinnacle の設定は ~/.config/pinnacle にある自分の設定プログラムに残ります"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Pinnacle の設定は ~/.config/pinnacle にある自分の Rust または Lua プログラムです。Mandara はソケット経由でタグを表示して切り替え、ショートカットを一覧にし、そこには何も書き込みません。Mandara を起動する行は「mandara setup --compositor pinnacle」で確認できます。"
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Pinnacle の設定は ~/.config/pinnacle にある自分のプログラムです。Mandara は pinnacle.toml がどのプログラムを起動するかを読むだけで、実行することも書き込むこともありません。"
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "システムの AccountsService を通じてアカウントを読み取り・変更します。変更にはパスワードが必要です"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "キーボードのロックキーとバックライトのランプを /sys/class/leds から読み取ります（それらのピルがオンの間だけ）"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "画面の端にポインターを置くとショートカットメニューまたはサイドバーが開きます。各メニューは独自の項目を持ちます。"
+
+"Right-clicking empty bar space opens the shortcuts menu" = "バーの空き部分を右クリックするとショートカットメニューが開きます"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "ロック、スリープ、壁紙、Wi-Fi、バッテリーなどの出来事に合わせて独自のコマンドを実行します"
+
+"Runs the commands you add when their events happen, each with a time limit" = "追加したコマンドを、対応するイベントの発生時に制限時間付きで実行します"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "配置をプロファイルとして保存し、同じモニターが接続されたときに適用します"
+
+"Set up your keyboard layouts, mouse and touchpad" = "キーボードレイアウト、マウス、タッチパッドを設定します"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "マウスとタッチパッドの速度、スクロール、タップを設定します"
+
+"Shortcuts menu" = "ショートカットメニュー"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Plasma のシステム設定で Mandara に割り当てたショートカットは、ここには表示できません。システム設定で確認し、「mandara msg launcher toggle」のような Mandara のコマンドを実行するショートカットを追加してください。"
+
+"Show one window or all of them" = "1つのウインドウまたはすべてを表示"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "音量、明るさ、キーボードレイアウト、ロックキーが変わったときにピルを短く表示します"
+
+"Shows and sets the brightness of external monitors" = "外部モニターの明るさを表示・設定します"
+
+"Split side by side" = "左右に分割"
+
+"Split top and bottom" = "上下に分割"
+
+"Switch the split direction" = "分割の向きを切り替え"
+
+"Switch to console {n}" = "コンソール{n}に切り替え"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "音量キーと明るさキーを占有すること。オンでもオフでもキーは使えます"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "コンポジターが配置できるディスプレイを報告していません。別のデスクトップのウインドウ内で動いている場合などです。"
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "ファイルの先頭に見えないバイト順マークがあるため、Jay は最初の行を正しく読めません。バイト順マークなしの UTF-8 で保存してください。"
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "GPU が再生できるよう、このクリップは ffmpeg で一度だけ変換されます。準備ができるまで壁紙はそのままです。"
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "この設定は Mandara が除外できない方法でプログラムを起動するため、確認していません。"
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Jay と一緒に Mandara を起動するには、~/.config/jay/config.toml の on-graphics-initialized リストに次を追加してください:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay と一緒に Mandara を起動するには、~/.config/jay/config.toml の先頭近く、最初の [セクション] より前に次を設定してください:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Pinnacle と一緒に Mandara を起動するには、設定の言語に合った行をセットアップ関数の末尾、タグの後に追加してください:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Mandara 内で更新（更新があるすべてのソース、または 1 つ）。端末は開きません"
+
+"Use the shortcuts menu on right-click" = "右クリックでショートカットメニューを使う"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "バー → 右クリックがショートカットメニューのときに右クリックで開く内容。行のオフ、並べ替え、保存プロファイルやプログラムの追加ができます。"
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "キーボード、マウス、タッチパッドの設定を Mandara のコンポジターのドロップインに書き込みます"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "Jay の設定がまだありません。新しいファイルは Jay の既定値をすべて置き換えます。先に「jay config init」を実行し、その後このコマンドをもう一度実行してください。"
+
+"Your shortcuts are in System Settings" = "ショートカットはシステム設定にあります"
+
+"{name} needs converting before it can play. {fix}" = "{name} は再生前に変換が必要です。{fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} にはパネルがありません。代わりに「mandara msg {command}」を実行してください。"
+
+"{speed} kn" = "{speed} ノット"
+
+"{speed} m/s" = "{speed} m/s"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "「run」には [\"cargo\", \"run\"] のように、設定プログラムとその引数を並べる必要があります。"

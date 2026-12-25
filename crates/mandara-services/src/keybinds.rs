@@ -486,6 +486,8 @@ pub fn mandara_label(words: &str) -> Option<&'static str> {
         "media next" => tk("Next track"),
         "media previous" => tk("Previous track"),
         "pomodoro toggle" => tk("Pomodoro"),
+        "bubble focus" => tk("Bubble chat"),
+        "keystroke toggle" => tk("Keystroke visualizer"),
         "keybinds toggle" => tk("Shortcuts cheatsheet"),
         "studio" => tk("Mandara Studio"),
         _ => return None,
@@ -645,7 +647,6 @@ mod tests {
         let samples = [
             (Target::Labwc, "<labwc_config><keyboard><keybind key='W-space'><action name='Execute' command='mandara msg launcher toggle'/></keybind><keybind key='W-q'><action name='Close'/></keybind><keybind key='W-n'><action name='Execute'><command>mandara msg notes add x &amp;&amp; foot</command></action></keybind></keyboard></labwc_config>", vec![("super+space", "Launcher", 1), ("super+n", "notes add x", 1)]),
             (Target::Cosmic, "{\n (modifiers: [Super], key: \"space\"): Spawn(\"/usr/bin/mandara msg launcher toggle\"),\n (modifiers: [Super], key: \"q\"): Close,\n}\n", vec![("super+space", "Launcher", 2)]),
-            (Target::Drift, "[keybindings]\n\"mod+space\" = \"exec mandara msg launcher toggle\"\n\"mod+q\" = \"close-window\"\n", vec![("mod+space", "Launcher", 2)]),
             (Target::Aqueous, "[keybinds.custom]\n\"Super+Space\" = \"spawn:mandara msg launcher toggle\"\n\"Super+M\" = \"spawn:mymandara msg x\"\n", vec![("super+space", "Launcher", 2)]),
             (Target::KWin, "[kwin]\nWindow Close=Meta+Q,Alt+F4,Close\n", vec![]),
         ];

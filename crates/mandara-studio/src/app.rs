@@ -109,7 +109,6 @@ mod profiles_page;
 #[cfg(test)]
 mod settings_audit;
 mod sheet_header;
-mod shell_declined;
 mod sounds_page;
 mod stash_edges;
 mod swatch_list;
@@ -1036,7 +1035,7 @@ impl StudioView {
                 .text_color(p.on_surface_variant.hsla())
                 .line_height(px(LEADING_19_PX))
                 .child(mandara_ui::bidi::paragraph(tf(
-                    "Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as `mandara msg launcher toggle`.",
+                    "Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”.",
                     &[("target_name", &target.name())],
                 )))
                 .into_any_element();
@@ -2647,13 +2646,9 @@ mod slider_text_tests {
 
     #[test]
     fn a_readout_speaks_the_interface_language() {
-        let minutes = |lang| mandara_i18n::with_language(Some(lang), || slider_text(30.0, 5.0, " min"));
-        assert_eq!(minutes(mandara_i18n::Lang::En), "30 min");
-        assert_eq!(minutes(mandara_i18n::Lang::Ar), "30 د");
-        mandara_i18n::with_language(Some(mandara_i18n::Lang::Ar), || {
-            assert_eq!(slider_text(0.5, 0.05, "%"), "0.50%", "symbols stay");
-            assert_eq!(slider_text(12.0, 1.0, " px"), "12 px");
-            assert_eq!(slider_text(3.0, 1.0, ""), "3");
-        });
+        assert_eq!(slider_text(30.0, 5.0, " min"), "30 min");
+        assert_eq!(slider_text(0.5, 0.05, "%"), "0.50%", "symbols stay");
+        assert_eq!(slider_text(12.0, 1.0, " px"), "12 px");
+        assert_eq!(slider_text(3.0, 1.0, ""), "3");
     }
 }

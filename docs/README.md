@@ -8,7 +8,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 
 | Page                        | What is in it                                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [Install](install.md)       | The download command, installer options, distro packages, all ten compositors, and moving from another setup |
+| [Install](install.md)       | The download command, installer options, distro packages, all twelve compositors, and moving from another setup |
 | [Usage](usage.md)           | Starting Mandara, the commands you will use most, default shortcuts, and where settings live                 |
 | [Mandara Studio](studio.md) | The settings app: a tour, every page, keyboard shortcuts, and deep links                                     |
 | [FAQ](faq.md)               | Short answers on compositors, install, updates, memory, plugins, scripting, and languages                    |
@@ -38,7 +38,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 
 | Page                                               | What is in it                                                                                                                                                           |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Plugins](plugins.md)                              | The built-in plugins (90 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
+| [Plugins](plugins.md)                              | The built-in plugins (96 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
 | [Scripting, automation and agents](agent-ready.md) | Driving Mandara from scripts and AI agents, with hooks and skills                                                                                                       |
 | [Commands](commands.md)                            | The command tour, grouped by area                                                                                                                                       |
 | [Configuration](configuration.md)                  | Every setting, organised by Studio page                                                                                                                                 |

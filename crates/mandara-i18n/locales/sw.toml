@@ -12673,3 +12673,203 @@
 "Remember colors per wallpaper" = "Kumbuka rangi kwa kila pazia"
 "Keep the lead color and scheme style you chose for each wallpaper and bring them back when it returns" = "Hifadhi rangi kuu na mtindo uliochagua kwa kila pazia na uzirudishe pazia hilo linaporejea"
 "Turn on Match colors to wallpaper first" = "Kwanza washa Linganisha rangi na pazia"
+
+"1 area" = "eneo 1"
+
+"1 setting · changes apply live" = "mpangilio 1 · mabadiliko yanatumika moja kwa moja"
+
+"2 areas" = "maeneo 2"
+
+"A brief pill for volume, brightness, keyboard layout, lock keys and more" = "Kidonge kifupi cha sauti, mwangaza, mpangilio wa kibodi, vitufe vya kufunga na zaidi"
+
+"A capsule under just these bar items, without turning capsules on for the whole group." = "Kapsuli chini ya vipengee hivi vya upau tu, bila kuwasha kapsuli kwa kundi zima."
+
+"A saved profile" = "Wasifu uliohifadhiwa"
+
+"Add a custom action" = "Ongeza kitendo maalum"
+
+"Add a hover menu" = "Ongeza menyu ya kuelea"
+
+"Add people to this computer and look after their accounts and photos" = "Ongeza watu kwenye kompyuta hii na utunze akaunti na picha zao"
+
+"Adds a row that applies that profile." = "Huongeza safu inayotumia wasifu huo."
+
+"Adds and removes accounts and changes names, passwords, photos and automatic login" = "Huongeza na kuondoa akaunti na kubadilisha majina, nywila, picha na kuingia kiotomatiki"
+
+"Another wallpaper was chosen first" = "Pazia lingine lilichaguliwa kwanza."
+
+"Arrange your screens, save them as profiles and set monitor brightness" = "Panga skrini zako, zihifadhi kama wasifu na weka mwangaza wa kiwambo"
+
+"Auto (follow the GPU)" = "Otomatiki (fuata GPU)"
+
+"Auto plays a codec this GPU can decode in hardware, and converts only when it must" = "Otomatiki hucheza kodeki ambayo GPU hii inaweza kusimbua kwa maunzi, na hubadilisha tu inapohitajika"
+
+"Automations" = "Uendeshaji otomatiki"
+
+"Capsule on one item" = "Kapsuli kwenye kipengee kimoja"
+
+"Cargo updates run in Mandara from Update or Update all" = "Masasisho ya Cargo huendeshwa ndani ya Mandara kutoka Sasisha au Sasisha zote"
+
+"Change an account, a photo or automatic login when you switch it off" = "Kubadilisha akaunti, picha au kuingia kiotomatiki unapokizima"
+
+"Change how your keyboard, mouse or touchpad behaves when you switch it off" = "Kubadilisha jinsi kibodi, panya au kiguso kinavyofanya kazi unapokizima"
+
+"Change your default apps, or stop anything from starting at login, when you switch it off" = "Kubadilisha programu zako chaguo-msingi, au kuzuia chochote kuanza unapoingia, unapokizima"
+
+"Change your screens when you switch it off" = "Kubadilisha skrini zako unapokizima"
+
+"Changes your default apps in mimeapps.list and startup entries in ~/.config/autostart" = "Hubadilisha programu chaguo-msingi katika mimeapps.list na vipengele vya kuanza katika ~/.config/autostart"
+
+"Changes your display arrangement; a change you don't keep reverts by itself" = "Hubadilisha mpangilio wa vionyesho; badiliko usilolihifadhi hurudi lenyewe"
+
+"Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation." = "Chagua mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay au pinnacle (chaguo-msingi: iliyogunduliwa). Vikamilishaji vinavyokosekana vinaweza kusakinishwa baada ya kuomba ruhusa. KWin inahitaji Plasma iwe imesakinishwa."
+
+"Choose which app opens what, and what starts when you log in" = "Chagua programu ipi ifungue nini, na nini kianze unapoingia"
+
+"Decode" = "Simbua"
+
+"Default apps & startup" = "Programu chaguo-msingi na kuanza"
+
+"Focus previous window" = "Lenga dirisha lililotangulia"
+
+"Focus the parent container" = "Lenga chombo kikuu"
+
+"Hardware (VA-API)" = "Maunzi (VA-API)"
+
+"Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU" = "Usimbuaji wa maunzi hutumia GPU VA-API inapoweza; kila fremu bado huchorwa kwenye CPU"
+
+"Hover menus" = "Menyu za kuelea"
+
+"Input devices" = "Vifaa vya ingizo"
+
+"Jay also starts these programs, and Mandara already does their work. Remove their entries from ~/.config/jay/config.toml:" = "Jay pia huanzisha programu hizi, na Mandara tayari hufanya kazi zake. Ondoa maingizo yake kutoka ~/.config/jay/config.toml:"
+
+"Jay doesn't let Mandara see workspaces, windows, the clipboard, the lock screen or displays yet. Run “mandara setup --compositor jay” for the lines to add." = "Jay bado hairuhusu Mandara kuona nafasi za kazi, madirisha, ubao wa kunakili, skrini ya kufunga au skrini. Endesha “mandara setup --compositor jay” upate mistari ya kuongeza."
+
+"Jay has no protocol to switch its displays off from Mandara" = "Jay haina itifaki ya kuzima skrini zake kutoka Mandara"
+
+"Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them." = "Jay huhifadhi mipangilio yake katika ~/.config/jay/config.toml. Mandara hufuatilia nafasi za kazi na madirisha yake kupitia itifaki za Wayland. Hapo hubadilisha rangi za Jay pekee, na baada tu ya wewe kuwasha Jay katika “Mandhari ya programu”. Endesha “mandara setup --compositor jay” upate mistari inayoanzisha Mandara na kuiruhusu kuviona."
+
+"Jay lets programs see workspaces, windows, the clipboard, the lock screen and displays only by a rule. Add this one for Mandara at the end of the file:" = "Jay huruhusu programu kuona nafasi za kazi, madirisha, ubao wa kunakili, skrini ya kufunga na skrini kwa kanuni tu. Ongeza kanuni hii ya Mandara mwishoni mwa faili:"
+
+"Jay runs your compiled config.so instead of config.toml, and Mandara doesn't run it to check it." = "Jay huendesha config.so yako iliyokusanywa badala ya config.toml, na Mandara haiiendeshi ili kuikagua."
+
+"Jay settings stay in ~/.config/jay/config.toml" = "Mipangilio ya Jay hubaki katika ~/.config/jay/config.toml"
+
+"Jay settings stay in ~/.config/jay/config.toml. Mandara changes nothing there but Jay's colours, and only after you turn on Jay in App themes. It checks a private copy in a hidden Jay, without the programs it starts." = "Mipangilio ya Jay hubaki katika ~/.config/jay/config.toml. Hapo Mandara hubadilisha rangi za Jay pekee, na baada tu ya wewe kuwasha Jay katika “Mandhari ya programu”. Mandara hukagua nakala ya faragha ndani ya Jay iliyofichwa, bila programu inazoanzisha."
+
+"Jay shows a bar of its own. To see only Mandara's, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Jay huonyesha upau wake yenyewe. Ili kuona wa Mandara pekee, weka hii karibu na mwanzo wa ~/.config/jay/config.toml, kabla ya [section] ya kwanza:"
+
+"Jay turns displays off itself: set “idle” in ~/.config/jay/config.toml" = "Jay huzima skrini yenyewe: weka “idle” katika ~/.config/jay/config.toml"
+
+"Jay's rule for Mandara leaves out: {capabilities}" = "Kanuni ya Jay kwa Mandara inakosa: {capabilities}"
+
+"Lets scripts and plugins show their own" = "Huruhusu hati na programu-jalizi kuonyesha vyao"
+
+"Lets you add and order keyboard layouts, and set key repeat and Num Lock" = "Hukuruhusu kuongeza na kupanga mipangilio ya kibodi, na kuweka urudiaji wa vitufe na Num Lock"
+
+"Lets you arrange your screens and set resolution, scale and rotation, with an automatic undo" = "Hukuruhusu kupanga skrini na kuweka mwonekano, ukubwa na mzunguko, pamoja na kutendua kiotomatiki"
+
+"Lets you pick the app each kind of file and link opens in" = "Hukuruhusu kuchagua programu ya kufungua kila aina ya faili na kiungo"
+
+"Lists the people who use this computer, with their photos and last sign-in" = "Huorodhesha watu wanaotumia kompyuta hii, pamoja na picha zao na walivyoingia mara ya mwisho"
+
+"Lists what starts when you log in, and lets you add, pause and remove entries" = "Huorodhesha kinachoanza unapoingia, na hukuruhusu kuongeza, kusitisha na kuondoa vipengele"
+
+"Mandara can't add shortcuts on {target_name}. Add them in its own settings, and let them run a Mandara command such as “mandara msg launcher toggle”." = "Mandara haiwezi kuongeza njia za mkato katika {target_name}. Ziongeze katika mipangilio yake yenyewe, na uzifanye ziendeshe amri ya Mandara kama “mandara msg launcher toggle”."
+
+"Mandara can't ask Jay to reload its settings. Edit this binding in ~/.config/jay/config.toml." = "Mandara haiwezi kuiomba Jay ipakie upya mipangilio yake. Hariri njia hii ya mkato katika ~/.config/jay/config.toml."
+
+"Mandara can't run this update here ({command})" = "Mandara haiwezi kuendesha sasisho hili hapa ({command})"
+
+"Mandara can't update every pending source here" = "Mandara haiwezi kusasisha kila chanzo kinachosubiri hapa"
+
+"Next edge" = "Ukingo unaofuata"
+
+"No shortcut runs Mandara yet" = "Bado hakuna njia ya mkato inayoendesha Mandara"
+
+"Open Jay's control center" = "Fungua kituo cha udhibiti cha Jay"
+
+"Pick the displays each part of the shell appears on." = "Chagua vionyesho ambavyo kila sehemu ya shell itaonekana."
+
+"Pinnacle has no window animations" = "Pinnacle haina uhuishaji wa madirisha"
+
+"Pinnacle settings stay in your own config program in ~/.config/pinnacle" = "Mipangilio ya Pinnacle hubaki katika programu yako mwenyewe ya usanidi ndani ya ~/.config/pinnacle"
+
+"Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara." = "Mipangilio ya Pinnacle ni programu yako mwenyewe ya Rust au Lua ndani ya ~/.config/pinnacle. Mandara huonyesha na kubadilisha lebo zake kupitia soketi yake, huorodhesha njia zake za mkato, na haiandiki chochote hapo. Endesha “mandara setup --compositor pinnacle” upate mstari unaoanzisha Mandara."
+
+"Pinnacle's settings are your own program in ~/.config/pinnacle. Mandara reads which program pinnacle.toml starts, never runs it, and writes nothing there." = "Mipangilio ya Pinnacle ni programu yako mwenyewe ndani ya ~/.config/pinnacle. Mandara husoma ni programu gani pinnacle.toml huanzisha, haiiendeshi kamwe, na haiandiki chochote hapo."
+
+"Reads and changes accounts through the system's AccountsService; changes ask for your password" = "Husoma na kubadilisha akaunti kupitia AccountsService ya mfumo; mabadiliko huomba nywila yako"
+
+"Reads your keyboard's lock and backlight lights in /sys/class/leds, only while their pills are on" = "Husoma taa za vitufe vya kufunga na za mwangaza wa kibodi yako katika /sys/class/leds, wakati tu vidonge vyake vimewashwa"
+
+"Rest the pointer on a screen edge to open a shortcuts menu or the sidebar. Each shortcuts menu has its own items." = "Weka kielekezi kwenye ukingo wa skrini ili kufungua menyu ya njia za mkato au upau wa kando. Kila menyu ina vipengee vyake."
+
+"Right-clicking empty bar space opens the shortcuts menu" = "Kubofya kulia kwenye nafasi tupu ya upau hufungua menyu ya njia za mkato"
+
+"Run your own commands when things happen: lock, sleep, wallpaper, Wi-Fi, battery and more" = "Endesha amri zako mambo yanapotokea: kufunga, kulala, mandhari, Wi-Fi, betri na zaidi"
+
+"Runs the commands you add when their events happen, each with a time limit" = "Huendesha amri unazoongeza matukio yake yanapotokea, kila moja ikiwa na kikomo cha muda"
+
+"Saves arrangements as profiles and applies them when the same monitors connect" = "Huhifadhi mipangilio kama wasifu na kuitumia viwambo vilevile vinapounganishwa"
+
+"Set up your keyboard layouts, mouse and touchpad" = "Weka mipangilio ya kibodi, panya na kiguso"
+
+"Sets the speed, scrolling and taps of your mouse and touchpad" = "Huweka kasi, usogezaji na miguso ya panya na kiguso"
+
+"Shortcuts menu" = "Menyu ya njia za mkato"
+
+"Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”." = "Njia za mkato unazoipa Mandara katika Mipangilio ya Mfumo ya Plasma haziwezi kuorodheshwa hapa. Zitafute huko, na uongeze moja yenye amri ya Mandara kama “mandara msg launcher toggle”."
+
+"Show one window or all of them" = "Onyesha dirisha moja au yote"
+
+"Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes" = "Huonyesha kidonge kifupi sauti, mwangaza, mpangilio wa kibodi au kitufe cha kufunga kinapobadilika"
+
+"Shows and sets the brightness of external monitors" = "Huonyesha na kuweka mwangaza wa viwambo vya nje"
+
+"Split side by side" = "Gawanya kando kwa kando"
+
+"Split top and bottom" = "Gawanya juu na chini"
+
+"Switch the split direction" = "Badili mwelekeo wa mgawanyo"
+
+"Switch to console {n}" = "Nenda kwenye konsoli {n}"
+
+"Take over your volume and brightness keys: they work whether it's on or off" = "Kuchukua vitufe vyako vya sauti na mwangaza: vinafanya kazi kikiwa kimewashwa au kimezimwa"
+
+"The compositor reports no displays to arrange, as when it runs in a window of another desktop." = "Mtungaji hauripoti skrini za kupanga, kama unapoendeshwa ndani ya dirisha la eneo-kazi lingine."
+
+"The file begins with an invisible byte-order mark, so Jay misreads its first line. Save the file as UTF-8 without a byte-order mark." = "Faili huanza na alama ya mpangilio wa baiti isiyoonekana, kwa hiyo Jay husoma vibaya mstari wake wa kwanza. Hifadhi faili kama UTF-8 bila alama hiyo."
+
+"This clip is converted once with ffmpeg so your GPU can play it. Your wallpaper stays until it's ready." = "Klipu hii hubadilishwa mara moja kwa ffmpeg ili GPU iweze kuicheza. Mandhari hubaki hadi iwe tayari."
+
+"This config starts programs in a way Mandara can't leave out, so it wasn't checked." = "Usanidi huu huanzisha programu kwa njia ambayo Mandara haiwezi kuiacha, kwa hiyo haukukaguliwa."
+
+"To start Mandara with Jay, add this to the on-graphics-initialized list in ~/.config/jay/config.toml:" = "Ili kuanzisha Mandara pamoja na Jay, ongeza hii kwenye orodha ya on-graphics-initialized katika ~/.config/jay/config.toml:"
+
+"To start Mandara with Jay, set this near the top of ~/.config/jay/config.toml, before the first [section]:" = "Ili kuanzisha Mandara pamoja na Jay, weka hii karibu na mwanzo wa ~/.config/jay/config.toml, kabla ya [section] ya kwanza:"
+
+"To start Mandara with Pinnacle, add the line for your config's language at the end of its setup function, after the tags:" = "Ili kuanzisha Mandara pamoja na Pinnacle, ongeza mstari wa lugha ya usanidi wako mwishoni mwa kitendakazi chake cha kuandaa, baada ya lebo:"
+
+"Update in Mandara (all sources with updates, or one); never opens a terminal" = "Sasisha ndani ya Mandara (vyanzo vyote vilivyo na masasisho, au kimoja); haifungui kamwe terminali"
+
+"Use the shortcuts menu on right-click" = "Tumia menyu ya njia za mkato unapobofya kulia"
+
+"What a right-click opens when Bars → Right-click is Shortcuts menu. Turn rows off, reorder them, add a saved profile, or add a program." = "Kinachofunguliwa na mbofyo wa kulia wakati Pau → Mbofyo wa kulia ni Menyu ya njia za mkato. Zima safu, zipange upya, ongeza wasifu au programu."
+
+"Writes your keyboard, mouse and touchpad settings to Mandara's compositor drop-in" = "Huandika mipangilio ya kibodi, panya na kiguso kwenye faili-jalizi ya mtungaji ya Mandara"
+
+"You have no Jay config yet, and a new one replaces all of Jay's defaults. Run “jay config init” first, then this command again." = "Bado huna usanidi wa Jay, na faili mpya hubadilisha chaguo-msingi zote za Jay. Endesha kwanza “jay config init”, kisha amri hii tena."
+
+"Your shortcuts are in System Settings" = "Njia zako za mkato ziko katika Mipangilio ya Mfumo"
+
+"{name} needs converting before it can play. {fix}" = "{name} inahitaji kubadilishwa kabla ya kucheza. {fix}"
+
+"{plugin} has no panel. Run “mandara msg {command}” instead." = "{plugin} haina paneli. Badala yake endesha “mandara msg {command}”."
+
+"{speed} kn" = "{speed} kn"
+
+"{speed} m/s" = "{speed} m/s"
+
+"“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” lazima iorodheshe programu yako ya usanidi na hoja zake, kama [\"cargo\", \"run\"]."

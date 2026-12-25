@@ -249,6 +249,7 @@ mod tests {
     /// widget plugins (they draw nothing until a widget is placed, and the
     /// widgets people already have must keep showing).
     const ON_BY_DEFAULT: &[&str] = &[
+        "active-window",
         "audio",
         "automations",
         "bluetooth",

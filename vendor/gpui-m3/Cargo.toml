@@ -13,7 +13,7 @@ publish = false
 
 [dependencies]
 # The same GPUI the workspace uses, through [patch.crates-io].
-gpui = "0.2.2"
+gpui = { version = "0.2.2", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4"
 material-colors = "0.4"

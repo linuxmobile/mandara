@@ -6,8 +6,8 @@
 //! KWin (Plasma window and virtual-desktop Wayland protocols), Aqueous
 //! (per-output workspaces, acknowledged JSON state batches), labwc,
 //! COSMIC and Jay (the standard ext-workspace Wayland protocol, with Jay's
-//! own window tree where it allows it), DriftWM (canvas bookmarks, JSON
-//! socket) and Pinnacle (per-output tags, gRPC socket).
+//! own window tree where it allows it) and Pinnacle (per-output tags, gRPC
+//! socket).
 
 pub mod aqueous;
 pub mod backend;
