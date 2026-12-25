@@ -990,10 +990,10 @@ pub fn emit_outputs(target: Target, outputs: &[OutputConfig], hyprland_lua: bool
         Target::Hyprland if hyprland_lua => ("--", hyprland_lua_lines(outputs)),
         Target::Hyprland => ("#", hyprland_conf_lines(outputs)),
         Target::Umbriel => ("#", umbriel_tables(outputs)),
-        Target::Sway => ("#", sway_lines(outputs)),
+        Target::Sway | Target::Scroll => ("#", sway_lines(outputs)),
         // River has no output settings (outputs are set with
         // wlr-output-management tools; Studio → Displays applies them live).
-        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => {
+        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl => {
             ("#", String::new())
         }
     };
@@ -1047,9 +1047,9 @@ pub fn parse_output_rules(target: Target, text: &str) -> Vec<String> {
             Target::Niri => line.strip_prefix("output ").and_then(|r| r.trim().strip_prefix('"')).and_then(|r| r.split('"').next()).map(str::to_string),
             // Read whole-file above.
             Target::Umbriel => None,
-            Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => None,
+            Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl => None,
             // `output NAME …` / `output "NAME" …` (`*` means every output).
-            Target::Sway => line.strip_prefix("output").filter(|r| r.starts_with(char::is_whitespace)).and_then(|r| {
+            Target::Sway | Target::Scroll => line.strip_prefix("output").filter(|r| r.starts_with(char::is_whitespace)).and_then(|r| {
                 let r = r.trim_start();
                 let name = match r.strip_prefix('"') {
                     Some(q) => q.split('"').next()?,

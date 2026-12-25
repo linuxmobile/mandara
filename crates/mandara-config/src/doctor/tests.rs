@@ -104,7 +104,7 @@ fn root_of(target: Target, case: &str) -> String {
         Target::Mango => "conf",
         Target::Niri => "kdl",
         Target::Umbriel => "toml",
-        Target::Hyprland | Target::Sway | Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => "conf",
+        Target::Hyprland | Target::Sway | Target::Scroll | Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl => "conf",
     };
     format!("{}/{case}.{ext}", target.name().to_lowercase().replace("mangowm", "mango"))
 }
@@ -115,7 +115,7 @@ fn table(target: Target) -> &'static [(&'static str, &'static [Expect])] {
         Target::Niri => NIRI,
         Target::Umbriel => UMBRIEL,
         Target::Sway => SWAY,
-        Target::Hyprland | Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => &[],
+        Target::Hyprland | Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Scroll | Target::Dwl => &[],
     }
 }
 
@@ -501,14 +501,14 @@ fn parallel_checkers_have_distinct_private_runtime_directories() {
     assert!(paths.iter().all(|path| !path.exists()));
 }
 
-/// KWin, Aqueous, labwc, COSMIC, Jay and Pinnacle keep their settings in
+/// KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle and dwl keep their settings in
 /// files Mandara never writes: whatever a checker reports about them, no fix
 /// is offered and none is applied, even when the checker forgot to mark its
 /// finding read-only.
 #[test]
 fn no_fix_touches_a_compositor_that_keeps_its_own_settings() {
     let targets: Vec<Target> = Target::ALL.into_iter().filter(|target| target.self_configured()).collect();
-    assert_eq!(targets.len(), 6);
+    assert_eq!(targets.len(), 7);
     for target in targets {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("config");

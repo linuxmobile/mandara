@@ -36,6 +36,7 @@ pub mod state;
 pub mod theme;
 mod theme_backups;
 
+mod dwl;
 mod hyprland;
 mod jay;
 mod mango;
@@ -47,6 +48,7 @@ mod aqueous;
 mod labwc;
 mod cosmic;
 pub use cosmic::NOTE as COSMIC_NOTE;
+pub use dwl::NOTE as DWL_NOTE;
 pub use jay::NOTE as JAY_NOTE;
 pub use pinnacle::NOTE as PINNACLE_NOTE;
 pub use labwc::NOTE as LABWC_NOTE;
@@ -493,7 +495,9 @@ pub fn checker(target: Target) -> &'static dyn CompositorCheck {
         Target::Niri => &niri::Niri,
         Target::Hyprland => &hyprland::Hyprland,
         Target::Umbriel => &umbriel::Umbriel,
-        Target::Sway => &sway::Sway,
+        Target::Sway => &sway::Sway(Target::Sway),
+        Target::Scroll => &sway::Sway(Target::Scroll),
+        Target::Dwl => &dwl::Dwl,
         Target::River => &river::River,
         Target::KWin => &kwin::KWin,
         Target::Aqueous => &aqueous::Aqueous,
@@ -1012,7 +1016,7 @@ pub fn explain(d: &Diagnostic, target: Target, version: Option<&str>) -> String 
         DiagKind::BindConflict => tf("This key combination is bound more than once; {compositor} uses only one of the binds.", &[("compositor", &compositor)]),
         DiagKind::MissingInclude => tf("This line includes a file that isn't there, so {compositor} can't load it.", &[("compositor", &compositor)]),
         // Mandara's own findings (River has no checker) explain themselves.
-        DiagKind::Other if matches!(target, Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle) => d.message.clone(),
+        DiagKind::Other if matches!(target, Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl) => d.message.clone(),
         DiagKind::Other => tf("{compositor} reported a problem here.", &[("compositor", &compositor)]),
     }
 }

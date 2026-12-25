@@ -193,7 +193,7 @@ fn programs_in(command: &str) -> Vec<String> {
 fn autostart_command(target: Target, line: &str) -> Option<String> {
     let t = line.trim();
     match target {
-        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => None,
+        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl => None,
         // MangoWM's keyword is `exec_once`; `exec-once` is kept for older configs.
         Target::Mango => ["exec_once=", "exec-once=", "exec="].iter().find_map(|p| t.strip_prefix(p)).map(str::to_string),
         Target::Hyprland => {
@@ -220,14 +220,19 @@ fn autostart_command(target: Target, line: &str) -> Option<String> {
         }
         // `exec [--no-startup-id] cmd` (start-up) and `exec_always cmd`
         // (every reload).
-        Target::Sway => ["exec ", "exec_always "].iter().find_map(|p| t.strip_prefix(p)).map(|r| r.trim_start().trim_start_matches("--no-startup-id").trim().to_string()),
+        Target::Sway | Target::Scroll => ["exec ", "exec_always "].iter().find_map(|p| t.strip_prefix(p)).map(|r| r.trim_start().trim_start_matches("--no-startup-id").trim().to_string()),
     }
 }
 
-/// What a Sway config starts without an `exec` line: a `bar { … }` block
-/// runs swaybar (or its `swaybar_command`) and `output … bg …` runs swaybg.
+/// What a Sway or scroll config starts without an `exec` line: a `bar { … }`
+/// block runs swaybar or scrollbar (or its `swaybar_command`,
+/// `scrollbar_command`) and `output … bg …` runs swaybg.
 /// `(first line, last line, program, role)`, 0-based.
-fn sway_builtin_autostarts(lines: &[&str]) -> Vec<(usize, usize, String, Role)> {
+fn sway_builtin_autostarts(target: Target, lines: &[&str]) -> Vec<(usize, usize, String, Role)> {
+    let (bar, command) = match target {
+        Target::Scroll => ("scrollbar", "scrollbar_command"),
+        _ => ("swaybar", "swaybar_command"),
+    };
     let mut out = Vec::new();
     let mut i = 0;
     while i < lines.len() {
@@ -240,12 +245,12 @@ fn sway_builtin_autostarts(lines: &[&str]) -> Vec<(usize, usize, String, Role)> 
         if first == "bar" && t.ends_with('{') {
             let mut depth = 0i32;
             let mut end = i;
-            let mut program = "swaybar".to_string();
+            let mut program = bar.to_string();
             for (j, l) in lines.iter().enumerate().skip(i) {
                 let l = l.trim();
                 if !is_comment(Target::Sway, l) {
                     depth += l.matches('{').count() as i32 - l.matches('}').count() as i32;
-                    if let Some(cmd) = l.strip_prefix("swaybar_command") {
+                    if let Some(cmd) = l.strip_prefix(command) {
                         program = programs_in(cmd).into_iter().next().unwrap_or(program);
                     }
                 }
@@ -494,7 +499,7 @@ pub fn file_binds(target: Target, text: &str) -> Vec<(usize, usize, String)> {
 fn file_binds_after(target: Target, earlier: &str, text: &str) -> Vec<(usize, usize, String)> {
     match target {
         Target::Niri => niri_binds(text),
-        Target::Sway if !earlier.is_empty() => {
+        Target::Sway | Target::Scroll if !earlier.is_empty() => {
             let offset = earlier.lines().count();
             file_binds_after(target, "", &format!("{earlier}{text}")).into_iter().filter(|(i, ..)| *i >= offset).map(|(i, j, c)| (i - offset, j - offset, c)).collect()
         }
@@ -507,7 +512,7 @@ fn file_binds_after(target: Target, earlier: &str, text: &str) -> Vec<(usize, us
 
 /// A file's Sway `set $var …` lines, for the files read after it.
 fn sway_sets(target: Target, text: &str) -> String {
-    if target != Target::Sway {
+    if !target.speaks_sway() {
         return String::new();
     }
     text.lines().filter(|l| l.trim_start().starts_with("set ")).map(|l| format!("{}\n", l.trim())).collect()
@@ -538,7 +543,7 @@ fn hypr_vars(target: Target, lines: &[&str]) -> Vec<(String, String)> {
         Target::Hyprland => lines.iter().filter_map(|l| l.trim().strip_prefix('$')?.split_once('=').map(|(n, val)| (format!("${}", n.trim()), val.trim().to_string()))).collect(),
         // Sway: `set $name value`; a later `set` of the same name replaces
         // the earlier one.
-        Target::Sway => lines.iter().filter_map(|l| l.trim().strip_prefix("set ")?.trim().split_once(char::is_whitespace).filter(|(n, _)| n.starts_with('$')).map(|(n, val)| (n.to_string(), val.trim().to_string()))).collect(),
+        Target::Sway | Target::Scroll => lines.iter().filter_map(|l| l.trim().strip_prefix("set ")?.trim().split_once(char::is_whitespace).filter(|(n, _)| n.starts_with('$')).map(|(n, val)| (n.to_string(), val.trim().to_string()))).collect(),
         _ => return Vec::new(),
     };
     let mut v = Vec::new();
@@ -558,7 +563,7 @@ pub fn binds_in(target: Target, file: &Path, text: &str) -> Vec<UserBind> {
 /// [`binds_in`] for a file read after `earlier` (see [`file_binds_after`]).
 fn binds_in_after(target: Target, file: &Path, text: &str, earlier: &str) -> Vec<UserBind> {
     let lines: Vec<&str> = text.lines().collect();
-    if target == Target::Sway {
+    if target.speaks_sway() {
         let offset = earlier.lines().count();
         return crate::compositor::sway_binds(&format!("{earlier}{text}"))
             .into_iter()
@@ -594,10 +599,10 @@ pub fn user_binds(target: Target, cfg: &CompositorConfig) -> std::collections::B
     let mut map = std::collections::BTreeMap::new();
     let mut earlier = String::new();
     let files = config_files(target);
-    if target == Target::Sway {
+    if target.speaks_sway() {
         map.extend(sway_user_binds(&files).into_iter().map(|bind| (bind.chord.clone(), bind)));
     }
-    for file in files.into_iter().filter(|_| target != Target::Sway) {
+    for file in files.into_iter().filter(|_| !target.speaks_sway()) {
         let Ok(text) = std::fs::read_to_string(&file) else { continue };
         for b in binds_in_after(target, &file, &text, &earlier) {
             map.insert(b.chord.clone(), b);
@@ -620,7 +625,7 @@ pub fn scan(target: Target, cfg: &CompositorConfig) -> Vec<Conflict> {
 }
 
 pub fn scan_files(target: Target, cfg: &CompositorConfig, files: &[PathBuf]) -> Vec<Conflict> {
-    let sway = if target == Target::Sway { sway_user_binds(files) } else { Vec::new() };
+    let sway = if target.speaks_sway() { sway_user_binds(files) } else { Vec::new() };
     let ours = mandara_chords(target, cfg);
     let mut out = Vec::new();
     let mut earlier = String::new();
@@ -628,7 +633,7 @@ pub fn scan_files(target: Target, cfg: &CompositorConfig, files: &[PathBuf]) -> 
         let Ok(text) = std::fs::read_to_string(file) else { continue };
         let lines: Vec<&str> = text.lines().collect();
         // Keybinds.
-        let binds = if target == Target::Sway { sway.iter().filter(|b| b.file == *file).cloned().collect() } else { binds_in_after(target, file, &text, &earlier) };
+        let binds = if target.speaks_sway() { sway.iter().filter(|b| b.file == *file).cloned().collect() } else { binds_in_after(target, file, &text, &earlier) };
         earlier.push_str(&sway_sets(target, &text));
         for bind in binds {
             let start = bind.line - 1;
@@ -650,8 +655,8 @@ pub fn scan_files(target: Target, cfg: &CompositorConfig, files: &[PathBuf]) -> 
         } else {
             lines.iter().enumerate().filter(|(_, l)| !is_comment(target, l)).filter_map(|(i, l)| autostart_command(target, l).map(|cmd| (i, cmd))).collect()
         };
-        if target == Target::Sway {
-            for (start, end, program, role) in sway_builtin_autostarts(&lines) {
+        if target.speaks_sway() {
+            for (start, end, program, role) in sway_builtin_autostarts(target, &lines) {
                 out.push(Conflict { file: file.clone(), lines: (start..=end).collect(), text: lines[start].trim().to_string(), kind: Kind::Autostart { program, role } });
             }
         }
@@ -881,18 +886,16 @@ pub fn validate_file(target: Target, config: &Path) -> Validation {
         Target::Hyprland => ("Hyprland", vec!["--verify-config".into(), "-c".into(), config.display().to_string()]),
         // Exits non-zero when it finds a problem (and works without a
         // running compositor).
-        Target::Umbriel => ("umbriel", vec!["config".into(), "validate".into(), "-c".into(), config.display().to_string()]),
-        Target::Sway => ("sway", vec!["--validate".into(), "--config".into(), config.display().to_string()]),
+        Target::Sway | Target::Scroll => (target.id(), vec!["--validate".into(), "--config".into(), config.display().to_string()]),
         // River has no config checker (its config is a program).
-        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle => return Validation::Unchecked,
+        Target::River | Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl => return Validation::Unchecked,
     };
     // Every checker through the doctor's runner: its own private runtime dir,
     // no display, a time limit. A checker that can't be started or doesn't
     // finish in time leaves the config unchecked rather than hanging the
     // caller (Sway also builds a headless backend before it reads the config,
     // and must not be checked against the running session).
-    let argv: Vec<std::ffi::OsString> = std::iter::once(tool.into()).chain(args.iter().map(Into::into)).collect();
-    let (success, report) = match crate::doctor::run_isolated(&argv, if target == Target::Sway { crate::doctor::SWAY_CHECK_ENV } else { &[] }) {
+    let (success, report) = match crate::doctor::run_isolated(&argv, if target.speaks_sway() { crate::doctor::SWAY_CHECK_ENV } else { &[] }) {
         Some(out) => (out.success, format!("{}{}", out.stdout, out.stderr)),
         None => return Validation::Unchecked,
     };
@@ -902,7 +905,7 @@ pub fn validate_file(target: Target, config: &Path) -> Validation {
         // Sway exits 0 when the error is in an included file; only the
         // level's place counts (a config line echoed in an `[INFO]` line
         // may say `[ERROR]` itself).
-        Target::Sway => !success || crate::doctor::sway_has_error(&report),
+        Target::Sway | Target::Scroll => !success || crate::doctor::sway_has_error(&report),
         _ => !success,
     };
     if failed { Validation::Invalid { tool, report: report.trim().to_string() } } else { Validation::Valid { tool } }
