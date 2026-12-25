@@ -93,7 +93,8 @@ fn search_hits(query: &str) -> HashMap<Section, usize> {
     for &i in registry::search(query).iter() {
         *hits.entry(all[usize::from(i)].section).or_default() += 1;
     }
-    for (_, section) in super::form::matching_pages(&query.trim().to_lowercase()) {
+    let found = super::form::found(query);
+    for &(_, section) in &found.pages {
         hits.entry(section).or_insert(1);
     }
     hits

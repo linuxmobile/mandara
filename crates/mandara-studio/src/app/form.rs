@@ -4,6 +4,7 @@
 //! QR code.
 
 use mandara_ui::bidi::Bidi as _;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -191,7 +192,7 @@ impl WhenDark for gpui::Div {
 
 /// `(icon, section)` of every page whose title or topics match `q`
 /// (lowercase).
-pub(super) fn matching_pages(q: &str) -> Vec<(&'static str, crate::registry::Section)> {
+fn matching_pages(q: &str) -> Vec<(&'static str, crate::registry::Section)> {
     mandara_ui::overlays::STUDIO_SECTIONS
         .iter()
         .filter(|(_, title, _, keywords)| title.to_lowercase().contains(q) || mandara_i18n::tr(title).to_lowercase().contains(q) || keywords.split_whitespace().any(|k| k.starts_with(q)) || keywords.contains(q))
@@ -199,19 +200,40 @@ pub(super) fn matching_pages(q: &str) -> Vec<(&'static str, crate::registry::Sec
         .collect()
 }
 
+/// What a search finds besides settings.
+#[derive(Default)]
+pub(super) struct Found {
+    /// See [`matching_pages`].
+    pub pages: Vec<(&'static str, crate::registry::Section)>,
+}
+
+/// The pages `query` finds. The sidebar and the page ask for the same
+/// ones with every frame, so the last answer is kept, by query and language.
+pub(super) fn found(query: &str) -> Rc<Found> {
+    thread_local! {
+        static LAST: RefCell<(String, Option<mandara_i18n::Lang>, Rc<Found>)> = RefCell::default();
+    }
+    LAST.with_borrow_mut(|(asked, lang, found)| {
+        let now = mandara_i18n::language();
+        if asked != query || *lang != Some(now) {
+            let q = query.trim().to_lowercase();
+            *found = Rc::new(if q.is_empty() { Found::default() } else { Found { pages: matching_pages(&q) } });
+            *lang = Some(now);
+            query.clone_into(asked);
+        }
+        found.clone()
+    })
+}
+
 /// Pages matched by a search: their title (English or translated) or the
 /// topics they cover (the launcher's keywords), as chips that open them.
 pub(super) fn page_matches(query: &str, p: &MandaraPalette, cx: &mut Context<StudioView>) -> Option<AnyElement> {
     use gpui::{ClickEvent, InteractiveElement as _, SharedString, StatefulInteractiveElement as _};
-    let q = query.trim().to_lowercase();
-    if q.is_empty() {
+    let found = found(query);
+    if found.pages.is_empty() {
         return None;
     }
-    let hits = matching_pages(&q);
-    if hits.is_empty() {
-        return None;
-    }
-    let chips = hits.into_iter().map(|(icon_name, section)| {
+    let chips = found.pages.iter().map(|&(icon_name, section)| {
         div()
             .id(SharedString::from(format!("page-hit-{}", section.title())))
             .h(px(DIM_36_PX))
@@ -255,6 +277,14 @@ mod tests {
         assert!(pages("autostart").contains(&Section::Applications));
         assert!(pages("undo").contains(&Section::Profiles));
         assert!(pages("zzzz-nothing").is_empty());
+    }
+
+    #[test]
+    fn a_search_goes_through_the_words_once() {
+        let first = super::found(" Network ");
+        assert!(!first.pages.is_empty());
+        assert!(std::rc::Rc::ptr_eq(&first, &super::found(" Network ")));
+        assert!(super::found("  ").pages.is_empty());
     }
 
     #[test]
