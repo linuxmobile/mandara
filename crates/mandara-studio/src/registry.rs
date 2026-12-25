@@ -640,6 +640,9 @@ pub fn in_section(section: Section) -> impl Iterator<Item = &'static Setting> {
 /// Motion's accessibility switches: they never wait behind the plugin.
 pub const MOTION_ACCESSIBILITY: [&str; 3] = ["/motion/follow_system", "/motion/intensity", "/motion/reduce_motion"];
 
+/// The bar clock's date switch stays with the bar clock, not Date & time.
+const BAR_SHOW_DATE: &str = "/datetime/bar_show_date";
+
 /// The plugin a setting belongs to: its rows show only while that plugin
 /// is on (Wallhaven's search options, the cursor settings, the pills).
 pub fn required_plugin(path: &str) -> Option<&'static str> {

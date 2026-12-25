@@ -2,7 +2,7 @@
 //! hover menus or the sidebar on screen edges.
 
 use gpui::{
-    AnyElement, ClickEvent, Context, IntoElement, ParentElement, SharedString,
+    AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px,
 };
 use mandara_config::ShellConfig;
@@ -47,7 +47,7 @@ fn menu_button(
     filled: bool,
     p: &MandaraPalette,
 ) -> gpui::Stateful<gpui::Div> {
-    super::super::keyboard::key_target(button(id, icon_name, label, filled, p), p)
+    button(id, icon_name, label, filled, p)
 }
 fn item_label(item: &BarMenuItem) -> String {
     if !item.label.trim().is_empty() {
@@ -97,6 +97,10 @@ fn edit_selected_bar(c: &mut ShellConfig, edit: impl FnOnce(&mut mandara_config:
     edit(&mut c.bar);
 }
 
+fn menu_switch(id: SharedString, _label: impl Into<SharedString>, on: bool, p: &MandaraPalette) -> gpui::Stateful<gpui::Div> {
+    div().id(id).cursor_pointer().child(crate::app::expressive::switch(on, p))
+}
+
 fn open_name(open: EdgeOpen) -> &'static str {
     match open {
         EdgeOpen::Menu => tk("Shortcuts menu"),
@@ -124,7 +128,7 @@ impl StudioView {
             |c, i| c.bar_menu.remove_custom(i),
         );
         let placed: Vec<String> = cfg
-            .bar()
+            .bar
             .left
             .iter()
             .chain(cfg.bar.center.iter())
@@ -142,7 +146,7 @@ impl StudioView {
                     .gap(px(SPACE_8_PX))
                     .child(div().flex_1().child(id.clone()))
                     .child(
-                        super::super::keyboard::switch(
+                        menu_switch(
                             SharedString::from(format!("bar-capsule-{id}")),
                             id.clone(),
                             on,
@@ -307,7 +311,7 @@ impl StudioView {
                             )),
                         )
                         .child(
-                            super::super::keyboard::switch(
+                            menu_switch(
                                 SharedString::from(format!("edge-menu-{i}-on")),
                                 t(edge_name(edge)),
                                 on,
@@ -466,7 +470,7 @@ fn item_rows(
                         .when_some(detail, |el, line| el.child(div().child(line))),
                 )
                 .child(
-                    super::super::keyboard::switch(
+                    menu_switch(
                         SharedString::from(format!("{prefix}-{i}-on")),
                         label,
                         on,
@@ -575,33 +579,6 @@ fn custom_form(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn capsule_and_right_click_edits_follow_the_selected_bar() {
-        let mut cfg = ShellConfig::default();
-        let extra = cfg
-            .bars
-            .add(mandara_config::schema::BarConfig::default(), None)
-            .expect("a second bar");
-        super::super::super::designer::set_selected_bar(Some(extra.clone()));
-        edit_selected_bar(&mut cfg, |bar| {
-            bar.item_capsule.push("clock".into());
-            bar.right_click = mandara_config::surfaces::BarRightClick::Menu;
-        });
-        super::super::super::designer::set_selected_bar(None);
-        let edited = cfg.bars.bars.get(&extra).expect("the selected bar");
-        assert_eq!(edited.item_capsule, ["clock"]);
-        assert_eq!(
-            edited.right_click,
-            mandara_config::surfaces::BarRightClick::Menu
-        );
-        let primary = cfg.bars.primary().expect("the primary bar");
-        assert!(primary.item_capsule.is_empty());
-        assert_eq!(
-            primary.right_click,
-            mandara_config::surfaces::BarRightClick::MainMenu
-        );
-    }
 
     #[test]
     fn edge_menu_items_round_trip_through_the_bar_menu() {

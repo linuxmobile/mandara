@@ -63,6 +63,8 @@ pub struct Tracker {
     pub building: String,
     /// AUR: the first package that didn't build.
     pub failed_package: Option<String>,
+    /// Cargo: packages whose install output reported a built target.
+    pub cargo_done: std::collections::BTreeSet<String>,
 }
 
 impl Tracker {
@@ -75,6 +77,9 @@ impl Tracker {
         self.planned = false;
         self.self_update_needed = false;
         self.current.clear();
+        if kind == StepKind::Cargo {
+            self.cargo_done.clear();
+        }
         match kind {
             // Each of these steps prints its own transaction plan.
             StepKind::Download => {

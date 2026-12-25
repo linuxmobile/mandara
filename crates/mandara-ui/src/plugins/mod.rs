@@ -65,7 +65,6 @@ pub mod workspaces;
 pub mod equalizer;
 pub mod radio;
 pub mod extras;
-pub mod date_time;
 pub mod maintenance;
 pub mod motion;
 pub mod performance;

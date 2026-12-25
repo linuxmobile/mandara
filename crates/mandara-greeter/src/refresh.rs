@@ -204,7 +204,7 @@ fn tail(out: &std::process::Output) -> String {
 /// `retry` asks even when the stamp is taken.
 pub fn elevate(version: &str, retry: bool) -> Outcome {
     elevate_with(&stamp(version), version, retry, || {
-        let (program, argv) = elevation(mandara_config::admin::current_copy_exe(mandara_config::admin::RootCopy::Shell), refresh_argv()).map_err(|e| format!("could not prepare the admin helper: {e}"))?;
+        let (program, argv) = elevation(mandara_config::admin::current_admin_exe(), refresh_argv()).map_err(|e| format!("could not prepare the admin helper: {e}"))?;
         let out = Command::new(program).args(argv).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
         match out.status.code() {
             Some(0) => Ok(Ran::Refreshed),

@@ -1164,6 +1164,7 @@ impl ShellView {
             }
             mandara_config::surfaces::BarRightClick::Menu => {
                 let (_, out_h) = crate::plugins::dock::output_size(&self.monitor, cx);
+                let position = self.metrics.position;
                 let dy = if position == BarPosition::Bottom {
                     out_h - self.surface.1
                 } else {
@@ -2592,8 +2593,7 @@ impl Render for ShellView {
                             let (index, count) = crate::bar::items::capsule_run(&on, pos)?;
                             r.map(|r| crate::bar::items::tile(&item_look, r, index, count))
                         })
-                    })
-                    .collect()
+                        .collect()
             } else {
                 smallvec::SmallVec::new()
             };
@@ -3284,7 +3284,7 @@ impl Render for ShellView {
                                 && !this.shell.read(cx).sidebar_open
                                 && !crate::state::config(cx).read(cx).get().sidebar.pinned()
                             {
-                                this.schedule_sidebar_leave(window, cx);
+                                this.schedule_sidebar_leave(cx);
                             }
                         }
                     }))

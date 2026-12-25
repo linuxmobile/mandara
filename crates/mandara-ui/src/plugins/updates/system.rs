@@ -399,23 +399,6 @@ fn failure_title(kind: FailureKind) -> &'static str {
     }
 }
 
-fn phase_icon(phase: Phase) -> &'static str {
-    match phase {
-        Phase::Authorizing => "key",
-        Phase::Refreshing => "refresh",
-        Phase::Downloading => "download",
-        Phase::Verifying => "shield",
-        Phase::Installing | Phase::Preparing => "package",
-        Phase::Hooks => "workflow",
-        Phase::Building => "box",
-        Phase::Activating => "zap",
-        Phase::Cleaning => "trash",
-        Phase::Flatpak => "box",
-        Phase::AurBuild => "box",
-        Phase::Cargo => "package",
-        Phase::Finished => "check",
-    }
-}
 
 /// A glyph on its tonal seat (the job, setup and comparison cards).
 fn disc(icon_name: &'static str, tint: Color, palette: &MandaraPalette) -> AnyElement {
@@ -717,21 +700,27 @@ fn running_strip(
     let held = matches!(s.request, Request::Cargo { .. }).then(|| m.borrow().held_restart.clone()).flatten();
     if let Some(reason) = held {
         let warn = readable(palette.warning_amber, palette);
-        below.push((
-            div()
-                .h(px(BANNER_H))
-                .flex_none()
-                .px(px(BANNER_PAD_X_PX))
-                .rounded(px(crate::style::radius(super::PKG_BLOCK_RADIUS)))
-                .bg(warn.with_alpha(alpha(TINT_FILL, palette)).hsla())
-                .row()
-                .items_center()
-                .gap(px(INLINE_GAP_PX))
-                .child(icon("refresh", SMALL_ICON_PX, warn))
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::SEMIBOLD).child(tf("Restart to finish: {reason}", &[("reason", &reason)]))),
-            ),
-            BANNER_H,
-        ));
+        let banner = div()
+            .h(px(BANNER_H))
+            .flex_none()
+            .px(px(BANNER_PAD_X_PX))
+            .rounded(px(crate::style::radius(super::PKG_BLOCK_RADIUS)))
+            .bg(warn.with_alpha(alpha(TINT_FILL, palette)).hsla())
+            .row()
+            .items_center()
+            .gap(px(INLINE_GAP_PX))
+            .child(icon("refresh", SMALL_ICON_PX, warn))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(text::BODY_S))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tf("Restart to finish: {reason}", &[("reason", &reason)])),
+            )
+            .into_any_element();
+        below.push((banner, BANNER_H));
     }
     if log_open {
         below.push((log_box(m, palette, cx), LOG_H));

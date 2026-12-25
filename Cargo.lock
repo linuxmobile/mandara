@@ -4616,6 +4616,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "smallvec",
+ "swash",
  "syn 2.0.119",
  "tempfile",
  "tiny-skia",

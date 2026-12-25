@@ -2212,7 +2212,7 @@ impl Render for StudioView {
                 Section::Maintenance => self.maintenance(&p, cx),
                 Section::LoginScreen | Section::LockScreen => self.auth_page(&cfg, &p, window, cx),
                 Section::Users if !is_on(mandara_ui::plugins::users::ID, cx) => {
-                    users_page::release_users(cx);
+                    self.release_users(cx);
                     self.plugin_gate(mandara_ui::plugins::users::ID, &USERS_GATE, &p, window, cx)
                 }
                 Section::Users => users_page::element(cx),

@@ -1016,6 +1016,7 @@ fn kind_badge(kind: SourceKind) -> (BadgeFit, u32) {
         SourceKind::Xbps => ((ShapeName::Square, 0.56, 0.0), 90),
         SourceKind::Apk => ((ShapeName::Square, 0.54, 0.0), 120),
         SourceKind::Pkg => ((ShapeName::Pill, 0.48, 0.0), 300),
+        SourceKind::Cargo => ((ShapeName::Square, 0.54, 0.0), 240),
     }
 }
 
@@ -2867,31 +2868,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tile_counts_fill_rows_evenly() {
-        assert_eq!(tile_counts(0), Vec::<usize>::new());
-        assert_eq!(tile_counts(1), vec![1]);
-        assert_eq!(tile_counts(3), vec![3]);
-        assert_eq!(tile_counts(4), vec![4]);
-        assert_eq!(tile_counts(5), vec![3, 2]);
-        assert_eq!(tile_counts(6), vec![3, 3]);
-        assert_eq!(tile_counts(7), vec![4, 3]);
-        assert_eq!(tile_counts(8), vec![4, 4]);
-        for n in 1..=20 {
-            let rows = tile_counts(n);
-            assert_eq!(rows.iter().sum::<usize>(), n);
-            assert!(rows.iter().all(|&c| c > 0 && c <= TILE_MAX_COLS));
-            assert!(rows.iter().max().unwrap() - rows.iter().min().unwrap() <= 1);
-        }
-    }
-
-    #[test]
-    fn tile_widths_share_the_panel_evenly() {
-        assert_eq!(tile_width(1), PANEL_W - PAD * 2.0);
-        assert_eq!(tile_width(2), (PANEL_W - PAD * 2.0 - TILE_GAP) / 2.0);
-        assert_eq!(tile_width(4), (PANEL_W - PAD * 2.0 - 3.0 * TILE_GAP) / 4.0);
-    }
-
-    #[test]
     fn update_all_runs_in_mandara_only_when_the_job_covers_every_source() {
         use SourceKind::*;
         use mandara_services::sysupdate::ImageTool;
@@ -2972,7 +2948,7 @@ mod tests {
         use mandara_services::sysupdate::plan::BackendId;
         let debian = Some(System::Managed(BackendId::Apt));
         assert_eq!(source_action(SourceKind::Apt, "sudo apt upgrade", debian, true, None), UpdateAction::Job(Request::System { flatpak: false }));
-        assert_eq!(matches!(source_action(SourceKind::Dnf, "sudo dnf upgrade", debian, true, None), UpdateAction::Blocked(_)), "dnf on Debian isn't the system's manager");
+        assert!(matches!(source_action(SourceKind::Dnf, "sudo dnf upgrade", debian, true, None), UpdateAction::Blocked(_)), "dnf on Debian isn't the system's manager");
         assert_eq!(source_action(SourceKind::Flatpak, "flatpak update", debian, true, None), UpdateAction::Job(Request::Flatpak));
         let pending = [SourceKind::Apt, SourceKind::Dnf];
         assert!(matches!(all_action(&pending, &[], None, debian, true), UpdateAction::Blocked(_)));

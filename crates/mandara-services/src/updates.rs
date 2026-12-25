@@ -1157,28 +1157,6 @@ fn installed_bins(installed: &[InstalledCrate], name: &str) -> Option<Vec<String
     Some(records.flat_map(|item| item.options.bins.iter().cloned()).collect())
 }
 
-/// Whether a crate is still recorded as installed: a cached report or a
-/// long-running check must not recreate a tool its owner removed.
-pub fn cargo_installed(name: &str) -> Result<bool, String> {
-    let Some(path) = crates2_path() else {
-        return Ok(None);
-    };
-    let text = std::fs::read_to_string(&path).map_err(|e| {
-        tf(
-            "Could not read the cargo install list: {error}",
-            &[("error", &e)],
-        )
-    })?;
-    let installed = parse_crates2_inner(&text, None)?;
-    Ok(installed_bins(&installed, name))
-}
-
-fn installed_bins(installed: &[InstalledCrate], name: &str) -> Option<Vec<String>> {
-    let mut records = installed.iter().filter(|item| item.name == name).peekable();
-    records.peek()?;
-    Some(records.flat_map(|item| item.options.bins.iter().cloned()).collect())
-}
-
 /// A target of a cargo update: the crate name and its recorded options.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CargoTarget {

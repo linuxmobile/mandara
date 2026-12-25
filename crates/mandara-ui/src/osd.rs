@@ -37,7 +37,7 @@ use std::time::{Duration, Instant};
 use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer};
 use gpui::{App, AppContext as _, Context, Div, Entity, FontWeight, Global, IntoElement, ParentElement, PathBuilder, Render, SharedString, Styled, Window, WindowHandle, canvas, div, point, prelude::FluentBuilder as _, px};
 use mandara_config::{OsdPosition, PluginsConfig, ShellConfig};
-use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringConfig, SpringValue, SurfaceRole, ToGpui, oklab_gradient};
+use mandara_core::{FrameClock, InputMaskRegistry, LayerSurfaceSpec, SpringValue, SurfaceRole, ToGpui};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PluginInstance, PluginManifest, PluginRegistry};
 use mandara_services::AudioState;
