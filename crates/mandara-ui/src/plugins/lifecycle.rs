@@ -148,19 +148,20 @@ fn sync(cx: &mut App) {
     } else {
         super::keystroke::stop(cx);
     }
+    let services_started = crate::hub::try_hub(cx).is_some();
     if !is_on(crate::osd::ID, cx) {
         crate::osd::stop(cx);
-    } else {
+    } else if services_started {
         crate::osd::resume(cx);
     }
     if !is_on(crate::powerctl::hooks::ID, cx) {
         crate::powerctl::hooks::stop(cx);
-    } else {
+    } else if services_started {
         crate::powerctl::hooks::resume(cx);
     }
     if !is_on(super::displays::ID, cx) {
         super::displays::stop(cx);
-    } else {
+    } else if services_started {
         super::displays::ensure_hotplug(cx);
     }
     if !is_on(super::soundscapes::ID, cx) {
@@ -307,6 +308,25 @@ mod tests {
             assert!(!r.is_enabled(id, &c.plugins), "{id} must be off in a fresh config");
             assert!(c.plugin_places(id).is_empty(), "{id} must not be in the default layout");
         }
+    }
+
+    /// Startup runs the plugin switch sync before the hub is installed; the
+    /// on-screen displays and automations must not ask for it yet.
+    #[test]
+    fn plugin_switches_initialize_before_the_hub_is_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = mandara_config::ConfigStore::open(dir.path().join("config.toml")).unwrap();
+        gpui_platform::headless().run(move |cx| {
+            crate::state::init_state(store, cx);
+            let mut registry = PluginRegistry::default();
+            crate::plugins::register_builtin(&mut registry);
+            cx.set_global(registry);
+            cx.spawn(async move |cx| {
+                cx.update(super::init);
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+        });
     }
 
     #[test]

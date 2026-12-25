@@ -710,7 +710,8 @@ pub(crate) fn stop(cx: &mut App) {
 /// Starts the triggers again after [`stop`] when the plugin is on (a
 /// restart from Studio).
 pub(crate) fn resume(cx: &mut App) {
-    follow(&crate::hub::hub(cx), cx);
+    let Some(hub) = crate::hub::try_hub(cx) else { return };
+    follow(&hub, cx);
 }
 
 /// Audio and keyboard layout, from the hub. The present state is the

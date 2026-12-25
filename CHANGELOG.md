@@ -591,6 +591,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Startup after plugin switches run early.** The plugin lifecycle sync no longer asks for the hub before it is installed, so On-screen displays and Automations do not crash startup while their services start up.
 - Fixed weather wind units on the desktop widget and condition lookup across languages, readable repeat counts in dark mode, disk figures beside long names, text clamping and line-wrapper panics while fonts change, streamed image/lighting, video and wallpaper decoding fixes, display profile/undo handling, and several test-suite and build fixes across services, doctor, and Studio.
 - The lock screen, panels, launcher, desktop widgets and Studio received the upstream text and layout fixes, including ellipses on clamped text, keeping a text whole when it fits, and keybind descriptions for Jay and Pinnacle.
 - **Translator takes the keyboard when it opens.** Opening the translator panel now puts focus straight in its text box, even when the panel surface or the launcher held focus before, and the box takes it back when the language picker closes without stealing it while you type.

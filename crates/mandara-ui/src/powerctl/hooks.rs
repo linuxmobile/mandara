@@ -125,7 +125,9 @@ pub(crate) fn stop(cx: &mut App) {
 /// Starts again after [`stop`] when the plugin is on (a restart from
 /// Studio).
 pub(crate) fn resume(cx: &mut App) {
-    follow(cx);
+    if crate::hub::try_hub(cx).is_some() {
+        follow(cx);
+    }
 }
 
 /// The palette (any source: preset, wallpaper colors, adjustments), from
