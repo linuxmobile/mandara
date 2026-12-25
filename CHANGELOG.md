@@ -587,6 +587,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Fixed
 
+- **Notification popups have one background.** A free popup no longer paints the bar's frame colour behind its card, which showed as a second, paler edge around the corners; its clip and shadow now follow the card's own radius.
 - **Fetch opens from the launcher.** The Fetch entry in the launcher now opens the poster window; it used to ask for a panel Fetch does not have, so clicking it did nothing.
 - **The screenshot toolbar steps aside while you select over it.** While a drag's selection covers the toolbar, it hides so the area you're choosing stays visible, and it comes back when you let go.
 - **Picking a colour works with a panel open.** The eyedropper closes the panel at once (as the screenshot tool does) instead of waiting a fixed moment on its closing animation, so neither the frozen frame nor the picker sits under a panel that is still there.

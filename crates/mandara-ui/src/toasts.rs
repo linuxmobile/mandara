@@ -881,18 +881,15 @@ impl Render for ToastView {
                     // inside the corners (a bubble's card clips its own, and
                     // its tail reaches outside).
                     .when(!bubble, |el| el.clip_rounded())
-                    .rounded(px(crate::style::radius(TOAST_RADIUS_PX * scale)))
+                    .rounded(px(crate::plugins::notifications::POSTER_RADIUS_PX * scale))
                     // Joined, the drawer is the backdrop.
-                    .when(drawer.is_none(), |el| {
+                    .when(drawer.is_none() && !bubble, |el| {
                         // Inked (`[style.ink]`): the card inside is the comic
                         // panel (its ink outline, hard shadow and texture).
-                        if bubble {
+                        if crate::style::ink_outline() > 0.0 || crate::style::ink_shadow() > 0.0 {
                             return el;
                         }
-                        if crate::style::ink_outline() > 0.0 || crate::style::ink_shadow() > 0.0 {
-                            return el.bg(fill);
-                        }
-                        el.bg(fill).shadow(vec![BoxShadow {
+                        el.shadow(vec![BoxShadow {
                             color: gpui::black().opacity(SHADOW_ALPHA),
                             offset: point(px(0.0), px(SHADOW_Y_PX)),
                             blur_radius: px(SHADOW_BLUR_PX),

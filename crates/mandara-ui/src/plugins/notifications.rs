@@ -125,7 +125,7 @@ const ACTION_HOVER_ALPHA: f32 = 0.22;
 const DISMISS_PX: f32 = 26.0;
 
 /// Poster popup (toasts): shape-xl corners at toast scale, roomier pads.
-const POSTER_RADIUS_PX: f32 = 20.0;
+pub(crate) const POSTER_RADIUS_PX: f32 = 20.0;
 const POSTER_PAD_PX: f32 = 14.0;
 /// Poster popup: the app icon seat.
 const POSTER_ICON_PX: f32 = 44.0;
