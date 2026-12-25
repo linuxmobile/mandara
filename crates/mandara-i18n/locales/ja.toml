@@ -180,6 +180,7 @@
 "Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type. Poster: a giant search field with the selected result as a bright strip" = "Classic：検索フィールドと結果を持つ1つの面。Beacon：画面中央の検索バーで、入力すると下に結果が表示されます。Poster：巨大な検索フィールドに、選択中の結果が明るいストリップとして表示されます"
 "Classic: profile cards above the battery card. Poster: the charge as one giant figure, a primary strip with the active profile and battery health, separated profile pills, and the technical details folded away" = "クラシック：バッテリーカードの上にプロファイルカード。ポスター：充電量を大きな数字で表示し、メインのストリップに有効なプロファイルとバッテリーの健康状態を、プロファイルは別々のボタンで、技術的な詳細は折りたたんで表示します。"
 "Clear" = "消去"
+"Clear sky" = "晴れ"
 "Clear all, or one app's notifications" = "すべて、または 1 つのアプリの通知を消去"
 "Click a VPN row to toggle it" = "VPN 行をクリックしてオン/オフを切り替えます"
 "Click a device to connect" = "デバイスをクリックして接続します"

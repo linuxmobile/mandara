@@ -1432,6 +1432,7 @@ Clear copied codes after
 Clear done
 Clear finished
 Clear rule
+Clear sky
 Clear the current chat and start a new server session
 Clear them
 Clear when locking
