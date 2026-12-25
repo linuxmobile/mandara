@@ -101,7 +101,7 @@ Every Studio page reads like a short table of contents. Related settings sit tog
   <sub>The six Looks, one click each in Studio → Themes.</sub>
 </p>
 
-Six looks ship in Studio → Themes, right under the live preview of your current theme: Corniche Dusk, Pharos Ink, Montaza Crimson, Qaitbay Forest, Anfushi Wave, and Night Frame. Each one sets the bar style, widgets, palette, typography, and radii together. The palette comes from Mandara's HCT/OKLCH colour engine.
+Six looks ship in Studio → Themes, below the live preview and its wallpaper colors: Corniche Dusk, Pharos Ink, Montaza Crimson, Qaitbay Forest, Anfushi Wave, and Night Frame. Each one sets the bar style, widgets, palette, typography, and radii together. The palette comes from Mandara's HCT/OKLCH colour engine.
 
 Your own setup is saved first. **Restore my look** brings it back in one click. Switching looks also switches off the plugins the previous look turned on, never ones you had on yourself. A look never changes your wallpaper, and **Use my wallpaper's colors** keeps the palette that wallpaper produced. `mandara msg look list|apply|restore` scripts all of this.
 

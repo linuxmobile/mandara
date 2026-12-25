@@ -1,5 +1,5 @@
-//! Studio → Themes: the live preview, the looks gallery, the theme gallery
-//! (`themes_page.rs`), the Cursors and Icons tabs (`cursor_page.rs`, `icons_page.rs`)
+//! Studio → Themes: the live preview, the theme gallery (`themes_page.rs`),
+//! the looks gallery, the Cursors and Icons tabs (`cursor_page.rs`, `icons_page.rs`)
 //! and the color / style settings, plus the desktop cards.
 //!
 //! * **Looks** — the built-in one-click looks (`mandara_config::looks`):
@@ -461,15 +461,15 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_22_PX)).child(tabs).child(body).into_any_element()
     }
 
-    /// Themes → Colors & style: the live preview (with light / dark), looks,
-    /// the wallpaper's colors and schemes, then tuning, style, icons and
+    /// Themes → Colors & style: the live preview (with light / dark), the
+    /// wallpaper's colors and schemes, looks, then tuning, style, icons and
     /// app themes. Rows the galleries already show (light / dark, the
     /// wallpaper scheme) stay out of the list but remain searchable.
     fn themes_colors(&mut self, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let display = mandara_ui::fonts::fonts(cx).display.clone();
         let preview = self.theme_preview(cfg, p, cx);
-        let looks = self.looks_gallery(cfg, p, display.clone(), cx);
         let wallpaper = self.wallpaper_schemes(cfg, p, cx);
+        let looks = self.looks_gallery(cfg, p, display.clone(), cx);
         let tune_head = section_head(t("Fine-tune"), t("Schedule, tuning and style"), Vec::new(), display, p);
         // Cursor rows sit in the Cursor section, component designs in
         // theirs, app themes in their grid, icon rows on the Icons tab.
@@ -482,7 +482,7 @@ impl StudioView {
             cx,
         );
         let tune = div().row().flex_col().gap(px(SPACE_14_PX)).child(tune_head).child(rows);
-        div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(preview).child(looks).child(wallpaper).child(tune).into_any_element()
+        div().row().flex_col().gap(px(PAGE_SECTION_GAP_PX)).child(preview).child(wallpaper).child(looks).child(tune).into_any_element()
     }
 
     /// Looks as a compact list (swatch, name in the look's face, its line,
