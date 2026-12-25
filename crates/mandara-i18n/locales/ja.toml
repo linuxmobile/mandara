@@ -12974,3 +12974,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Google Sans Flex のグレードの軸（GRAD）。幅を変えずに太さを変えます。フォントに無ければ無視されます"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Google Sans Flex の丸みの軸（ROND）。0 が通常の形、100 が最も丸い形です"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Google Sans Flex の傾きの軸（slnt）、度単位"
+
+# ── Recording pill corner ──
+"Pill corner" = "ピルの角"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "フローティング録画ピルが吸着する角。ピルを別の角へドラッグするとそこへ移動します"
+"For the Floating pill indicator" = "フローティングピルインジケーター用"

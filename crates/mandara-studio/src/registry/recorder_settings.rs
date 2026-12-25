@@ -5,7 +5,7 @@
 //! ([`locked`]).
 
 use mandara_config::ShellConfig;
-use mandara_config::recorder::{RecordAudio, RecordContainer, RecordQuality, RecorderBackend, RecorderSettings, defaults};
+use mandara_config::recorder::{RecordAudio, RecordContainer, RecordIndicator, RecordQuality, RecorderBackend, RecorderSettings, defaults};
 use mandara_i18n::tk;
 use mandara_services::recording::backend::{self, Backend, GsrInfo, Installed};
 use serde_json::Value;
@@ -29,6 +29,7 @@ const CONTAINERS: &[(&str, &str)] = &[("mp4", "MP4"), ("mkv", "MKV"), ("webm", "
 const AUDIO: &[(&str, &str)] = &[("none", tk("None")), ("system", tk("System sound")), ("mic", tk("Microphone")), ("both", tk("Both"))];
 const COUNTDOWNS: &[(&str, &str)] = &[("0", tk("Off")), ("3", "3 s"), ("5", "5 s"), ("10", "10 s")];
 const INDICATORS: &[(&str, &str)] = &[("pill", tk("Floating pill")), ("bar", tk("Chip in the bar")), ("off", tk("Nothing"))];
+const CORNERS: &[(&str, &str)] = &[("top-left", tk("Top left")), ("top-right", tk("Top right")), ("bottom-left", tk("Bottom left")), ("bottom-right", tk("Bottom right"))];
 /// Slider step of the custom bitrate, kbit/s.
 const BITRATE_STEP_KBPS: f64 = 500.0;
 /// Slider step of the built-in encoder's width limit, px.
@@ -51,6 +52,7 @@ pub fn entries() -> Vec<Setting> {
         s(RECORDER, "record_monitor", tk("Display"), tk("The screen recorded; Focused display follows the focused window"), Display, Value::from("")),
         s(RECORDER, "record_countdown", tk("Countdown"), tk("Seconds before recording starts (Esc cancels)"), Choice(COUNTDOWNS), Value::from(0)),
         s(RECORDER, "record_indicator", tk("Recording indicator"), tk("What says a recording is running when the Screenshot chip isn't in the bar: a small pill with the time, pause and stop, the chip showing itself in the bar until the recording ends, or nothing"), Choice(INDICATORS), Value::from("pill")),
+        s(RECORDER, "record_pill_corner", tk("Pill corner"), tk("Which corner the floating recording pill snaps to; drag the pill to another corner to move it there"), Choice(CORNERS), Value::from("top-right")),
         s(RECORDER_VIDEO, "record_resolution", tk("Resolution"), tk("Larger screens are scaled down to fit; smaller ones keep their size"), Choice(RESOLUTIONS), Value::from("native")),
         s(RECORDER_VIDEO, "record_fps", tk("Frame rate"), tk("Frames per second"), Choice(FPS), Value::from(d.fps)),
         s(RECORDER_VIDEO, "record_codec", tk("Codec"), tk("H.264 plays everywhere; HEVC and AV1 are smaller at the same quality"), Choice(CODECS), Value::from("h264")),
@@ -95,6 +97,7 @@ pub fn locked(path: &str, cfg: &ShellConfig) -> Option<&'static str> {
         "record_audio_output" | "record_audio_input" if backend == Backend::Builtin => Some(tk("The built-in encoder records no sound")),
         "record_audio_output" if !s.audio.system() => Some(tk("Pick System sound or Both under Sound first")),
         "record_audio_input" if !s.audio.mic() => Some(tk("Pick Microphone or Both under Sound first")),
+        "record_pill_corner" if s.record_indicator != RecordIndicator::Pill => Some(tk("For the Floating pill indicator")),
         _ => None,
     }
 }
@@ -176,6 +179,16 @@ mod tests {
         assert!(locked(&path("record_audio_input"), &cfg).is_some());
         assert_eq!(choice_locked(&path("record_backend"), "builtin", &cfg), None, "always available");
         assert_eq!(choice_locked(&path("record_backend"), "auto", &cfg), None);
+    }
+
+    #[test]
+    fn pill_corner_applies_only_with_the_pill() {
+        let path = format!("{P}record_pill_corner");
+        assert!(locked(&path, &cfg_with(&[("record_indicator", toml::Value::from("pill"))])).is_none());
+        for other in ["bar", "off"] {
+            let cfg = cfg_with(&[("record_indicator", toml::Value::from(other))]);
+            assert_eq!(locked(&path, &cfg), Some(tk("For the Floating pill indicator")), "{other}");
+        }
     }
 
     #[test]

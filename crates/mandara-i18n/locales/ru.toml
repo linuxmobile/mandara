@@ -12972,3 +12972,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Ось градации Google Sans Flex (GRAD): насыщенность без изменения ширины; игнорируется, если у шрифта её нет"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Ось округлости Google Sans Flex (ROND): 0 — обычные формы, 100 — самые округлые"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Ось наклона Google Sans Flex (slnt), в градусах"
+
+# ── Recording pill corner ──
+"Pill corner" = "Угол пилюли"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Угол, к которому прилипает плавающая пилюля записи; перетащите пилюлю в другой угол, чтобы переместить её туда"
+"For the Floating pill indicator" = "Для индикатора «Плавающая пилюля»"

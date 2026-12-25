@@ -2817,6 +2817,7 @@ For terminal apps; empty uses your preferred terminal (Applications), then $TERM
 For the Beacon style
 For the Cards style
 For the Custom quality
+For the Floating pill indicator
 For the Grid layout
 For the Latest notification chip
 For the Lift hover (Motion → Dock)
@@ -5550,6 +5551,7 @@ Picture: {alt}
 Pictures
 Pictures, text and data kept by closed shelves are removed oldest first beyond this; what open shelves hold is never removed without asking
 Pill
+Pill corner
 Pill labels
 Pill wave smoothing
 Pills
@@ -8941,6 +8943,7 @@ Which AUR helper updates AUR packages, as you; its sudo asks through Mandara's p
 Which app has focus, per day; needs the Screen time plugin. Stays on this computer
 Which bootloader and splash this machine uses, where their files are, and the backups Boot look kept
 Which container engine the panel talks to
+Which corner the floating recording pill snaps to; drag the pill to another corner to move it there
 Which edge it lives on; the power dock takes the other. Auto follows the reading direction of the language
 Which limit the bar chip reports
 Which lines are drawn first

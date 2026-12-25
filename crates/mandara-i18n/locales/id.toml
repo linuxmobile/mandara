@@ -12733,3 +12733,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Sumbu grade Google Sans Flex (GRAD): ketebalan tanpa mengubah lebar; diabaikan bila font tidak punya"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Sumbu kebulatan Google Sans Flex (ROND): 0 bentuk normalnya, 100 paling bulat"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Sumbu kemiringan Google Sans Flex (slnt), dalam derajat"
+
+# ── Recording pill corner ──
+"Pill corner" = "Sudut pil"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Sudut tempat pil perekaman mengambang menempel; seret pil ke sudut lain untuk memindahkannya ke sana"
+"For the Floating pill indicator" = "Untuk indikator Pil mengambang"

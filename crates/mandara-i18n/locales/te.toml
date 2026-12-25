@@ -12661,3 +12661,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Google Sans Flex గ్రేడ్ అక్షం (GRAD): వెడల్పు మారకుండా బరువు; ఫాంట్‌లో లేకపోతే పట్టించుకోరు"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Google Sans Flex గుండ్రన అక్షం (ROND): 0 సాధారణ ఆకారాలు, 100 అత్యంత గుండ్రం"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Google Sans Flex వంపు అక్షం (slnt), డిగ్రీలలో"
+
+# ── Recording pill corner ──
+"Pill corner" = "పిల్ మూల"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "తేలియాడే రికార్డింగ్ పిల్ ఏ మూలకు అతుక్కుంటుంది; పిల్‌ను మరో మూలకు తరలించడానికి దానిని లాగండి"
+"For the Floating pill indicator" = "తేలియాడే పిల్ సూచిక కోసం"

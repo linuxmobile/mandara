@@ -12732,3 +12732,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Google Sans Flex의 등급 축 (GRAD): 폭은 그대로 두고 굵기만 바꿉니다. 글꼴에 없으면 무시됩니다"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Google Sans Flex의 둥글기 축 (ROND): 0은 보통 모양, 100은 가장 둥근 모양"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Google Sans Flex의 기울기 축 (slnt), 도 단위"
+
+# ── Recording pill corner ──
+"Pill corner" = "필 모서리"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "떠 있는 녹화 필이 붙는 모서리입니다. 필을 다른 모서리로 끌어 옮기세요"
+"For the Floating pill indicator" = "떠 있는 알약 표시용"

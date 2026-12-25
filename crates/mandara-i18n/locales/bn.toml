@@ -12734,3 +12734,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Google Sans Flex-এর গ্রেড অক্ষ (GRAD): প্রস্থ না বদলে ওজন; ফন্টে না থাকলে উপেক্ষিত"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Google Sans Flex-এর গোলত্ব অক্ষ (ROND): 0 স্বাভাবিক আকৃতি, 100 সবচেয়ে গোল"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Google Sans Flex-এর হেলান অক্ষ (slnt), ডিগ্রিতে"
+
+# ── Recording pill corner ──
+"Pill corner" = "পিলের কোণ"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "ভাসমান রেকর্ডিং পিল কোন কোণে স্ন্যাপ করবে; পিলটিকে অন্য কোণে সরাতে সেটি টেনে আনুন"
+"For the Floating pill indicator" = "ভাসমান পিল সূচকের জন্য"

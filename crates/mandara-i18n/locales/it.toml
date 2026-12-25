@@ -12661,3 +12661,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "L'asse di grado di Google Sans Flex (GRAD): spessore senza cambiare larghezza; ignorato se il font non ce l'ha"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "L'asse di arrotondamento di Google Sans Flex (ROND): 0 sono le forme normali, 100 le più tonde"
 "Google Sans Flex's slant axis (slnt), in degrees" = "L'asse di inclinazione di Google Sans Flex (slnt), in gradi"
+
+# ── Recording pill corner ──
+"Pill corner" = "Angolo della pillola"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "L’angolo a cui si aggancia la pillola flottante di registrazione; trascina la pillola in un altro angolo per spostarla lì"
+"For the Floating pill indicator" = "Per l’indicatore Pillola flottante"

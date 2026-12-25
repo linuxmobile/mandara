@@ -12972,3 +12972,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Google Sans Flex'in derece ekseni (GRAD): genişliği değiştirmeden ağırlık; yazı tipinde yoksa yok sayılır"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Google Sans Flex'in yuvarlaklık ekseni (ROND): 0 normal biçimleri, 100 en yuvarlakları"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Google Sans Flex'in eğim ekseni (slnt), derece olarak"
+
+# ── Recording pill corner ──
+"Pill corner" = "Kapsül köşesi"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Yüzen kayıt kapsülünün yapışacağı köşe; başka bir köşeye taşımak için kapsülü sürükleyin"
+"For the Floating pill indicator" = "Yüzen kapsül göstergesi için"

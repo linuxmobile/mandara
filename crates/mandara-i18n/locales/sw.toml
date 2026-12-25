@@ -12660,3 +12660,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Mhimili wa daraja wa Google Sans Flex (GRAD): uzito bila kubadilisha upana; hupuuzwa ikiwa fonti haina"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Mhimili wa duara wa Google Sans Flex (ROND): 0 ni maumbo ya kawaida, 100 ni ya mviringo zaidi"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Mhimili wa mwinamo wa Google Sans Flex (slnt), kwa digrii"
+
+# ── Recording pill corner ──
+"Pill corner" = "Kona ya kidonge"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "Kona ambayo kidonge cha kurekodi kinachoelea hushikamana nayo; buruta kidonge hadi kona nyingine kukihamishia hapo"
+"For the Floating pill indicator" = "Kwa kiashiria cha Kidonge kinachoelea"

@@ -774,6 +774,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Improved
 
+- **The recording pill can live in any corner.** Drag the floating recording pill to a corner of its display and it snaps to the nearest one, stays inside the usable area clear of the bar, and remembers that corner for the next recording. Studio → Plugins → Screenshot → _Pill corner_ sets it too, and pause and stop still work as before.
 - **Fetch's poster moves.** The theme palette's dots are Material 3 Expressive shapes now, each running the library's loading transform a step after its neighbour, and the live figures count up to every new sample instead of jumping straight to it.
 - **Menus grow out of where you click.** The desktop context menu now blooms
   from the click point instead of fading in place, and its rows arrive one

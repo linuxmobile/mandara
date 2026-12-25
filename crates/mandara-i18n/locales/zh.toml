@@ -12968,3 +12968,8 @@
 "Google Sans Flex's grade axis (GRAD): weight without changing width; ignored when the font has none" = "Google Sans Flex 的等级轴（GRAD）：改变字重但不改变宽度；字体没有该轴时忽略"
 "Google Sans Flex's roundness axis (ROND): 0 is its normal shapes, 100 their roundest" = "Google Sans Flex 的圆度轴（ROND）：0 是常规形状，100 最圆"
 "Google Sans Flex's slant axis (slnt), in degrees" = "Google Sans Flex 的倾斜轴（slnt），单位为度"
+
+# ── Recording pill corner ──
+"Pill corner" = "药丸所在角落"
+"Which corner the floating recording pill snaps to; drag the pill to another corner to move it there" = "浮动录制药丸吸附到的角落；将药丸拖到另一个角落即可移过去"
+"For the Floating pill indicator" = "用于“浮动药丸”指示"

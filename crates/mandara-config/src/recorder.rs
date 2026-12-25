@@ -160,6 +160,38 @@ pub enum RecordIndicator {
     Bar,
 }
 
+/// Which corner of its display the floating recording pill snaps to.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RecordPillCorner {
+    TopLeft,
+    #[default]
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl RecordPillCorner {
+    pub const ALL: [RecordPillCorner; 4] = [RecordPillCorner::TopLeft, RecordPillCorner::TopRight, RecordPillCorner::BottomLeft, RecordPillCorner::BottomRight];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            RecordPillCorner::TopLeft => "top-left",
+            RecordPillCorner::TopRight => "top-right",
+            RecordPillCorner::BottomLeft => "bottom-left",
+            RecordPillCorner::BottomRight => "bottom-right",
+        }
+    }
+
+    pub fn is_right(self) -> bool {
+        matches!(self, RecordPillCorner::TopRight | RecordPillCorner::BottomRight)
+    }
+
+    pub fn is_bottom(self) -> bool {
+        matches!(self, RecordPillCorner::BottomLeft | RecordPillCorner::BottomRight)
+    }
+}
+
 /// The recorder's settings (`record_*` keys of
 /// `[plugins.settings.screenshot]`, Studio → Plugins → Screenshot).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -214,6 +246,9 @@ pub struct RecorderSettings {
     /// How a running recording shows itself when the Screenshot chip is
     /// not in the bar.
     pub record_indicator: RecordIndicator,
+    /// Corner of its display's usable area the floating pill rests in.
+    #[serde(rename = "record_pill_corner")]
+    pub pill_corner: RecordPillCorner,
 }
 
 impl Default for RecorderSettings {
@@ -237,6 +272,7 @@ impl Default for RecorderSettings {
             filename: defaults::FILENAME.into(),
             open_folder: false,
             record_indicator: RecordIndicator::default(),
+            pill_corner: RecordPillCorner::default(),
         }
     }
 }
@@ -318,6 +354,26 @@ mod tests {
         assert_eq!(s.bitrate_kbps(), defaults::BITRATE_RANGE_KBPS.0);
         assert_eq!(s.countdown_secs(), defaults::COUNTDOWN_MAX_S);
         assert_eq!(s.width(), defaults::WIDTH_RANGE_PX.0);
+    }
+
+    #[test]
+    fn pill_corner_reads_every_corner_and_falls_back_alone() {
+        assert_eq!(RecorderSettings::default().pill_corner, RecordPillCorner::TopRight);
+        for corner in RecordPillCorner::ALL {
+            let s = with(&format!("record_pill_corner = \"{}\"", corner.id()));
+            assert_eq!(s.pill_corner, corner);
+        }
+        let s = with("record_pill_corner = \"middle\"\nrecord_fps = 60");
+        assert_eq!(s.pill_corner, RecordPillCorner::TopRight);
+        assert_eq!(s.fps, 60, "a bad corner leaves the other keys alone");
+    }
+
+    #[test]
+    fn pill_corner_sides_match_its_name() {
+        assert!(RecordPillCorner::TopRight.is_right() && !RecordPillCorner::TopRight.is_bottom());
+        assert!(RecordPillCorner::BottomLeft.is_bottom() && !RecordPillCorner::BottomLeft.is_right());
+        assert!(RecordPillCorner::BottomRight.is_right() && RecordPillCorner::BottomRight.is_bottom());
+        assert!(!RecordPillCorner::TopLeft.is_right() && !RecordPillCorner::TopLeft.is_bottom());
     }
 
     #[test]
