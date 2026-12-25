@@ -568,7 +568,7 @@ impl Forecast {
         Self {
             icon: crate::plugins::weather::condition_icon(w.condition, w.is_day),
             temp: w.temp, feels_like: w.feels_like, humidity: w.humidity, wind: w.wind,
-            condition: mandara_i18n::untranslate(w.condition.label()), place: place.into(),
+            condition: w.condition.key(), place: place.into(),
             days: w.days.iter().filter_map(|d| {
                     Some((chrono::NaiveDate::parse_from_str(&d.date, "%Y-%m-%d").ok()?, crate::plugins::weather::condition_icon(d.condition, true), d.min, d.max))
                 }).collect(),

@@ -204,7 +204,7 @@ pub fn date_line(cfg: &ShellConfig, show_weather: bool, cx: &App) -> DateLine {
     let weather = show_weather
         .then(|| crate::hub::hub(cx).read(cx).weather.weather.clone())
         .flatten()
-        .map(|w| (crate::plugins::weather::condition_icon(w.condition, w.is_day), l.digits(cfg.units().format_degrees(w.temp)), l.word(&mandara_i18n::untranslate(w.condition.label()))));
+        .map(|w| (crate::plugins::weather::condition_icon(w.condition, w.is_day), l.digits(cfg.units().format_degrees(w.temp)), l.word(w.condition.key())));
     let calendar = clock.locale.calendar;
     DateLine {
         gregorian: if calendar.gregorian() { l.date(&now.date(), mandara_i18n::tk("%A, %-d %B")) } else { String::new() },
