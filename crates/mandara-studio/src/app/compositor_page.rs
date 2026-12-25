@@ -330,6 +330,8 @@ fn target_glyph(target: Target) -> &'static str {
         Target::Cosmic => "globe",
         Target::Jay => "clock",
         Target::Pinnacle => "pin",
+        Target::Scroll => "tiles",
+        Target::Dwl => "grid",
     }
 }
 
@@ -815,6 +817,7 @@ impl StudioView {
             Target::Cosmic => note_section("globe", t("Manage the desktop in COSMIC Settings, or edit its native bindings in Keyboard shortcuts → Compositor. Default bindings become personal overrides; packaged defaults stay intact. To start Mandara with COSMIC, add it in COSMIC Settings → Applications → Startup applications."), p),
             Target::Jay => note_section("clock", t("Jay keeps its settings in ~/.config/jay/config.toml. Mandara follows its workspaces and windows over Wayland protocols. It changes nothing there but Jay's colours, and only after you turn on Jay in App themes. Run “mandara setup --compositor jay” for the lines that start Mandara and let it see them."), p),
             Target::Pinnacle => note_section("pin", t("Pinnacle's settings are your own Rust or Lua program in ~/.config/pinnacle. Mandara shows and switches its tags over its socket, lists its shortcuts, and writes nothing there. Run “mandara setup --compositor pinnacle” for the line that starts Mandara."), p),
+            Target::Dwl => note_section("grid", t("dwl has no config file: its settings and shortcuts are in the config.h it is built from. Start it with “dwl -s mandara”, and Mandara shows its tags, layout and focused window. To switch tags and layouts from Mandara, build dwl with its ipc patch."), p),
             Target::Mango => {
                 let head = super::fold::FoldHead { icon: None, title: t("Tag & layout studio").into(), preview: t("Pick a tag, then its layout, master share and scroller width. Tags without a rule keep MangoWM's default.").to_string(), badge: None, trailing: None, closed: true };
                 let tags = self.fold("Tag & layout studio", head, p, cx, |this, cx| this.tag_studio(cfg, p, cx));
@@ -841,6 +844,7 @@ impl StudioView {
             Target::Umbriel => note_section("window", t("Umbriel reads your config.toml after Mandara's file, so a value you set there wins. Each workspace keeps its own layout; the bar's layout pill switches it."), p),
             // No Sway-only settings either: what its drop-in can and can't do.
             Target::Sway => note_section("tiles", t("Sway reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours and gaps apply over the settings above it, but not over any you add below it. Mandara sets no rounded corners, opacity, blur, shadows or animations on Sway; the bar's layout pill cycles through the focused container's layouts."), p),
+            Target::Scroll => note_section("tiles", t("scroll reads Mandara's file where your config includes it. Mandara adds that line at the end, so its colours, gaps and window looks apply over the settings above it, but not over any you add below it. The bar's layout pill switches between placing new windows side by side and one above another, and Mandara's Overview action shows all of scroll's workspaces."), p),
             // River reads no file: what Mandara sends it, and the one line.
             Target::River => note_section("waves", tf("River's config is your init program, which Mandara never edits: Mandara sends River its colours, rules, input settings and keys when the shell starts and on every change. To start Mandara with River, add this line to your init: {line}", &[("line", &tab.include_line())]), p),
         };

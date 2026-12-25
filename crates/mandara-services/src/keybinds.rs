@@ -187,7 +187,7 @@ fn squash(s: &str) -> String {
 pub fn bind_text(target: Target, body: &str) -> BindText {
     let body = body.trim();
     match target {
-        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Pinnacle => BindText { action: squash(body), description: None },
+        Target::KWin | Target::Aqueous | Target::Labwc | Target::Cosmic | Target::Pinnacle | Target::Dwl => BindText { action: squash(body), description: None },
         Target::Niri => niri_text(body),
         // `alt-q = "quit"`, `alt-F1 = { type = "show-workspace", name = "1" }`.
         Target::Jay => BindText {
@@ -201,7 +201,7 @@ pub fn bind_text(target: Target, body: &str) -> BindText {
         }
         // `bindsym [--flags] Mod4+q kill`, or `Mod4+q kill` inside a
         // `bindsym { … }` block.
-        Target::Sway => {
+        Target::Sway | Target::Scroll => {
             let words = body.strip_prefix("bindsym").unwrap_or(body).split_whitespace().skip_while(|w| w.starts_with("--")).skip(1);
             BindText { action: words.collect::<Vec<_>>().join(" "), description: None }
         }

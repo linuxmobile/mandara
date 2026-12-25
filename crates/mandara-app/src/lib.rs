@@ -139,7 +139,7 @@ enum Cmd {
         /// Also start Mandara with the compositor (from the drop-in).
         #[arg(long)]
         autostart: bool,
-        /// mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: the running one, else every
+        /// mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay, pinnacle, scroll or dwl (default: the running one, else every
         /// compositor that has a config file).
         #[arg(long)]
         compositor: Option<String>,
@@ -511,6 +511,8 @@ fn run_shell() -> Result<()> {
     if std::env::var_os("WAYLAND_DISPLAY").is_none() {
         anyhow::bail!("Mandara Shell requires a Wayland session (WAYLAND_DISPLAY is not set)");
     }
+    // Only without the supervisor, which has claimed it already.
+    mandara_compositor::dwl::relay::claim_stdin();
     // The output query is a Wayland round trip of its own: run it while
     // the config is read and the IPC socket bound. The plugin registry
     // (including third-party discovery) is built here too, before the GPUI

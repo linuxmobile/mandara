@@ -370,7 +370,7 @@ fn persistence_help(cfg: &ShellConfig) -> &'static str {
 }
 
 fn running_target() -> Option<Target> {
-    // Sway leaves XDG_CURRENT_DESKTOP to the session: its socket says it.
+    // Sway and scroll leave XDG_CURRENT_DESKTOP to the session: their sockets say it.
     if let Some(kind) = mandara_compositor::detected() {
         return Some(kind.target());
     }
@@ -379,6 +379,8 @@ fn running_target() -> Option<Target> {
         d if d.contains("niri") => Some(Target::Niri),
         d if d.contains("hyprland") => Some(Target::Hyprland),
         d if d.contains("umbriel") => Some(Target::Umbriel),
+        d if d.split(':').any(|name| name == "scroll") => Some(Target::Scroll),
+        d if d.split(':').any(|name| name == "dwl") => Some(Target::Dwl),
         d if d.contains("sway") => Some(Target::Sway),
         d if d.contains("aqueous") => Some(Target::Aqueous),
         d if d.contains("labwc") => Some(Target::Labwc),
@@ -1231,7 +1233,7 @@ impl StudioView {
             chips()
                 .child(chip(SharedString::from(format!("d{i}-vrr-off")), t("Off"), cur == VrrMode::Off, p).on_click(Self::edit(i, |c| c.vrr = Some(VrrMode::Off))))
                 .child(chip(SharedString::from(format!("d{i}-vrr-on")), t("On"), cur == VrrMode::On, p).on_click(Self::edit(i, |c| c.vrr = Some(VrrMode::On))))
-                .child(chip(SharedString::from(format!("d{i}-vrr-fs")), t("Fullscreen only"), cur == VrrMode::Fullscreen, p).tooltip(tip(t("Hyprland, Niri and Umbriel switch it per fullscreen window; MangoWM and Sway treat it as on"), p)).on_click(Self::edit(i, |c| c.vrr = Some(VrrMode::Fullscreen))))
+                .child(chip(SharedString::from(format!("d{i}-vrr-fs")), t("Fullscreen only"), cur == VrrMode::Fullscreen, p).tooltip(tip(t("Hyprland, Niri and Umbriel switch it per fullscreen window; MangoWM, Sway and scroll treat it as on"), p)).on_click(Self::edit(i, |c| c.vrr = Some(VrrMode::Fullscreen))))
         });
         let name = c.name.clone();
         let is_primary = cfg.displays.primary.as_deref() == Some(c.name.as_str());
@@ -1792,7 +1794,7 @@ impl StudioView {
                 "sunset",
                 p.warning_amber,
                 t("This compositor can't change screen colours").into(),
-                Some(t("Night light uses wlr-gamma-control, which MangoWM, Hyprland and Sway offer. Niri doesn't implement it yet; there, use its own settings or a tool built for it.").into()),
+                Some(t("Night light uses wlr-gamma-control, which MangoWM, Hyprland, Sway, scroll and dwl offer. Niri doesn't implement it yet; there, use its own settings or a tool built for it.").into()),
                 p,
             ),
             GammaSupport::NoDisplay => state("monitor", p.on_surface_variant, t("No Wayland display").into(), Some(t("Studio isn't running inside a Wayland session.").into()), p),

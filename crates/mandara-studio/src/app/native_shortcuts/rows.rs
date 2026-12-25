@@ -24,7 +24,7 @@ fn clashes(
     own: &[String],
     qt: &[i32],
 ) -> bool {
-    if target == Target::Sway {
+    if target.speaks_sway() {
         return row
             .chord
             .as_ref()

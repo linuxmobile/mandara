@@ -73,15 +73,25 @@ pub fn native_locked(path: &str, running: Option<mandara_config::compositor::Tar
             (compositor || locker || path == "/integrations/compositor_borders").then_some(KWIN_MANAGED)
         }
         Target::Aqueous => (path.starts_with("/compositor/") || path == "/integrations/compositor_borders").then_some(AQUEOUS_MANAGED),
+        Target::Dwl if path == "/compositor/autostart" => Some(DWL_AUTOSTART),
         Target::Jay if path == "/idle/locked_screen_off_s" => Some(tk("Jay has no protocol to switch its displays off from Mandara")),
-        target @ (Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle) => (path.starts_with("/compositor/") || path == "/integrations/compositor_borders").then(|| target.settings_elsewhere()).flatten(),
+        target @ (Target::Labwc | Target::Cosmic | Target::Jay | Target::Pinnacle | Target::Dwl) => (path.starts_with("/compositor/") || path == "/integrations/compositor_borders").then(|| target.settings_elsewhere()).flatten(),
         _ => None,
     }
 }
 
+/// Start dwl like this, and Mandara starts with it.
+pub const DWL_AUTOSTART: &str = tk("Start dwl with “dwl -s mandara”, and Mandara starts with it");
+/// dwl reads no config while it runs.
+pub const DWL_RELOAD: &str = tk("dwl has no config to reload: a change needs a new build and a new start");
+
 /// Jay reloads only by its own shortcut or its `auto-reload` option.
 pub fn reload_locked(running: Option<mandara_config::compositor::Target>) -> Option<&'static str> {
-    (running == Some(mandara_config::compositor::Target::Jay)).then_some(tk("Not supported by this compositor"))
+    match running? {
+        mandara_config::compositor::Target::Jay => Some(tk("Not supported by this compositor")),
+        mandara_config::compositor::Target::Dwl => Some(DWL_RELOAD),
+        _ => None,
+    }
 }
 
 /// Why a cursor option does nothing under the running compositor
@@ -91,9 +101,9 @@ pub fn cursor_locked(path: &str, running: Option<mandara_config::compositor::Tar
     let support = mandara_config::input::INPUT_OPTIONS.iter().find(|(k, _)| *k == key)?.1;
     match support {
         _ if support[running?.index()] => None,
-        [false, false, true, false, false, false, false, false, false, false, false, false] => Some(HYPRLAND_ONLY),
-        [false, false, true, true, false, false, false, false, false, false, false, false] => Some(HYPRLAND_UMBRIEL_ONLY),
-        [true, true, false, false, false, false, false, false, false, false, false, false] => Some(MANGO_NIRI_ONLY),
+        [false, false, true, false, false, false, false, false, false, false, false, false, false, false] => Some(HYPRLAND_ONLY),
+        [false, false, true, true, false, false, false, false, false, false, false, false, false, false] => Some(HYPRLAND_UMBRIEL_ONLY),
+        [true, true, false, false, false, false, false, false, false, false, false, false, false, false] => Some(MANGO_NIRI_ONLY),
         _ => Some(tk("Not supported by this compositor")),
     }
 }
@@ -110,7 +120,7 @@ pub fn entries() -> Vec<Setting> {
         s(Network, BLUETOOTH, "/bluetooth/connect_notifications", tk("Connection notifications"), tk("A notification when a device connects or disconnects"), Toggle),
         s(Input, KEYBOARD, "/compositor/input/keyboard/repeat_delay", tk("Repeat delay"), tk("How long a key is held before it repeats"), optional(100.0, 1500.0, 10.0, " ms", 600.0)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/repeat_rate", tk("Repeat rate"), tk("Characters per second while a key is held"), optional(5.0, 80.0, 1.0, " /s", 25.0)),
-        s(Input, KEYBOARD, "/compositor/input/keyboard/numlock", tk("Num Lock on at login"), tk("MangoWM, Niri, Hyprland, Umbriel, Sway"), Choice(TRI)),
+        s(Input, KEYBOARD, "/compositor/input/keyboard/numlock", tk("Num Lock on at login"), tk("MangoWM, Niri, Hyprland, Umbriel, Sway, scroll"), Choice(TRI)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/per_window_layout", tk("Remember the layout per window"), tk("Niri, Umbriel"), Choice(TRI)),
         s(Input, KEYBOARD, "/compositor/input/keyboard/options", tk("Other xkb options"), tk("Comma-separated, e.g. ctrl:nocaps,compose:ralt"), OptionalText { placeholder: tk("Your config") }),
         s(Input, KEYBOARD, "/compositor/input/keyboard/model", tk("Keyboard model"), tk("Rarely needed, e.g. pc105"), OptionalText { placeholder: tk("Your config") }),
@@ -118,22 +128,22 @@ pub fn entries() -> Vec<Setting> {
         s(Input, MOUSE, "/compositor/input/mouse/accel_profile", tk("Acceleration"), tk("Flat moves the pointer exactly as far as the mouse"), Choice(ACCEL)),
         s(Input, MOUSE, "/compositor/input/mouse/natural_scroll", tk("Natural scrolling"), tk("Content follows the wheel, like a touchscreen"), Choice(TRI)),
         s(Input, MOUSE, "/compositor/input/mouse/left_handed", tk("Left-handed"), tk("Swap the left and right buttons"), Choice(TRI)),
-        s(Input, MOUSE, "/compositor/input/mouse/scroll_factor", tk("Scroll speed"), tk("MangoWM, Niri, Hyprland, Sway, River"), optional(0.1, 5.0, 0.1, "×", 1.0)),
-        s(Input, MOUSE, "/compositor/input/mouse/scroll_method", tk("Scroll method"), tk("MangoWM, Niri, Hyprland, Sway, River"), Choice(SCROLL)),
-        s(Input, MOUSE, "/compositor/input/mouse/middle_emulation", tk("Middle-click emulation"), tk("Both buttons together click the middle one (MangoWM, Niri, Sway, River)"), Choice(TRI)),
+        s(Input, MOUSE, "/compositor/input/mouse/scroll_factor", tk("Scroll speed"), tk("MangoWM, Niri, Hyprland, Sway, River, scroll"), optional(0.1, 5.0, 0.1, "×", 1.0)),
+        s(Input, MOUSE, "/compositor/input/mouse/scroll_method", tk("Scroll method"), tk("MangoWM, Niri, Hyprland, Sway, River, scroll"), Choice(SCROLL)),
+        s(Input, MOUSE, "/compositor/input/mouse/middle_emulation", tk("Middle-click emulation"), tk("Both buttons together click the middle one (MangoWM, Niri, Sway, River, scroll)"), Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/tap_to_click", tk("Tap to click"), "", Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/natural_scroll", tk("Natural scrolling"), tk("Content follows your fingers"), Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/disable_while_typing", tk("Disable while typing"), "", Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/tap_and_drag", tk("Tap and drag"), tk("Tap, then slide to drag"), Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/drag_lock", tk("Drag lock"), tk("A drag continues briefly after lifting the finger"), Choice(TRI)),
-        s(Input, TOUCHPAD, "/compositor/input/touchpad/speed", tk("Pointer speed"), tk("MangoWM, Niri, Umbriel, Sway, River"), optional(-1.0, 1.0, 0.05, "", 0.0)),
-        s(Input, TOUCHPAD, "/compositor/input/touchpad/accel_profile", tk("Acceleration"), tk("MangoWM, Niri, Umbriel, Sway, River"), Choice(ACCEL)),
+        s(Input, TOUCHPAD, "/compositor/input/touchpad/speed", tk("Pointer speed"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), optional(-1.0, 1.0, 0.05, "", 0.0)),
+        s(Input, TOUCHPAD, "/compositor/input/touchpad/accel_profile", tk("Acceleration"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), Choice(ACCEL)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/scroll_method", tk("Scroll method"), tk("MangoWM, Niri, Umbriel, Sway, River"), Choice(SCROLL)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/click_method", tk("Right click"), tk("Bottom-right corner, or two fingers"), Choice(CLICK)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/scroll_factor", tk("Scroll speed"), "", optional(0.1, 5.0, 0.1, "×", 1.0)),
-        s(Input, TOUCHPAD, "/compositor/input/touchpad/middle_emulation", tk("Middle-click emulation"), tk("MangoWM, Niri, Hyprland, Sway, River"), Choice(TRI)),
-        s(Input, TOUCHPAD, "/compositor/input/touchpad/left_handed", tk("Left-handed"), tk("MangoWM, Niri, Umbriel, Sway, River"), Choice(TRI)),
-        s(Input, TOUCHPAD, "/compositor/input/touchpad/disable_with_mouse", tk("Off while a mouse is plugged in"), tk("MangoWM, Niri, Umbriel, Sway, River"), Choice(TRI)),
+        s(Input, TOUCHPAD, "/compositor/input/touchpad/middle_emulation", tk("Middle-click emulation"), tk("MangoWM, Niri, Hyprland, Sway, River, scroll"), Choice(TRI)),
+        s(Input, TOUCHPAD, "/compositor/input/touchpad/left_handed", tk("Left-handed"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), Choice(TRI)),
+        s(Input, TOUCHPAD, "/compositor/input/touchpad/disable_with_mouse", tk("Off while a mouse is plugged in"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), Choice(TRI)),
         // Themes → Cursor (the theme gallery is `app/cursor_page.rs`; the
         // theme row is for search and the command line)
         s(Themes, CURSOR, CURSOR_THEME_PATH, tk("Cursor theme"), tk("The XCursor theme name, e.g. Bibata-Modern-Ice; pick one from the gallery above"), OptionalText { placeholder: tk("Your config") }),
@@ -303,8 +313,9 @@ mod tests {
             // River's keyboard-layout needs layouts: a model or options
             // alone wait for them.
             let river_waits = key == "keyboard.layouts" && input.keyboard.layouts.is_empty();
-            let got = [has_settings(&emit_mango(input)), has_settings(&emit_niri(input)), has_settings(&emit_hyprland_conf(input)), has_settings(&emit_umbriel(input)), has_settings(&emit_sway(input)), has_settings(&emit_river(input)) || river_waits, false, false, false, false, false, false];
-            assert_eq!(got, support, "{} ({key}): [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC]", s.path);
+            let sway = has_settings(&emit_sway(input));
+            let got = [has_settings(&emit_mango(input)), has_settings(&emit_niri(input)), has_settings(&emit_hyprland_conf(input)), has_settings(&emit_umbriel(input)), sway, has_settings(&emit_river(input)) || river_waits, false, false, false, false, false, false, sway, false];
+            assert_eq!(got, support, "{} ({key}): [MangoWM, Niri, Hyprland, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle, scroll, dwl]", s.path);
             // The help text tells the truth about partial support: it names
             // exactly the compositors that carry the option.
             // KWin locks the whole input section with its System Settings

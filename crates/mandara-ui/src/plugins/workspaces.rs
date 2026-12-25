@@ -402,8 +402,19 @@ fn dispatch(cx: &mut gpui::App, f: impl FnOnce(&dyn mandara_compositor::Composit
     f(backend.as_ref()).map_err(|e| format!("{e:#}"))
 }
 
-fn pinnacle(hub: &crate::hub::Hub) -> bool {
-    hub.compositor.as_ref().is_some_and(|c| c.kind() == mandara_compositor::CompositorKind::Pinnacle)
+fn runs(hub: &crate::hub::Hub, kind: mandara_compositor::CompositorKind) -> bool {
+    hub.compositor.as_ref().is_some_and(|c| c.kind() == kind)
+}
+
+/// Icon of a dwl layout by its symbol. The symbols are the person's own
+/// (`config.h`): the ones dwl ships are known, the rest get a plain icon.
+fn dwl_glyph(symbol: &str) -> &'static str {
+    match symbol {
+        "[]=" => "sidebar",
+        "><>" => "window",
+        s if s.strip_prefix('[').and_then(|s| s.strip_suffix(']')).is_some_and(|s| s == "M" || (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))) => "maximize",
+        _ => "grid",
+    }
 }
 
 /// The tag / workspace after (`forward`) or before the active one on
@@ -775,6 +786,9 @@ fn layout_label(code: &str) -> (&'static str, &'static str) {
         ("splitv", "sidebar", mandara_i18n::tk("Split vertically")),
         ("tabbed", "window", mandara_i18n::tk("Tabbed")),
         ("stacked", "window", mandara_i18n::tk("Stacked")),
+        // scroll's modes: where a new window goes.
+        ("horizontal", "skip", mandara_i18n::tk("Side by side")),
+        ("vertical", "skip", mandara_i18n::tk("One above another")),
     ];
     // River's layout generator names itself (`rivertile - left`).
     let code = if code.trim().starts_with("rivertile") { "T" } else { code.trim() };
@@ -1123,8 +1137,9 @@ pub fn register(r: &mut PluginRegistry) {
                 // for non-default keymodes / submaps.
                 let active_layout = match model {
                     // Pinnacle's layouts belong to the user's config program,
-                    // which names none and takes no request.
-                    NavigationModel::BitmaskTags { active_layout, .. } if active_layout.is_empty() && h.keymode.is_empty() && pinnacle(h) => return strip,
+                    // which names none and takes no request; dwl names its
+                    // layout as soon as it reports.
+                    NavigationModel::BitmaskTags { active_layout, .. } if active_layout.is_empty() && h.keymode.is_empty() && (runs(h, mandara_compositor::CompositorKind::Pinnacle) || runs(h, mandara_compositor::CompositorKind::Dwl)) => return strip,
                     NavigationModel::BitmaskTags { active_layout, .. } => active_layout,
                     NavigationModel::Workspaces { workspaces } => match workspaces.iter().find(|w| w.active).map(|w| &w.layout).filter(|l| !l.is_empty()) {
                         Some(layout) => layout,
@@ -1132,7 +1147,15 @@ pub fn register(r: &mut PluginRegistry) {
                     },
                 };
                 let keymode = h.keymode.as_str();
-                let (glyph, name) = layout_label(active_layout);
+                let dwl = runs(h, mandara_compositor::CompositorKind::Dwl);
+                let (glyph, name): (&'static str, gpui::SharedString) = if dwl {
+                    (dwl_glyph(active_layout), crate::bidi::ltr_isolate(active_layout).into())
+                } else {
+                    let (glyph, name) = layout_label(active_layout);
+                    (glyph, mandara_i18n::tr(name).into())
+                };
+                // dwl as shipped shows its layout but takes no request.
+                let switches = !dwl || h.compositor.as_ref().is_some_and(|c| c.missing_access().is_none());
                 let pop = {
                     let mut l = layout_anim.borrow_mut();
                     if l.0 != *active_layout {
@@ -1163,16 +1186,19 @@ pub fn register(r: &mut PluginRegistry) {
                     .row()
                     .items_center()
                     .gap(px(LAYOUT_GAP_PX))
-                    .cursor_pointer()
                     .text_color(palette.on_surface.hsla())
                     .text_size(px(LAYOUT_TEXT_PX))
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .opacity(LAYOUT_MIN_OPACITY + (1.0 - LAYOUT_MIN_OPACITY) * pop.min(1.0))
                     .child(icon(glyph, SMALL_ICON_PX * (LAYOUT_GLYPH_MIN + (1.0 - LAYOUT_GLYPH_MIN) * pop), palette.on_surface_variant))
-                    .child(mandara_i18n::tr(name))
-                    .on_click(|_, _, cx| {
+                    .child(name);
+                let layout_pill = if switches {
+                    layout_pill.cursor_pointer().on_click(|_, _, cx| {
                         let _ = dispatch(cx, |b| b.cycle_layout(""));
-                    });
+                    })
+                } else {
+                    layout_pill
+                };
                 let mode = (!keymode.is_empty() && keymode != "default").then(|| {
                     // A badge: shaped like the chips of the current design, and
                     // named with a glyph as well as its colour.
@@ -1261,6 +1287,11 @@ mod tests {
         assert_eq!(layout_label("tabbed").1, "Tabbed");
         assert_eq!(layout_label("rivertile - left").1, "Tile", "River's rivertile");
         assert_eq!(layout_label("spiral").1, "Layout");
+        assert_eq!(layout_label("horizontal").1, "Side by side", "scroll's modes");
+        assert_eq!(layout_label("vertical").1, "One above another");
+        for (symbol, glyph) in [("[]=", "sidebar"), ("><>", "window"), ("[M]", "maximize"), ("[12]", "maximize"), ("[]", "grid"), ("(@)", "grid")] {
+            assert_eq!(dwl_glyph(symbol), glyph, "dwl's {symbol}");
+        }
     }
 
     fn tag(id: u32, active: bool) -> TagStatus {

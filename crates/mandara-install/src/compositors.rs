@@ -67,6 +67,14 @@ pub const SUPPORTED: &[Compositor] = &[
     // Pinnacle is built from source: supported once installed. Its config is
     // the user's own program, which Mandara never touches.
     Compositor { id: "pinnacle", aliases: &[], label: "Pinnacle", programs: &["pinnacle"], packages: &[] },
+    // In the AUR (`sway-scroll`), Terra and overlays, not in a
+    // distribution's own repositories: supported once installed. Another
+    // program is called `scroll` too, so its message tool says it is here.
+    Compositor { id: "scroll", aliases: &[], label: "scroll", programs: &["scrollmsg"], packages: &[] },
+    // Set up by building it from your own config.h, so few distributions
+    // package it (Alpine only in its testing repository). Mandara writes
+    // nothing for it.
+    Compositor { id: "dwl", aliases: &[], label: "dwl", programs: &["dwl"], packages: &[(Family::FreeBSD, "dwl")] },
 ];
 
 impl Compositor {
@@ -118,7 +126,7 @@ mod tests {
         assert_eq!(names(Family::Fedora), [("niri", "niri"), ("sway", "sway"), ("labwc", "labwc")]);
         assert_eq!(names(Family::Suse), [("niri", "niri"), ("hyprland", "hyprland"), ("sway", "sway"), ("labwc", "labwc")]);
         assert_eq!(names(Family::Void), [("niri", "niri"), ("sway", "sway"), ("labwc", "labwc")]);
-        assert_eq!(names(Family::FreeBSD), [("niri", "niri"), ("hyprland", "hyprland"), ("sway", "sway"), ("river", "river-classic"), ("labwc", "labwc")]);
+        assert_eq!(names(Family::FreeBSD), [("niri", "niri"), ("hyprland", "hyprland"), ("sway", "sway"), ("river", "river-classic"), ("labwc", "labwc"), ("dwl", "dwl")]);
         // Overlays and hand-built systems: nothing offered.
         for f in [Family::Gentoo, Family::Solus, Family::NixOS, Family::Unknown] {
             assert!(names(f).is_empty(), "{f}");
@@ -131,7 +139,7 @@ mod tests {
         for c in SUPPORTED {
             assert!(names.split(", ").any(|name| name == c.label), "{}: {names}", c.label);
         }
-        assert!(names.ends_with("Jay, Pinnacle"), "{names}");
+        assert!(names.ends_with("Jay, Pinnacle, scroll, dwl"), "{names}");
     }
 
     #[test]
@@ -143,6 +151,8 @@ mod tests {
         assert!(any_installed(|p| p == "aqueous"));
         assert!(any_installed(|p| p == "labwc"));
         assert!(any_installed(|p| p == "cosmic-comp"));
+        assert!(any_installed(|p| p == "scrollmsg") && any_installed(|p| p == "dwl"));
+        assert!(!any_installed(|p| p == "scroll"), "another program has that name");
         assert_eq!(by_name("labwc").unwrap().package(Family::Debian), Some("labwc"));
         assert_eq!(by_name("cosmic-comp").unwrap().id, "cosmic");
         assert!(by_name("COSMIC").unwrap().package(Family::Arch).is_none(), "a desktop session, not a lone compositor");

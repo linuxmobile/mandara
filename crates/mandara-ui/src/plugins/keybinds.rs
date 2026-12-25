@@ -173,6 +173,10 @@ fn only_mandaras(target: Target) -> bool {
 /// The words for a sheet without a single shortcut.
 fn nothing_listed(target: Option<Target>) -> (&'static str, String) {
     match target {
+        Some(Target::Dwl) => (
+            t("dwl's shortcuts are part of dwl itself"),
+            t("They can't be listed here. To open Mandara with a key, add one in dwl's config.h that runs a command such as “mandara msg launcher toggle”, then build dwl again.").into(),
+        ),
         Some(Target::KWin) => (
             t("Your shortcuts are in System Settings"),
             t("Shortcuts you give Mandara in Plasma's System Settings can't be listed here. Look for them there, and add one with a Mandara command such as “mandara msg launcher toggle”.").into(),
@@ -190,7 +194,8 @@ fn nothing_listed(target: Option<Target>) -> (&'static str, String) {
 
 /// The user's binds for `target` (reads files: call off the UI thread).
 fn user_entries(target: Target, cfg: &mandara_config::compositor::CompositorConfig) -> Vec<Entry> {
-    if target == Target::KWin {
+    // KWin names no command, and dwl's are compiled into it.
+    if matches!(target, Target::KWin | Target::Dwl) {
         return Vec::new();
     }
     // Aqueous, labwc, COSMIC and DriftWM: the keys the person gave Mandara's
@@ -629,7 +634,7 @@ impl Render for SheetView {
         let query = self.field.read(cx).value.trim().to_string();
         let Laid { entries, cols, shown, height: content_h, .. } = self.laid(&query);
         let (kind, height, groups) = self.sheet.as_ref().map_or((compositor(cx), EMPTY_H, 0), |s| (s.compositor, s.height, s.groups));
-        let tags = matches!(kind, Some(CompositorKind::MangoWM | CompositorKind::River | CompositorKind::Pinnacle));
+        let tags = matches!(kind, Some(CompositorKind::MangoWM | CompositorKind::River | CompositorKind::Pinnacle | CompositorKind::Dwl));
         let accent = readable(palette.primary, &palette);
         let subtitle = match kind {
             Some(k) if entries.len() == 1 => tf("1 shortcut · Mandara and {compositor}", &[("compositor", &k.target().name())]),

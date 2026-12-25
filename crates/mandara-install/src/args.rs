@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use clap::Args;
 
 /// Compositor names `--compositor` accepts (passed on to `mandara setup`).
-pub const COMPOSITORS: &[&str] = &["mango", "mangowm", "niri", "hyprland", "hypr", "umbriel", "sway", "river", "kwin", "kde", "plasma", "aqueous", "labwc", "cosmic", "cosmic-comp", "jay", "pinnacle"];
+pub const COMPOSITORS: &[&str] = &["mango", "mangowm", "niri", "hyprland", "hypr", "umbriel", "sway", "river", "kwin", "kde", "plasma", "aqueous", "labwc", "cosmic", "cosmic-comp", "jay", "pinnacle", "scroll", "dwl"];
 
 #[derive(Args, Debug, Clone, Default, PartialEq, Eq)]
 pub struct InstallArgs {
@@ -34,12 +34,12 @@ pub struct InstallArgs {
     /// Keep your login screen (default: switch to Mandara Login, after asking).
     #[arg(long)]
     pub no_greeter: bool,
-    /// mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected).
+    /// mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay, pinnacle, scroll or dwl (default: detected).
     /// Missing compositors can be installed after asking. KWin requires an
     /// existing Plasma installation.
     #[arg(long, value_name = "NAME", value_parser = clap::builder::PossibleValuesParser::new(COMPOSITORS),
         help = mandara_i18n::t("Compositor (default: detected)"),
-        long_help = mandara_i18n::t("Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay or pinnacle (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation."))]
+        long_help = mandara_i18n::t("Choose mango, niri, hyprland, umbriel, sway, river, kwin, aqueous, labwc, cosmic, jay, pinnacle, scroll or dwl (default: detected). Missing compositors can be installed after asking. KWin requires an existing Plasma installation."))]
     pub compositor: Option<String>,
     /// GitHub repository releases and sources come from (default
     /// theHamdiz/mandara, or $MANDARA_REPO). $MANDARA_RELEASE_BASE=<url>

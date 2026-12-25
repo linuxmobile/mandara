@@ -723,6 +723,11 @@ pub fn locked(setting: &Setting, cfg: &ShellConfig) -> Option<&'static str> {
         "/compositor/autostart" if running_compositor() == Some(mandara_config::compositor::Target::River) => Some(tk("River's init controls startup; add or remove Mandara there")),
         path if path.starts_with("/compositor/input/cursor/") => system_settings::cursor_locked(path, running_compositor()),
         path if running_compositor() == Some(mandara_config::compositor::Target::Sway) && SWAY_LACKS.contains(&path) => Some(tk("Mandara can't set this on Sway")),
+        path if (path == "/compositor/look/blur" || SCROLL_LACKS.contains(&path))
+            && running_compositor() == Some(mandara_config::compositor::Target::Scroll) =>
+        {
+            scroll_locked(path, mandara_config::compositor::scroll_blur_known())
+        }
         path if running_compositor() == Some(mandara_config::compositor::Target::River) && RIVER_LACKS.contains(&path) => Some(tk("River has no such setting")),
         path if path.starts_with("/wallpaper/slideshow/") => desktop_settings::slideshow_locked(path, cfg),
         path if path.starts_with("/desktop/menu/") => context_menu_settings::locked(path, cfg),
@@ -762,6 +767,21 @@ pub(crate) const SWAY_LACKS: &[&str] = &["/compositor/look/rounding", "/composit
 
 /// Window-look settings River has no equivalent of: Sway's list plus gaps
 /// (a layout generator's padding, set when it starts).
+/// Window-look settings Mandara's scroll drop-in leaves out: opacity, a
+/// per-window command as in Sway.
+pub(crate) const SCROLL_LACKS: &[&str] = &["/compositor/look/active_opacity", "/compositor/look/inactive_opacity"];
+
+/// Why a window-look setting does nothing on scroll. `blur`: whether the
+/// installed one can blur, once that is known.
+fn scroll_locked(path: &str, blur: Option<bool>) -> Option<&'static str> {
+    if SCROLL_LACKS.contains(&path) {
+        return Some(tk("Mandara can't set this on scroll"));
+    }
+    (path == "/compositor/look/blur" && blur == Some(false)).then_some(tk("Your version of scroll can't blur behind windows. A newer one can."))
+}
+
+/// Window-look settings River has no equivalent of: Sway's list plus gaps
+/// (a layout generator's padding, set when it starts).
 pub(crate) const RIVER_LACKS: &[&str] = &["/compositor/look/gaps_inner", "/compositor/look/gaps_outer", "/compositor/look/gaps_follow_bar", "/compositor/look/rounding", "/compositor/look/active_opacity", "/compositor/look/inactive_opacity", "/compositor/look/blur", "/compositor/look/shadows", "/compositor/look/animations"];
 
 /// Why choice `raw` of `setting` can't be picked under `cfg` right now
@@ -789,7 +809,7 @@ pub fn locked_toggle_click(on: bool) -> Option<bool> {
 /// compositor exposes no supported overview action.
 pub fn choice_hidden(path: &str, raw: &str) -> bool {
     let corner_action = path == "/bar/middle_click/action" || (path.starts_with("/hot_corners/") && path.ends_with("/action"));
-    raw == "overview" && corner_action && matches!(running_compositor(), Some(mandara_config::compositor::Target::Sway | mandara_config::compositor::Target::River | mandara_config::compositor::Target::KWin | mandara_config::compositor::Target::Labwc | mandara_config::compositor::Target::Cosmic))
+    raw == "overview" && corner_action && matches!(running_compositor(), Some(mandara_config::compositor::Target::Sway | mandara_config::compositor::Target::River | mandara_config::compositor::Target::KWin | mandara_config::compositor::Target::Labwc | mandara_config::compositor::Target::Cosmic | mandara_config::compositor::Target::Dwl))
 }
 
 /// Why Mandara can't turn displays off under the running compositor.

@@ -328,13 +328,15 @@ pub fn overview_dispatch(
         CompositorKind::Umbriel => ("overview-toggle", &[]),
         // On the selected output (the driver fills it in).
         CompositorKind::Aqueous => ("overview.toggle", &[]),
+        CompositorKind::Scroll => mandara_compositor::scroll::OVERVIEW,
         CompositorKind::Sway
         | CompositorKind::River
         | CompositorKind::KWin
         | CompositorKind::Labwc
         | CompositorKind::Cosmic
         | CompositorKind::Jay
-        | CompositorKind::Pinnacle => return None,
+        | CompositorKind::Pinnacle
+        | CompositorKind::Dwl => return None,
     })
 }
 
@@ -789,7 +791,13 @@ mod tests {
             Some(("toggleworkspaceoverview", &["scroll_all"] as &[&str]))
         );
         assert_eq!(overview_dispatch(CompositorKind::Niri, MangoOverviewStyle::WorkspaceAll), Some(("ToggleOverview", &[] as &[&str])));
-        assert!(overview_dispatch(CompositorKind::Sway, MangoOverviewStyle::Classic).is_none());
+        assert_eq!(
+            overview_dispatch(CompositorKind::Scroll, MangoOverviewStyle::Classic),
+            Some(("scale_workspaces", &["toggle"] as &[&str]))
+        );
+        for kind in [CompositorKind::Sway, CompositorKind::Dwl] {
+            assert!(overview_dispatch(kind, MangoOverviewStyle::Classic).is_none());
+        }
     }
 
     #[test]
