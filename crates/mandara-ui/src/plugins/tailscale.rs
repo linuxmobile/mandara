@@ -809,6 +809,7 @@ fn exit_row(
     };
     div()
         .id(("ts-exit", id))
+        .max_w_full()
         .h(px(EXIT_ROW_H_PX))
         .px(px(EXIT_ROW_PAD_X_PX))
         .rounded(px(crate::style::radius(INNER_RADIUS_PX)))

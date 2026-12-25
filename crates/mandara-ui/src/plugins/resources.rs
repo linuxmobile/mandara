@@ -1149,7 +1149,7 @@ fn disk_rows(disks: &[DiskLabels], tuning: Tuning, palette: &MandaraPalette) -> 
                     .items_center()
                     .gap(px(DISK_ROW_GAP_PX))
                     .child(icon("disk", DISK_ICON_PX, readable(a, palette)))
-                    .child(div().flex_none().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(d.label.clone()))
+                    .child(div().min_w(px(0.0)).truncate().text_size(px(text::BODY_S)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(d.label.clone()))
                     .child(div().min_w(px(0.0)).text_size(px(CAPTION_PX)).text_color(palette.on_surface_variant.with_alpha(CAPTION_ALPHA).hsla()).truncate().child(d.sub.clone()))
                     .child(div().flex_1())
                     .child(
