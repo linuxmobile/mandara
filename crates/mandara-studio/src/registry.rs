@@ -1731,7 +1731,7 @@ fn build() -> Vec<Setting> {
         s(Compositor, tk("Window look"), "/compositor/look/rounding", tk("Corner radius"), tk("Rounded window corners"), optional(0.0, 32.0, 1.0, " px", 12.0)),
         s(Compositor, tk("Window look"), "/compositor/look/active_opacity", tk("Focused window opacity"), "", optional(0.3, 1.0, 0.01, "", 1.0)),
         s(Compositor, tk("Window look"), "/compositor/look/inactive_opacity", tk("Unfocused window opacity"), "", optional(0.3, 1.0, 0.01, "", 0.92)),
-        s(Compositor, tk("Effects"), "/compositor/look/blur", tk("Blur"), tk("Background blur behind translucent windows (MangoWM, Hyprland, Niri 26.04+)"), Choice(TRI)),
+        s(Compositor, tk("Effects"), "/compositor/look/blur", tk("Blur"), tk("Background blur behind translucent windows (MangoWM, Hyprland, Niri 26.04+, scroll)"), Choice(TRI)),
         s(Compositor, tk("Effects"), "/compositor/look/shadows", tk("Shadows"), tk("Drop shadows under windows"), Choice(TRI)),
         s(Compositor, tk("Effects"), "/compositor/look/animations", tk("Animations"), tk("Compositor window animations"), Choice(TRI)),
         s(Compositor, tk("MangoWM"), "/compositor/mango_blur", tk("SceneFX blur"), tk("Background blur"), Toggle),
