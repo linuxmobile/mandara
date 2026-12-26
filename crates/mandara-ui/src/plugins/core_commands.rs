@@ -225,16 +225,15 @@ pub fn register(r: &mut PluginRegistry) {
                 if std::env::var_os("MANDARA_SUPERVISED").is_some() {
                     std::process::exit(SUPERVISOR_RESTART_CODE);
                 }
-                // The next one takes dwl's status pipe over again.
-                mandara_compositor::dwl::relay::restore_stdin();
-                use std::os::unix::process::CommandExt as _;
-                let err = std::process::Command::new(mandara_config::paths::self_exe()).arg("run").exec();
+                let mut next = std::process::Command::new(mandara_config::paths::self_exe());
+                next.arg("run");
+                // With what dwl reports, where this process reads it.
+                let err = mandara_compositor::dwl::relay::replace_process(next);
                 tracing::error!("restart failed: {err}");
             })
             .detach();
             Ok(json!({ "restarting": true }))
-        })
-        .example("restart"),
+        })        .example("restart"),
     );
     r.command(core, CommandSpec::new("ping", mandara_i18n::tk("Check that the shell is running"), |_, _| Ok(json!("pong"))).example("ping"));
     r.command(
