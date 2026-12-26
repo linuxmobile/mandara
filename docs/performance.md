@@ -67,14 +67,16 @@ resources through these controls:
   allocator in the build. The other allocators stay one cargo feature away
   ([numbers](releasing.md#memory-allocator)).
 - **A patched GPUI renderer.** `vendor/gpui_wgpu` is GPUI's wgpu renderer
-  with six Mandara patches ([details and measurements](../vendor/gpui_wgpu/MANDARA-PATCHES.md)):
+  with Mandara's memory and text patches ([details and measurements](../vendor/gpui_wgpu/MANDARA-PATCHES.md)):
   path and anti-aliasing textures allocated lazily and sized to what is
   actually drawn (stock GPUI reserves ~166 MiB for a 4K surface that may
   never draw a path), configurable MSAA, small initial glyph/icon atlases
   that grow on demand, GPU suballocation blocks capped at 16 MiB instead
   of 64 MiB kept forever, and shaders and render pipelines built once and
   shared by every window instead of once per window. A full-screen shell
-  surface needs about half the video memory of stock GPUI.
+  surface needs about half the video memory of stock GPUI. Primary fonts
+  load only the face they match, and CJK punctuation reaches a CJK fallback
+  instead of scanning every installed font file.
 - **A wallpaper that costs no video memory.** The desktop background is
   painted in software on a separate thread into shared-memory buffers.
   Crossfades run inside the compositor (`wp_alpha_modifier_v1`). A still

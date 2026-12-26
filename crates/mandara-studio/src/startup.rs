@@ -62,6 +62,7 @@ fn mark(started: std::time::Instant, last: &std::cell::Cell<std::time::Instant>,
 /// binary does not link Studio (docs/architecture/binaries.md). `demo` seeds
 /// Studio's demo data before the window opens.
 pub fn run(section: Option<String>, demo: bool) -> Result<()> {
+    mandara_shell::alloc::init();
     mandara_shell::init_logging();
     let started = std::time::Instant::now();
     let last = std::cell::Cell::new(started);
@@ -122,6 +123,10 @@ pub fn run(section: Option<String>, demo: bool) -> Result<()> {
     let store = mandara_config::ConfigStore::open_default().context("opening config")?;
     mark(started, &last, "config opened");
     let watcher = store.watch(mandara_shell::CONFIG_WATCH_DEBOUNCE).context("watching config")?;
+    // Studio hands heavy pages back when you leave them, and some of that
+    // memory is freed after the page's own trim ran: the periodic check
+    // returns it too, as it does for the shell.
+    mandara_shell::alloc::start_upkeep();
     mark(started, &last, "config watcher started");
     let shell_sock = paths::ipc_socket();
     // Whether the shell answers decides who saves the config. Asked off the

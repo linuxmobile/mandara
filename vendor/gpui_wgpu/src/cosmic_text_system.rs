@@ -55,6 +55,87 @@ pub fn set_default_font_fallbacks(families: Vec<String>) {
     }
 }
 
+// ── Mandara patch 26: CJK faces in the common fallback ──────────────────
+// See `MANDARA-PATCHES.md` § 26.
+
+/// CJK families tried after cosmic-text's common fallbacks, after the one
+/// that matches the locale. They draw the CJK punctuation and full-width
+/// forms (`、` `，` `。`), which are script `Common`: cosmic-text has no script
+/// fallback for them, and its own common list (Noto Sans, DejaVu, symbols,
+/// emoji) lacks them, so it tried every face in the database in turn, which
+/// mapped each one's file and kept its shaper for the life of the process
+/// (162 files on the GPUI Universe page, all for three marks that GPUI's
+/// line wrapper measures one character at a time).
+const CJK_COMMON_FALLBACKS: &[&str] = &[
+    "Noto Sans CJK SC",
+    "Noto Sans CJK TC",
+    "Noto Sans CJK HK",
+    "Noto Sans CJK JP",
+    "Noto Sans CJK KR",
+    "Source Han Sans SC",
+    "Source Han Sans",
+    "WenQuanYi Micro Hei",
+    "WenQuanYi Zen Hei",
+    "Droid Sans Fallback",
+];
+
+/// The `CJK_COMMON_FALLBACKS` family for `locale`'s language and region.
+fn locale_cjk_family(locale: &str) -> &'static str {
+    let lower = locale.to_ascii_lowercase().replace('_', "-");
+    let lang = lower.split('-').next().unwrap_or_default();
+    match lang {
+        "ja" => "Noto Sans CJK JP",
+        "ko" => "Noto Sans CJK KR",
+        "zh" if lower.contains("-hk") || lower.contains("-mo") => "Noto Sans CJK HK",
+        "zh" if lower.contains("-tw") || lower.contains("-hant") => "Noto Sans CJK TC",
+        _ => "Noto Sans CJK SC",
+    }
+}
+
+/// Families drawn only where they were asked for by name, never picked as a
+/// fallback, however few fonts are installed.
+pub const NEVER_FALLBACK: &[&str] = &["Cairo"];
+
+/// cosmic-text's platform fallback with the CJK families appended to its
+/// common list (the locale's first) and without [`NEVER_FALLBACK`].
+struct MandaraFallback {
+    common: Vec<&'static str>,
+}
+
+impl MandaraFallback {
+    fn new(locale: &str) -> Self {
+        use cosmic_text::Fallback as _;
+        let platform = cosmic_text::PlatformFallback.common_fallback();
+        let first = locale_cjk_family(locale);
+        let mut common = Vec::with_capacity(platform.len() + CJK_COMMON_FALLBACKS.len());
+        common.extend_from_slice(platform);
+        common.push(first);
+        common.extend(CJK_COMMON_FALLBACKS.iter().copied().filter(|family| *family != first));
+        Self { common }
+    }
+}
+
+impl cosmic_text::Fallback for MandaraFallback {
+    fn common_fallback(&self) -> &[&'static str] {
+        &self.common
+    }
+
+    fn forbidden_fallback(&self) -> &[&'static str] {
+        NEVER_FALLBACK
+    }
+
+    fn script_fallback(&self, script: unicode_script::Script, locale: &str) -> &[&'static str] {
+        cosmic_text::Fallback::script_fallback(&cosmic_text::PlatformFallback, script, locale)
+    }
+}
+
+/// A font system with every installed face and [`MandaraFallback`].
+pub fn system_font_system() -> FontSystem {
+    let (locale, db) = FontSystem::new().into_locale_and_db();
+    let fallback = MandaraFallback::new(&locale);
+    FontSystem::new_with_locale_and_db_and_fallback(locale, db, fallback)
+}
+
 // ── Mandara patch 23: interface letter roundness ───────────────────────
 // See `MANDARA-PATCHES.md` § 23.
 
@@ -205,6 +286,9 @@ struct CosmicTextSystemState {
     /// Caches the `FontId`s associated with a specific family to avoid iterating the font database
     /// for every font face in a family.
     font_ids_by_family_cache: HashMap<FontKey, SmallVec<[FontId; 4]>>,
+    /// Mandara patch 25: every face of a family by its requested name, in
+    /// database order, so a primary font loads only the face it matches.
+    family_faces_cache: HashMap<SharedString, SmallVec<[cosmic_text::fontdb::ID; 8]>>,
     system_font_fallback: String,
     missing_glyph_sink: Option<Arc<dyn MissingGlyphSink>>,
     /// Mandara patch 6: the resolved `DEFAULT_FALLBACKS` and its generation.
@@ -301,6 +385,24 @@ impl CosmicTextSystem {
         Some((family, weight, substitutions))
     }
 
+    /// Mandara patch 26: how many font files this text system has mapped
+    /// (each file once, however many of its faces are in use).
+    pub fn mapped_font_files(&self) -> usize {
+        let state = self.0.read();
+        let mut paths: Vec<&std::path::Path> = state
+            .font_system
+            .db()
+            .faces()
+            .filter_map(|face| match &face.source {
+                cosmic_text::fontdb::Source::SharedFile(path, _) => Some(path.as_path()),
+                _ => None,
+            })
+            .collect();
+        paths.sort_unstable();
+        paths.dedup();
+        paths.len()
+    }
+
     /// Builds reports for unresolved source indices after an outer text system
     /// has applied its own fallback.
     pub fn missing_glyphs(
@@ -315,7 +417,7 @@ impl CosmicTextSystem {
     }
 
     pub fn new(system_font_fallback: &str) -> Self {
-        let font_system = FontSystem::new();
+        let font_system = system_font_system();
 
         Self(RwLock::new(CosmicTextSystemState {
             font_system,
@@ -325,6 +427,7 @@ impl CosmicTextSystem {
             loaded_fonts: Vec::new(),
             loaded_font_ids_by_key: HashMap::default(),
             font_ids_by_family_cache: HashMap::default(),
+            family_faces_cache: HashMap::default(),
             system_font_fallback: system_font_fallback.to_string(),
             missing_glyph_sink: None,
             default_chain: Arc::from(Vec::new()),
@@ -349,6 +452,7 @@ impl CosmicTextSystem {
             loaded_fonts: Vec::new(),
             loaded_font_ids_by_key: HashMap::default(),
             font_ids_by_family_cache: HashMap::default(),
+            family_faces_cache: HashMap::default(),
             system_font_fallback: system_font_fallback.to_string(),
             missing_glyph_sink: None,
             default_chain: Arc::from(Vec::new()),
@@ -385,27 +489,8 @@ impl PlatformTextSystem for CosmicTextSystem {
 
     fn font_id(&self, font: &Font) -> Result<FontId> {
         let mut state = self.0.write();
-        let key = FontKey::new(
-            font.family.clone(),
-            font.features.clone(),
-            font.fallbacks.clone(),
-            &font.variations,
-        );
-        let candidates = if let Some(font_ids) = state.font_ids_by_family_cache.get(&key) {
-            font_ids.as_slice()
-        } else {
-            let font_ids = state.load_family(
-                &font.family,
-                &font.features,
-                font.fallbacks.as_ref(),
-                &font.variations,
-            )?;
-            state.font_ids_by_family_cache.insert(key.clone(), font_ids);
-            state.font_ids_by_family_cache[&key].as_ref()
-        };
-
-        let ix = find_best_match(font, candidates, &state)?;
-        let best = candidates[ix];
+        // Mandara patch 25: only the face that matches is loaded.
+        let best = state.load_primary_face(font)?;
 
         // Mandara patch 6: a variable face serves every weight on its axis.
         Ok(state.weight_instance(best, Weight(font.weight.0.round() as u16)))
@@ -541,6 +626,7 @@ impl CosmicTextSystemState {
     #[profiling::function]
     fn add_fonts(&mut self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
         self.font_ids_by_family_cache.clear();
+        self.family_faces_cache.clear();
         // Mandara patch 6: new faces may change chains and weight matches.
         self.fallback_weight_cache.clear();
         self.default_chain_generation = u64::MAX;
@@ -551,8 +637,140 @@ impl CosmicTextSystemState {
         Ok(())
     }
 
+    /// Mandara patch 25: the face of `font.family` that best matches its
+    /// weight and style among those that can be primary, loaded alone. The
+    /// family's other faces (every other weight, slant and width) are
+    /// neither parsed nor mapped until a request matches them: loading them
+    /// all mapped each face's file and built its shaper data for the life
+    /// of the process, while an interface draws a few weights of a family.
+    /// Picks the face [`find_best_match`] would pick among the eligible
+    /// faces, as loading the whole family did.
+    #[profiling::function]
+    fn load_primary_face(&mut self, font: &Font) -> Result<FontId> {
+        let user_fallback_chain =
+            self.user_fallback_chain(&font.features, font.fallbacks.as_ref(), &font.variations)?;
+        let loaded_font_key = FontKey::new(
+            font.family.clone(),
+            font.features.clone(),
+            font.fallbacks.clone(),
+            &font.variations,
+        );
+        let mut faces = self.family_faces(&font.family);
+        let cosmic_features = cosmic_font_features(&font.features)?;
+        while !faces.is_empty() {
+            let ix = find_best_match(font, &faces, self.font_system.db())?;
+            // `remove`, not `swap_remove`: ties keep database order.
+            let database_id = faces.remove(ix);
+            let postscript_name = self
+                .font_system
+                .db()
+                .face(database_id)
+                .map(|face| face.post_script_name.clone())
+                .unwrap_or_default();
+            let key = LoadedFontKey {
+                database_id,
+                font: loaded_font_key.clone(),
+            };
+            if let Some(&font_id) = self.loaded_font_ids_by_key.get(&key) {
+                // A script-only face may already be cached as a fallback.
+                let has_m = self.loaded_fonts[font_id.0].font.as_swash().charmap().map('m') != 0;
+                if !can_be_primary(has_m, &postscript_name) {
+                    continue;
+                }
+                self.loaded_fonts[font_id.0].user_fallback_chain = Arc::clone(&user_fallback_chain);
+                return Ok(font_id);
+            }
+            let loaded = self
+                .font_system
+                .get_font(
+                    database_id,
+                    cosmic_text::Weight::NORMAL,
+                    &cosmic_variations(&font.variations),
+                )
+                .context("Could not load font")?;
+            if !can_be_primary(loaded.as_swash().charmap().map('m') != 0, &postscript_name) {
+                continue;
+            }
+            let font_id = FontId(self.loaded_fonts.len());
+            let coords = variation_coords(&loaded, variation_axes(&font.variations));
+            self.loaded_fonts.push(LoadedFont {
+                font: loaded,
+                features: cosmic_features.clone(),
+                variations: font.variations.clone(),
+                is_known_emoji_font: check_is_known_emoji_font(&postscript_name),
+                user_fallback_chain: Arc::clone(&user_fallback_chain),
+                instance_weight: None,
+                coords,
+            });
+            self.loaded_font_ids_by_key.insert(key, font_id);
+            return Ok(font_id);
+        }
+        anyhow::bail!("requested font family contains no font matching the other parameters")
+    }
+
+    /// Mandara patch 25: the database ids of `family`'s faces (after the
+    /// system font name is resolved), in database order; one database pass
+    /// per family.
+    fn family_faces(&mut self, family: &SharedString) -> SmallVec<[cosmic_text::fontdb::ID; 8]> {
+        if let Some(faces) = self.family_faces_cache.get(family) {
+            return faces.clone();
+        }
+        let name = gpui::font_name_with_fallbacks(family, &self.system_font_fallback);
+        let faces: SmallVec<[cosmic_text::fontdb::ID; 8]> = self
+            .font_system
+            .db()
+            .faces()
+            .filter(|face| face.families.iter().any(|(face_family, _)| face_family.as_str() == name))
+            .map(|face| face.id)
+            .collect();
+        self.family_faces_cache.insert(family.clone(), faces.clone());
+        faces
+    }
+
+    /// A font's own fallback families (`Font::fallbacks`), resolved to their
+    /// first primary-capable face each; missing families are dropped so a
+    /// typo in settings still lets the primary family load.
+    fn user_fallback_chain(
+        &mut self,
+        features: &FontFeatures,
+        fallbacks: Option<&FontFallbacks>,
+        variations: &gpui::FontVariations,
+    ) -> Result<Arc<[(FontId, SharedString)]>> {
+        let Some(fallbacks) = fallbacks.filter(|fallbacks| !fallbacks.fallback_list().is_empty()) else {
+            return Ok(Arc::from(Vec::new()));
+        };
+        let mut chain: Vec<(FontId, SharedString)> = Vec::new();
+        for fallback_name in fallbacks.fallback_list() {
+            let fb_key = FontKey::new(
+                SharedString::from(fallback_name.clone()),
+                features.clone(),
+                None,
+                variations,
+            );
+            let fb_ids = if let Some(cached) = self.font_ids_by_family_cache.get(&fb_key) {
+                cached.clone()
+            } else {
+                let loaded = self.load_family(fallback_name, features, None, variations)?;
+                self.font_ids_by_family_cache
+                    .insert(fb_key.clone(), loaded.clone());
+                loaded
+            };
+            let Some(&fb_id) = fb_ids.first() else {
+                continue;
+            };
+            let db_id = self.loaded_fonts[fb_id.0].font.id();
+            if let Some(face) = self.font_system.db().face(db_id)
+                && let Some(family) = face.families.first()
+            {
+                chain.push((fb_id, SharedString::from(family.0.clone())));
+            }
+        }
+        Ok(Arc::from(chain))
+    }
+
     /// Mandara patch: loads faces eligible for primary text measurements.
     /// Rechecks primary acceptance even for a cached script fallback.
+    /// Patch 25: only a font's own fallback families still load whole.
     #[profiling::function]
     fn load_family(
         &mut self,
@@ -569,40 +787,8 @@ impl CosmicTextSystemState {
         );
 
         // recurse with `fallbacks = None` so a fallback family cannot pull in
-        // another chain. missing fallback families are dropped so a typo in
-        // settings still lets the primary family load.
-        let user_fallback_chain: Arc<[(FontId, SharedString)]> = match fallbacks {
-            Some(fallbacks) if !fallbacks.fallback_list().is_empty() => {
-                let mut chain: Vec<(FontId, SharedString)> = Vec::new();
-                for fallback_name in fallbacks.fallback_list() {
-                    let fb_key = FontKey::new(
-                        SharedString::from(fallback_name.clone()),
-                        features.clone(),
-                        None,
-                        variations,
-                    );
-                    let fb_ids = if let Some(cached) = self.font_ids_by_family_cache.get(&fb_key) {
-                        cached.clone()
-                    } else {
-                        let loaded = self.load_family(fallback_name, features, None, variations)?;
-                        self.font_ids_by_family_cache
-                            .insert(fb_key.clone(), loaded.clone());
-                        loaded
-                    };
-                    let Some(&fb_id) = fb_ids.first() else {
-                        continue;
-                    };
-                    let db_id = self.loaded_fonts[fb_id.0].font.id();
-                    if let Some(face) = self.font_system.db().face(db_id)
-                        && let Some(family) = face.families.first()
-                    {
-                        chain.push((fb_id, SharedString::from(family.0.clone())));
-                    }
-                }
-                Arc::from(chain)
-            }
-            _ => Arc::from(Vec::new()),
-        };
+        // another chain.
+        let user_fallback_chain = self.user_fallback_chain(features, fallbacks, variations)?;
 
         let name = gpui::font_name_with_fallbacks(name, &self.system_font_fallback);
 
@@ -1474,21 +1660,18 @@ fn clip_font_runs(font_runs: &[FontRun], range: Range<usize>) -> SmallVec<[FontR
 #[cfg(feature = "font-kit")]
 fn find_best_match(
     font: &Font,
-    candidates: &[FontId],
-    state: &CosmicTextSystemState,
+    candidates: &[cosmic_text::fontdb::ID],
+    db: &cosmic_text::fontdb::Database,
 ) -> Result<usize> {
     let candidate_properties = candidates
         .iter()
-        .map(|font_id| {
-            let database_id = state.loaded_font(*font_id).font.id();
-            let face_info = state
-                .font_system
-                .db()
-                .face(database_id)
+        .map(|database_id| {
+            let face_info = db
+                .face(*database_id)
                 .context("font face not found in database")?;
             Ok(face_info_into_properties(face_info))
         })
-        .collect::<Result<SmallVec<[_; 4]>>>()?;
+        .collect::<Result<SmallVec<[_; 8]>>>()?;
 
     let ix =
         font_kit::matching::find_best_match(&candidate_properties, &font_into_properties(font))
@@ -1500,8 +1683,8 @@ fn find_best_match(
 #[cfg(not(feature = "font-kit"))]
 fn find_best_match(
     font: &Font,
-    candidates: &[FontId],
-    state: &CosmicTextSystemState,
+    candidates: &[cosmic_text::fontdb::ID],
+    db: &cosmic_text::fontdb::Database,
 ) -> Result<usize> {
     if candidates.is_empty() {
         anyhow::bail!("requested font family contains no font matching the other parameters");
@@ -1519,12 +1702,9 @@ fn find_best_match(
     let mut best_index = 0;
     let mut best_score = u32::MAX;
 
-    for (index, font_id) in candidates.iter().enumerate() {
-        let database_id = state.loaded_font(*font_id).font.id();
-        let face_info = state
-            .font_system
-            .db()
-            .face(database_id)
+    for (index, database_id) in candidates.iter().enumerate() {
+        let face_info = db
+            .face(*database_id)
             .context("font face not found in database")?;
 
         let is_italic = matches!(

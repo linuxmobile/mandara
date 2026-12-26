@@ -714,7 +714,7 @@ fn visible_outputs<'a>(list: &'a [mandara_services::audio::Device], cx: &App) ->
 }
 
 /// Height of the app rows at their current presence (rows fold in / out).
-fn apps_content_h(rows: &[(apps::AppGroup, f32)], row_h: f32, gap: f32) -> f32 {
+fn apps_content_h(rows: &[(Rc<apps::AppGroup>, f32)], row_h: f32, gap: f32) -> f32 {
     rows.iter().enumerate().map(|(i, (_g, a))| a * (row_h + if i == 0 { 0.0 } else { gap })).sum()
 }
 
@@ -785,7 +785,7 @@ fn player_level<'a>(groups: &'a [apps::AppGroup], media: Option<&mandara_service
 /// when some app has rows — when nothing plays, the header's status
 /// line already says so, once, and there is no empty card repeating it.
 /// Returns the section and its height (zero when absent).
-fn apps_card(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>, max_list_h: f32, mono: &SharedString, cx: &App) -> (AnyElement, f32) {
+fn apps_card(rows: &[(Rc<apps::AppGroup>, f32)], rc: &RowCx<'_>, max_list_h: f32, mono: &SharedString, cx: &App) -> (AnyElement, f32) {
     if rows.is_empty() {
         return (div().into_any_element(), 0.0);
     }
@@ -956,7 +956,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, apps_ta
 }
 
 /// The sidebar's compact app rows: icon, name and percentage over a slider.
-fn sidebar_apps(rows: &[(apps::AppGroup, f32)], rc: &RowCx<'_>) -> AnyElement {
+fn sidebar_apps(rows: &[(Rc<apps::AppGroup>, f32)], rc: &RowCx<'_>) -> AnyElement {
     let palette = rc.palette;
     let items = rows.iter().enumerate().map(|(i, (g, a))| {
         let gap = if i == 0 { 0.0 } else { tokens::MD };
@@ -1222,7 +1222,7 @@ pub fn register(r: &mut PluginRegistry) {
                 let snapshot = AppsTap::snapshot(&apps_tap, window, cx);
                 super::panel_fx::redraw_in(apps::KEEPALIVE, window, cx);
                 let playing_count = snapshot.groups.iter().filter(|g| !g.corked).count();
-                let playing: Vec<apps::AppGroup> = snapshot.groups.iter().filter(|g| !g.corked).take(SIDEBAR_MAX_APPS).cloned().collect();
+                let playing: smallvec::SmallVec<[&apps::AppGroup; SIDEBAR_MAX_APPS]> = snapshot.groups.iter().filter(|g| !g.corked).take(SIDEBAR_MAX_APPS).collect();
                 let app_rows = side_presence.borrow_mut().frame(&playing, window);
                 let lim = limit(cx);
                 let mono = fonts(cx).mono.clone();

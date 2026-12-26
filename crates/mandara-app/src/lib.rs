@@ -17,7 +17,7 @@
 //!   downloaded release, or a source build) with its system packages,
 //!   compositor integration and login screen; remove it again.
 
-mod alloc;
+pub mod alloc;
 mod changelog_cli;
 pub mod config_mirror;
 pub mod ipc;

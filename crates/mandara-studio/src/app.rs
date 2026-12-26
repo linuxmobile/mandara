@@ -393,6 +393,7 @@ impl StudioView {
                     }
                     Section::About => mandara_ui::plugin_art::release_brand(cx),
                     Section::Desktop => desktop_page::release(cx),
+                    Section::Compositor => compositor_page::release(cx),
                     _ => {}
                 }
                 if covers {
@@ -2147,6 +2148,7 @@ impl Render for StudioView {
             keybind_conflicts::release(cx);
             self.updates.changelog = None;
             self.lock_designs = None;
+            compositor_page::release(cx);
         }
         let fonts = mandara_ui::fonts::fonts(cx);
         // Grain behind the pages and on the cards (`[grain.studio]`, `[grain.cards]`).

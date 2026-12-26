@@ -545,3 +545,25 @@ knobs are opt-in. Further steps not taken here:
 `Attrs` a run is shaped with. A face is cached per `(family, features,
 fallbacks, roundness, variations)`, so two styles with different axes never
 share glyphs.
+
+## 25. Primary fonts load only the faces they match (`cosmic_text_system.rs`)
+
+Patch 11 stopped the default chain from loading whole families; primary fonts
+still did. `font_id` called `load_family`, which loaded every face of the
+requested family (each weight, slant and width) and then picked one with
+`find_best_match`. `load_primary_face` now ranks the family's faces from the
+font database alone, loads the best one, and if it can't be primary (no
+measurement glyph `m`, see patch 11) drops it and takes the next best. The
+family's face list is cached per requested name (cleared by `add_fonts`); a
+font's own `Font::fallbacks` families still load through `load_family`.
+
+## 26. CJK faces in the common fallback (`cosmic_text_system.rs`)
+
+GPUI's line wrapper measures characters one at a time. The CJK marks `、` `，`
+`。` are script `Common`, so cosmic-text has no script fallback for them, and
+its Unix common list lacks them. It then tried every face of the database in
+order, mapping each file and keeping its shaper for the life of the process.
+`FontSystem::new` now uses `MandaraFallback`, which appends the CJK families to
+the common list (the locale's region first) and keeps `NEVER_FALLBACK` out of
+fallbacks. `unicode-script` is a direct dependency for the `Script` type of
+`Fallback`. `mapped_font_files` counts the distinct font files mapped.

@@ -361,48 +361,76 @@ impl gpui::Asset for PreviewThumbnail {
     }
 }
 
+/// A decoded notification image: a raster file as a [`Thumbnail`] or
+/// [`PreviewThumbnail`], or a vector icon rendered at the device-pixel edge
+/// it is drawn at ([`crate::icon_raster::SizedIcon`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ThumbKey {
+    Raster(Arc<Path>, bool),
+    Vector(Arc<Path>, u32),
+}
+
+impl ThumbKey {
+    /// The key `path` drawn `size_px` logical px wide on a `scale` output
+    /// decodes under. An SVG renders at that size: GPUI's own loader
+    /// renders it at twice its canvas (a 512 px app icon became a 4 MiB
+    /// bitmap kept for a 38 px card icon).
+    fn new(path: &Arc<Path>, size_px: f32, scale: f32, preview: bool) -> Self {
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("svgz")) {
+            Self::Vector(path.clone(), crate::icon_raster::edge_for(size_px, scale))
+        } else {
+            Self::Raster(path.clone(), preview)
+        }
+    }
+}
+
 thread_local! {
     /// Thumbnails in use, least recently used first, with their last use.
-    static THUMBS: RefCell<VecDeque<(Arc<Path>, Instant)>> = RefCell::new(VecDeque::with_capacity(THUMB_CACHE_CAP));
+    static THUMBS: RefCell<VecDeque<(ThumbKey, Instant)>> = RefCell::new(VecDeque::with_capacity(THUMB_CACHE_CAP));
 }
 
 /// Drops a thumbnail from GPUI's asset cache and every window's atlas.
-fn evict_thumbnail(path: &Arc<Path>, cx: &mut App) {
-    if let Some(Ok(image)) = cx.fetch_asset::<Thumbnail>(path) {
-        cx.drop_image(image, None);
+fn evict_thumbnail(key: &ThumbKey, cx: &mut App) {
+    match key {
+        ThumbKey::Raster(path, _) => {
+            if let Some(Ok(image)) = cx.fetch_asset::<Thumbnail>(path) {
+                cx.drop_image(image, None);
+            }
+            cx.remove_asset::<Thumbnail>(path);
+            if let Some(Ok(image)) = cx.fetch_asset::<PreviewThumbnail>(path) {
+                cx.drop_image(image, None);
+            }
+            cx.remove_asset::<PreviewThumbnail>(path);
+        }
+        ThumbKey::Vector(path, edge) => crate::icon_raster::forget_cached_edge(path, *edge, cx),
     }
-    cx.remove_asset::<Thumbnail>(path);
-    if let Some(Ok(image)) = cx.fetch_asset::<PreviewThumbnail>(path) {
-        cx.drop_image(image, None);
-    }
-    cx.remove_asset::<PreviewThumbnail>(path);
 }
 
-/// Marks `path` used now; evicts idle thumbnails and the oldest beyond the cap.
-fn touch_thumbnail(path: &Arc<Path>, cx: &mut App) {
+/// Marks `key` used now; evicts idle thumbnails and the oldest beyond the cap.
+fn touch_thumbnail(key: &ThumbKey, cx: &mut App) {
     let now = Instant::now();
-    let evicted: Vec<Arc<Path>> = THUMBS.with(|t| {
+    let evicted: Vec<ThumbKey> = THUMBS.with(|t| {
         let mut t = t.borrow_mut();
-        match t.iter().position(|(p, _)| p == path) {
+        match t.iter().position(|(k, _)| k == key) {
             Some(i) => {
                 if let Some(mut entry) = t.remove(i) {
                     entry.1 = now;
                     t.push_back(entry);
                 }
             }
-            None => t.push_back((path.clone(), now)),
+            None => t.push_back((key.clone(), now)),
         }
         let mut out = Vec::new();
         while t.len() > THUMB_CACHE_CAP || t.front().is_some_and(|(_, used)| now.duration_since(*used) > THUMB_IDLE) {
             match t.pop_front() {
-                Some((p, _)) => out.push(p),
+                Some((k, _)) => out.push(k),
                 None => break,
             }
         }
         out
     });
-    for p in &evicted {
-        evict_thumbnail(p, cx);
+    for k in &evicted {
+        evict_thumbnail(k, cx);
     }
 }
 
@@ -413,36 +441,40 @@ fn release_card(cx: &mut App) {
     if crate::toasts::list_on_screen(cx) || hub(cx).read(cx).notifications.items.iter().any(|n| n.popup) {
         return;
     }
-    let all: Vec<Arc<Path>> = THUMBS.with(|t| {
+    let all: Vec<ThumbKey> = THUMBS.with(|t| {
         let mut t = t.borrow_mut();
-        let all = t.drain(..).map(|(path, _)| path).collect();
+        let all = t.drain(..).map(|(key, _)| key).collect();
         t.shrink_to(THUMB_CACHE_CAP);
         all
     });
-    for path in &all {
-        evict_thumbnail(path, cx);
+    for key in &all {
+        evict_thumbnail(key, cx);
     }
 }
 
-/// An image source that decodes `path` as a bounded thumbnail (SVGs are
-/// vector: GPUI rasterizes those at their drawn size already).
-fn thumbnail_source(path: Arc<Path>) -> gpui::ImageSource {
-    let vector = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
-    if vector {
-        return path.into();
-    }
+/// An image source that decodes `path` for `size_px` logical px: a raster
+/// file as a bounded thumbnail, an SVG rendered at its drawn size.
+fn thumbnail_source(path: Arc<Path>, size_px: f32) -> gpui::ImageSource {
     gpui::ImageSource::Custom(Arc::new(move |window, cx| {
-        touch_thumbnail(&path, cx);
-        window.use_asset::<Thumbnail>(&path, cx)
+        let key = ThumbKey::new(&path, size_px, window.scale_factor(), false);
+        touch_thumbnail(&key, cx);
+        match key {
+            ThumbKey::Raster(path, _) => window.use_asset::<Thumbnail>(&path, cx),
+            ThumbKey::Vector(path, edge) => window.use_asset::<crate::icon_raster::SizedIcon>(&crate::icon_raster::IconKey { path, edge }, cx),
+        }
     }))
 }
 
 /// A preview image source, decoded at preview size (icon thumbs stay
 /// at icon size; both share the usage tracking above).
-fn preview_source(path: Arc<Path>) -> gpui::ImageSource {
+fn preview_source(path: Arc<Path>, size_px: f32) -> gpui::ImageSource {
     gpui::ImageSource::Custom(Arc::new(move |window, cx| {
-        touch_thumbnail(&path, cx);
-        window.use_asset::<PreviewThumbnail>(&path, cx)
+        let key = ThumbKey::new(&path, size_px, window.scale_factor(), true);
+        touch_thumbnail(&key, cx);
+        match key {
+            ThumbKey::Raster(path, _) => window.use_asset::<PreviewThumbnail>(&path, cx),
+            ThumbKey::Vector(path, edge) => window.use_asset::<crate::icon_raster::SizedIcon>(&crate::icon_raster::IconKey { path, edge }, cx),
+        }
     }))
 }
 
@@ -452,7 +484,7 @@ pub fn notification_icon(n: &Notification, size_px: f32, palette: &MandaraPalett
     let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
     match resolve_icon(path, &n.app_name) {
         // The image carries the radius itself (parents clip rectangles only).
-        Some(p) => img(thumbnail_source(p)).size(px(size_px)).flex_none().rounded(px(crate::style::radius(size_px * ICON_RADIUS_FRAC))).object_fit(ObjectFit::Cover).into_any_element(),
+        Some(p) => img(thumbnail_source(p, size_px)).size(px(size_px)).flex_none().rounded(px(crate::style::radius(size_px * ICON_RADIUS_FRAC))).object_fit(ObjectFit::Cover).into_any_element(),
         // Shell-posted notifications name a Mandara icon (e.g. "timer").
         None => {
             let accent = readable(palette.primary, palette);
@@ -597,7 +629,7 @@ pub(crate) fn shape_div(shape: gpui_m3::ShapeName, side: f32, fill: mandara_them
 fn poster_icon(n: &Notification, size_px: f32, palette: &MandaraPalette) -> AnyElement {
     let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
     match resolve_icon(path, &n.app_name) {
-        Some(p) => img(thumbnail_source(p))
+        Some(p) => img(thumbnail_source(p, size_px))
             .size(px(size_px))
             .flex_none()
             .rounded(px(crate::style::radius(size_px * ICON_RADIUS_FRAC)))
@@ -920,7 +952,7 @@ fn app_turn(app: &str) -> u32 {
 fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette) -> AnyElement {
     let path = n.icon.strip_prefix("file://").unwrap_or(&n.icon);
     match resolve_icon(path, &n.app_name) {
-        Some(p) => img(thumbnail_source(p))
+        Some(p) => img(thumbnail_source(p, side))
             .size(px(side))
             .flex_none()
             .rounded(px(crate::style::radius(side * ICON_RADIUS_FRAC)))
@@ -938,7 +970,7 @@ fn list_badge(n: &Notification, side: f32, palette: &MandaraPalette) -> AnyEleme
 fn list_seat(n: &Notification, sidebar: bool, palette: &MandaraPalette) -> AnyElement {
     if let Some(path) = preview_path(n) {
         let side = if sidebar { PREVIEW_SIDEBAR_PX } else { PREVIEW_PX };
-        return img(preview_source(Arc::from(path)))
+        return img(preview_source(Arc::from(path), side))
             .size(px(side))
             .flex_none()
             .rounded(px(crate::style::radius(side * 0.25)))
@@ -2486,6 +2518,16 @@ mod tests {
         assert_eq!(preview_path(&n), None, "a missing file previews nothing");
         n.icon = "camera".into();
         assert_eq!(preview_path(&n), None, "a theme icon name is a badge, not a preview");
+    }
+
+    #[test]
+    fn vector_icons_decode_at_their_drawn_size() {
+        let svg: Arc<Path> = Arc::from(Path::new("/usr/share/icons/hicolor/scalable/apps/app.svg"));
+        assert_eq!(ThumbKey::new(&svg, LIST_BADGE_PX, 1.5, false), ThumbKey::Vector(svg.clone(), crate::icon_raster::edge_for(LIST_BADGE_PX, 1.5)));
+        assert_eq!(ThumbKey::new(&svg, PREVIEW_PX, 1.0, true), ThumbKey::Vector(svg.clone(), crate::icon_raster::edge_for(PREVIEW_PX, 1.0)));
+        let png: Arc<Path> = Arc::from(Path::new("/tmp/shot.png"));
+        assert_eq!(ThumbKey::new(&png, LIST_BADGE_PX, 1.5, false), ThumbKey::Raster(png.clone(), false), "raster icons stay bounded thumbnails");
+        assert_eq!(ThumbKey::new(&png, PREVIEW_PX, 1.5, true), ThumbKey::Raster(png.clone(), true), "raster previews use the preview asset");
     }
 
     #[test]

@@ -21,6 +21,8 @@ use mandara_i18n::{t, tf, tr};
 use mandara_theme::{Color, MandaraPalette};
 use mandara_ui::icons::icon;
 
+use std::sync::Arc;
+
 use super::StudioView;
 use super::compositor_page::{badge, button, card};
 use crate::tokens::*;
@@ -32,8 +34,9 @@ const SECS_PER_DAY: u64 = 24 * SECS_PER_HOUR;
 
 #[derive(Default)]
 struct DoctorUi {
-    /// Last report per compositor (by `Target::index`).
-    reports: [Option<Report>; Target::ALL.len()],
+    /// Last report per compositor (by `Target::index`), shared with the
+    /// frames that draw it instead of copied into each.
+    reports: [Option<Arc<Report>>; Target::ALL.len()],
     running: [bool; Target::ALL.len()],
     /// The stored report was asked for (once per compositor).
     started: [bool; Target::ALL.len()],
@@ -42,8 +45,32 @@ struct DoctorUi {
     /// The last fix's outcome: (worked, text).
     message: Option<(bool, String)>,
     snoozed: [bool; Target::ALL.len()],
+    /// Moved on by [`release`]: a check or fix of an earlier visit keeps
+    /// its answer to itself.
+    visit: u64,
 }
 impl Global for DoctorUi {}
+
+impl DoctorUi {
+    fn holds(&self) -> bool {
+        self.reports.iter().any(Option::is_some) || self.started.contains(&true) || self.running.contains(&true) || self.message.is_some()
+    }
+
+    /// Forgets the visit; a fix still running keeps its mark.
+    fn release(&mut self) {
+        *self = Self { visit: self.visit.wrapping_add(1), busy: self.busy.take(), ..Self::default() };
+    }
+}
+
+/// Drops the reports and the last fix's note (the Compositor page was
+/// left): the next visit reads the stored report again, which is cheap.
+/// Checks still running finish into nothing. A fix still running keeps
+/// its mark, so no second fix starts on the same files before it ends.
+pub(super) fn release(cx: &mut gpui::App) {
+    if cx.try_global::<DoctorUi>().is_some_and(DoctorUi::holds) {
+        cx.global_mut::<DoctorUi>().release();
+    }
+}
 
 fn doctor_ui<'a>(cx: &'a mut Context<StudioView>) -> &'a mut DoctorUi {
     if !cx.has_global::<DoctorUi>() {
@@ -126,6 +153,7 @@ impl StudioView {
         }
         ui.running[i] = true;
         ui.started[i] = true;
+        let visit = ui.visit;
         let task = cx.background_executor().spawn(async move {
             let report = if fresh { dstate::record(doctor::check(target)) } else { dstate::check_cached(target).0 };
             let snoozed = dstate::is_snoozed(&report);
@@ -135,7 +163,10 @@ impl StudioView {
             let (report, snoozed) = task.await;
             let _ = this.update(cx, |_, cx| {
                 let ui = doctor_ui(cx);
-                ui.reports[i] = Some(report);
+                if ui.visit != visit {
+                    return;
+                }
+                ui.reports[i] = Some(Arc::new(report));
                 ui.snoozed[i] = snoozed;
                 ui.running[i] = false;
                 cx.notify();
@@ -153,6 +184,7 @@ impl StudioView {
         }
         ui.busy = Some(id.clone());
         ui.message = None;
+        let visit = ui.visit;
         let shell = cx.try_global::<crate::perf::ShellQuery>().cloned();
         let compositor = cfg.effective_compositor().into_owned();
         let task = cx.background_executor().spawn(async move {
@@ -196,10 +228,16 @@ impl StudioView {
             let (after, message) = task.await;
             let _ = this.update(cx, |_, cx| {
                 let ui = doctor_ui(cx);
-                if let Some(after) = after {
-                    ui.reports[target.index()] = Some(after);
-                }
+                // The fix is done either way; its report and note belong
+                // to the visit that asked for it.
                 ui.busy = None;
+                if ui.visit != visit {
+                    cx.notify();
+                    return;
+                }
+                if let Some(after) = after {
+                    ui.reports[target.index()] = Some(Arc::new(after));
+                }
                 ui.message = Some(message);
                 cx.notify();
             });
@@ -225,8 +263,8 @@ impl StudioView {
         let (report, running, snoozed, busy, message) = (ui.reports[i].clone(), ui.running[i], ui.snoozed[i], ui.busy.clone(), ui.message.clone());
         let compositor = target.name();
         let version = report.as_ref().and_then(|r| r.version.clone()).map(|v| format!("{compositor} {v}")).unwrap_or_else(|| compositor.to_string());
-        let problems = report.as_ref().map_or(0, Report::problems);
-        let note = report.as_ref().and_then(availability_note);
+        let problems = report.as_deref().map_or(0, Report::problems);
+        let note = report.as_deref().and_then(availability_note);
         let (status, tone, glyph) = match (&report, note) {
             (None, _) => (tf("Checking your {compositor} config…", &[("compositor", &compositor)]), p.on_surface_variant, "refresh"),
             (Some(_), Some(note)) => (note.to_string(), p.on_surface_variant, "note"),
@@ -269,7 +307,8 @@ impl StudioView {
             let color = if ok { p.success_emerald } else { p.urgent_coral };
             col = col.child(div().px(px(SPACE_14_PX)).py(px(SPACE_10_PX)).rounded(px(RADIUS_12_PX)).text_size(px(TEXT_12_5_PX)).bg(color.with_alpha(ALPHA_12).hsla()).text_color(color.hsla()).child(mandara_ui::bidi::paragraph(text)));
         }
-        if let Some(mut r) = report.filter(diagnostic_details) {
+        if let Some(r) = report.as_deref().filter(|r| diagnostic_details(r)) {
+            let mut r = r.clone();
             let target = r.target;
             r.diagnostics.retain(|diagnostic| show_diagnostic(target, diagnostic));
             let mono = mandara_ui::fonts::fonts(cx).mono.clone();
@@ -384,6 +423,34 @@ impl StudioView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaving_drops_reports_but_keeps_a_running_fix_marked() {
+        let report = Report {
+            target: Target::Mango,
+            checker: "mango -p".into(),
+            version: None,
+            status: CheckerStatus::Ran,
+            verified_parser: true,
+            root: std::path::PathBuf::new(),
+            files: Vec::new(),
+            diagnostics: Vec::new(),
+            checked_at: 0,
+            duration_ms: 0,
+            raw: String::new(),
+        };
+        let mut ui = DoctorUi::default();
+        ui.reports[0] = Some(Arc::new(report));
+        ui.started = [true; Target::ALL.len()];
+        ui.running[1] = true;
+        ui.busy = Some("line-3".into());
+        ui.message = Some((true, "Removed line 3".into()));
+        assert!(ui.holds());
+        ui.release();
+        assert!(!ui.holds(), "reports, started and running marks and the note are gone");
+        assert_eq!(ui.visit, 1, "checks and fixes of the earlier visit are stale");
+        assert_eq!(ui.busy.as_deref(), Some("line-3"), "no second fix starts before the first ends");
+    }
 
     #[test]
     fn kwin_availability_stays_a_single_status_note_without_reminders() {
