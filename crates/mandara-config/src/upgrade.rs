@@ -346,8 +346,8 @@ disabled = ["notes"]
         assert_eq!(depth.face, crate::desktop_widgets::ClockFace::Classic, "the removed depth-stacked face reads as classic");
         let WidgetKind::Clock(c) = &w.items[1].kind else { panic!() };
         assert_eq!((c.locale.numerals, c.locale.calendar), (Numerals::Western, Calendar::Gregorian));
-        let WidgetKind::Fetch(m) = &w.items[2].kind else { panic!() };
-        assert_eq!((m.locale.numerals, m.look.font), (Numerals::Auto, FontRole::Mono), "a monitor reads as the machine card, a chosen face stays");
+        let WidgetKind::Stats(m) = &w.items[2].kind else { panic!() };
+        assert_eq!((m.locale.numerals, m.look.font), (Numerals::Auto, FontRole::Mono), "a monitor reads as the stats widget, a chosen face stays");
         let text = toml::to_string(&cfg.desktop.widgets).unwrap();
         assert!(!text.contains("eastern_numerals"), "the old key isn't written back");
         // The removed spellings load as their fallbacks, never error.

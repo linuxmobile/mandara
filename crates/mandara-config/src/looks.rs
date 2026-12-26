@@ -45,7 +45,6 @@ use crate::bar_items::{self, Layout};
 use crate::bar_styles::BarStyle;
 use crate::components::ComponentPreset;
 use crate::desktop::{AutoHideMode, CornerAction};
-use crate::desktop_cards::{self as cards, CALENDAR, NOW_PLAYING};
 use crate::desktop_widgets::{Anchor, ClockFace, ClockWidget, DesktopWidget, Placement, WidgetKind};
 use crate::alerts::ToastPosition;
 use crate::motion::Preset as MotionPreset;
@@ -198,8 +197,6 @@ pub struct LookDef {
     pub ui_font: &'static str,
     pub display_font: &'static str,
     pub radius_scale: f32,
-    pub now_playing: Option<Anchor>,
-    pub calendar: Option<Anchor>,
     /// The desktop clock widget (`None`: no clock).
     pub clock: Option<(ClockFace, Anchor)>,
     /// The clock is drawn giant (else at its designed size).
@@ -255,8 +252,6 @@ const KEEP: LookDef = LookDef {
     ui_font: "Google Sans Flex",
     display_font: "Google Sans Flex",
     radius_scale: 1.0,
-    now_playing: None,
-    calendar: None,
     clock: None,
     large_clock: false,
     dock_media_chip: false,
@@ -286,7 +281,6 @@ pub const LOOKS: [LookDef; 19] = [
         ui_font: "Google Sans Flex",
         display_font: "Google Sans Flex",
         radius_scale: 1.15,
-        now_playing: Some(Anchor::BottomLeft),
         clock: Some((ClockFace::Headline, Anchor::TopLeft)),
         ..KEEP
     },
@@ -301,8 +295,7 @@ pub const LOOKS: [LookDef; 19] = [
         ui_font: "Google Sans Flex",
         display_font: "Google Sans Flex",
         radius_scale: 0.6,
-        calendar: Some(Anchor::TopRight),
-        clock: Some((ClockFace::Minimal, Anchor::Left)),
+        clock: Some((ClockFace::Headline, Anchor::Left)),
         components: ComponentPreset::Minimal,
         ..KEEP
     },
@@ -340,7 +333,7 @@ pub const LOOKS: [LookDef; 19] = [
         bar: plain(BarLayout::Micro, BarPosition::Top, false, 0.9),
         zones: ZONES_MICRO,
         radius_scale: 1.2,
-        clock: Some((ClockFace::Minimal, Anchor::Center)),
+        clock: Some((ClockFace::Headline, Anchor::Center)),
         components: ComponentPreset::Expressive,
         ..KEEP
     },
@@ -351,8 +344,7 @@ pub const LOOKS: [LookDef; 19] = [
         seed: (0.55, 0.09, 285.0),
         bar: plain(BarLayout::MinimalEdge, BarPosition::Left, true, 1.0),
         zones: ZONES_SIDE,
-        calendar: Some(Anchor::TopRight),
-        clock: Some((ClockFace::Minimal, Anchor::Left)),
+        clock: Some((ClockFace::Headline, Anchor::Left)),
         components: ComponentPreset::BrutalistSoft,
         ..KEEP
     },
@@ -398,7 +390,7 @@ pub const LOOKS: [LookDef; 19] = [
         bar: LookBar::Style(BarStyle::Expressive),
         zones: BarStyle::Expressive.zones(),
         radius_scale: 1.2,
-        clock: Some((ClockFace::Minimal, Anchor::TopLeft)),
+        clock: Some((ClockFace::Headline, Anchor::TopLeft)),
         components: ComponentPreset::Expressive,
         motion: Some(MotionPreset::Bouncy),
         // A bottom bar: the dock would sit on it.
@@ -413,7 +405,6 @@ pub const LOOKS: [LookDef; 19] = [
         bar: LookBar::Style(BarStyle::RamlTram),
         zones: BarStyle::RamlTram.zones(),
         display_font: "Google Sans Flex",
-        now_playing: Some(Anchor::BottomRight),
         clock: Some((ClockFace::Headline, Anchor::TopRight)),
         components: ComponentPreset::MaterialYou,
         motion: Some(MotionPreset::Snappy),
@@ -427,8 +418,7 @@ pub const LOOKS: [LookDef; 19] = [
         variant: SchemeVariant::Vibrant,
         bar: LookBar::Style(BarStyle::Rail),
         zones: BarStyle::Rail.zones(),
-        calendar: Some(Anchor::TopRight),
-        clock: Some((ClockFace::Numerals, Anchor::Center)),
+        clock: Some((ClockFace::Analog, Anchor::Center)),
         components: ComponentPreset::Expressive,
         ..KEEP
     },
@@ -442,7 +432,7 @@ pub const LOOKS: [LookDef; 19] = [
         ui_font: "Google Sans Flex",
         display_font: "Google Sans Flex",
         radius_scale: 0.3,
-        clock: Some((ClockFace::DotMatrix, Anchor::TopLeft)),
+        clock: Some((ClockFace::Headline, Anchor::TopLeft)),
         components: ComponentPreset::BrutalistSoft,
         motion: Some(MotionPreset::Snappy),
         // A bottom bar: the dock would sit on it.
@@ -457,7 +447,7 @@ pub const LOOKS: [LookDef; 19] = [
         variant: SchemeVariant::Vibrant,
         bar: LookBar::Style(BarStyle::PharosBeam),
         zones: BarStyle::PharosBeam.zones(),
-        clock: Some((ClockFace::Ring, Anchor::Center)),
+        clock: Some((ClockFace::Headline, Anchor::Center)),
         components: ComponentPreset::Expressive,
         motion: Some(MotionPreset::Bouncy),
         ..KEEP
@@ -486,7 +476,7 @@ pub const LOOKS: [LookDef; 19] = [
         bar: LookBar::Style(BarStyle::TileDock),
         zones: BarStyle::TileDock.zones(),
         radius_scale: 1.25,
-        clock: Some((ClockFace::Boxes, Anchor::Center)),
+        clock: Some((ClockFace::Headline, Anchor::Center)),
         motion: Some(MotionPreset::Bouncy),
         // A bottom bar: the dock would sit on it.
         dock: LookDock::Off,
@@ -501,9 +491,7 @@ pub const LOOKS: [LookDef; 19] = [
         bar: LookBar::Style(BarStyle::Segmented),
         zones: BarStyle::Segmented.zones(),
         radius_scale: 1.3,
-        now_playing: Some(Anchor::BottomLeft),
-        calendar: Some(Anchor::TopRight),
-        clock: Some((ClockFace::Ring, Anchor::Center)),
+        clock: Some((ClockFace::Headline, Anchor::Center)),
         components: ComponentPreset::Expressive,
         motion: Some(MotionPreset::Bouncy),
         ..KEEP
@@ -518,8 +506,7 @@ pub const LOOKS: [LookDef; 19] = [
         zones: ZONES_DESK,
         display_font: "Google Sans Flex",
         radius_scale: 0.8,
-        calendar: Some(Anchor::TopRight),
-        clock: Some((ClockFace::Minimal, Anchor::TopLeft)),
+        clock: Some((ClockFace::Headline, Anchor::TopLeft)),
         components: ComponentPreset::Minimal,
         motion: Some(MotionPreset::Subtle),
         // A bottom bar: the dock would sit on it.
@@ -535,8 +522,6 @@ pub const LOOKS: [LookDef; 19] = [
         dark: false,
         bar: plain(BarLayout::FloatingPills, BarPosition::Top, false, 1.0),
         radius_scale: 0.9,
-        now_playing: Some(Anchor::BottomLeft),
-        calendar: Some(Anchor::TopRight),
         clock: Some((ClockFace::Headline, Anchor::TopLeft)),
         components: ComponentPreset::Expressive,
         dock: LookDock::On { magnification: false },
@@ -927,15 +912,6 @@ impl LookDef {
                 ink_look(&mut clock.look);
             }
             list.add(DesktopWidget { place: p, kind: WidgetKind::Clock(clock), ..DesktopWidget::default() });
-        }
-        let mut add = |card: &str, anchor: Anchor| {
-            list.add(cards::new_card(card, anchor));
-        };
-        if let Some(a) = self.now_playing {
-            add(NOW_PLAYING, a);
-        }
-        if let Some(a) = self.calendar {
-            add(CALENDAR, a);
         }
         list.items
     }

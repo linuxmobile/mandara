@@ -92,9 +92,8 @@ fn slider(prefix: &str, id: &str, what: &'static str, value: f32, range: (f32, f
     row(tr(what), div().w(px(DIM_240_PX)).child(control), p)
 }
 
-/// Exclude agenda cards before making the same sanitized copy used on save.
+/// The public copy offered in the authentication widget gallery.
 fn gallery(widget: &DesktopWidget) -> Option<DesktopWidget> {
-    if matches!(&widget.kind, dw::WidgetKind::Date(d) if d.layout == dw::DateLayout::Agenda) { return None; }
     preauth::copy(widget)
 }
 
@@ -191,10 +190,12 @@ mod tests {
         assert_eq!(cfg.items.len(), 1);
     }
     #[test]
-    fn gallery_does_not_offer_an_agenda_without_events() {
-        let widget = DesktopWidget { kind: dw::WidgetKind::Date(dw::DateWidget { layout: dw::DateLayout::Agenda, ..Default::default() }), ..Default::default() };
-        assert!(gallery(&widget).is_none());
+    fn gallery_offers_public_widgets_only() {
+        let date = DesktopWidget { kind: dw::WidgetKind::Date(dw::DateWidget::default()), ..Default::default() };
+        assert!(gallery(&date).is_some());
         assert!(gallery(&DesktopWidget::default()).is_some());
+        let media = DesktopWidget { kind: dw::WidgetKind::Media(Default::default()), ..Default::default() };
+        assert!(gallery(&media).is_none());
     }
 
 }

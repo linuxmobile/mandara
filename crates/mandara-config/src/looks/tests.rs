@@ -99,14 +99,12 @@ fn apply_then_restore_round_trips() {
     let night = find("night-frame").unwrap().apply(&mine, LookOptions::default());
     assert_eq!(night.bar.position, BarPosition::Left);
     assert!(night.bar.screen_frame);
-    let on: Vec<&str> = cards::enabled_cards(&night.desktop.widgets).map(|(_, c)| c.card.as_str()).collect();
-    assert_eq!(on, [CALENDAR]);
+    assert!(night.desktop.widgets.items.iter().any(|w| matches!(w.kind, WidgetKind::Clock(_))));
     // A second look keeps the first snapshot.
     assert!(before_snapshot(&night, "later").is_none());
     let wave = find("anfushi-wave").unwrap().apply(&night, LookOptions::default());
     assert_eq!(wave.bar.layout, BarLayout::Micro);
-    let on: Vec<&str> = cards::enabled_cards(&wave.desktop.widgets).map(|(_, c)| c.card.as_str()).collect();
-    assert!(on.is_empty(), "anfushi-wave adds no card, only its clock: {on:?}");
+    assert_eq!(wave.desktop.widgets.items.iter().filter(|w| matches!(w.kind, WidgetKind::Clock(_))).count(), 1, "anfushi-wave adds only its clock");
     let back = restore(&wave, &before).unwrap();
     assert_eq!(back, mine, "restoring brings the exact setup back");
     assert!(back.looks.active.is_empty());
@@ -285,7 +283,7 @@ fn yours() -> ShellConfig {
     let mut list = DesktopWidgetsConfig { migrated: true, ..DesktopWidgetsConfig::default() };
     list.add(DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Analog, ..Default::default() }), place: Placement { anchor: Anchor::BottomRight, x: -0.1, y: -0.2, scale: 1.3, ..Default::default() }, ..Default::default() });
     list.add(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), place: Placement { anchor: Anchor::Top, ..Default::default() }, ..Default::default() });
-    list.add(cards::new_card("plugin:pomodoro/timer", Anchor::Left));
+    list.add(crate::desktop_cards::new_card("plugin:pomodoro/timer", Anchor::Left));
     c.desktop.widgets = list;
     c.plugins.enabled.push("pomodoro".into());
     c.bar.left.push("my-wasm-widget".into());
@@ -383,7 +381,7 @@ fn an_older_look_config_is_read_safely() {
     old.looks.active = night.id.into();
     old.desktop.widgets.migrated = true;
     let mut items = night.widgets();
-    items.push(DesktopWidget { id: "clock-9".into(), kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Ring, ..Default::default() }), ..Default::default() });
+    items.push(DesktopWidget { id: "clock-9".into(), kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Headline, ..Default::default() }), ..Default::default() });
     old.desktop.widgets.items = items;
     let wave = find("anfushi-wave").unwrap();
     let next = wave.apply(&old, LookOptions::default());

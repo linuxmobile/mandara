@@ -12908,3 +12908,9 @@
 "{speed} m/s" = "{speed} m/dtk"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” harus memuat program konfigurasi Anda dan argumennya, seperti [\"cargo\", \"run\"]."
+
+"Desktop calendar" = "Kalender desktop"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "Jam utama di desktop: dial analog dan angka bertumpuk"
+"System stats, screen time and your GitHub year" = "Statistik sistem, waktu layar, dan tahun GitHub Anda"
+"The track on the desktop while a player is loaded" = "Lagu di desktop selama pemutar dimuat"
+"This month and this week on the desktop, with your events" = "Bulan dan minggu ini di desktop, dengan acara Anda"

@@ -12836,3 +12836,9 @@
 "{speed} m/s" = "{speed} మీ/సె"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run”లో మీ కాన్ఫిగరేషన్ ప్రోగ్రామ్ మరియు దాని ఆర్గ్యుమెంట్‌లు ఉండాలి, ఉదాహరణకు [\"cargo\", \"run\"]."
+
+"Desktop calendar" = "డెస్క్‌టాప్ క్యాలెండర్"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "డెస్క్‌టాప్‌పై పెద్ద గడియారాలు: అనలాగ్ డయాల్ మరియు పేర్చిన అంకెలు"
+"System stats, screen time and your GitHub year" = "సిస్టమ్ గణాంకాలు, స్క్రీన్ సమయం మరియు మీ GitHub సంవత్సరం"
+"The track on the desktop while a player is loaded" = "ప్లేయర్ లోడ్ అయి ఉన్నప్పుడు డెస్క్‌టాప్‌లో ట్రాక్"
+"This month and this week on the desktop, with your events" = "ఈ నెల మరియు ఈ వారం డెస్క్‌టాప్‌పై, మీ ఈవెంట్‌లతో"

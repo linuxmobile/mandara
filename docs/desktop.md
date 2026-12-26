@@ -90,8 +90,8 @@ Your own setup is saved first. **Restore my look** brings it back in one click. 
 
 <table>
 <tr>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-corniche-dusk-light.webp"/><img src="screenshots/look-corniche-dusk.webp" alt="Corniche Dusk over a rose sunset: glass pills, a stacked-digits clock, a system monitor and a now-playing card with lyrics" width="100%"/></picture><br/><sub><b>Corniche Dusk</b></sub></td>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-pharos-ink-light.webp"/><img src="screenshots/look-pharos-ink.webp" alt="Pharos Ink over ink contour lines: a hairline bar with mini stats, a greeting clock and a calendar card" width="100%"/></picture><br/><sub><b>Pharos Ink</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-corniche-dusk-light.webp"/><img src="screenshots/look-corniche-dusk.webp" alt="Corniche Dusk over a rose sunset: glass pills and a stacked-digits clock" width="100%"/></picture><br/><sub><b>Corniche Dusk</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-pharos-ink-light.webp"/><img src="screenshots/look-pharos-ink.webp" alt="Pharos Ink over ink contour lines: a hairline bar with mini stats and a stacked-digits clock" width="100%"/></picture><br/><sub><b>Pharos Ink</b></sub></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-montaza-crimson-light.webp"/><img src="screenshots/look-montaza-crimson.webp" alt="Montaza Crimson over a red and amber glow: an island bar, a framed clock and framed bars" width="100%"/></picture><br/><sub><b>Montaza Crimson</b></sub></td>
@@ -99,7 +99,7 @@ Your own setup is saved first. **Restore my look** brings it back in one click. 
 </tr>
 <tr>
 <td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-anfushi-wave-light.webp"/><img src="screenshots/look-anfushi-wave.webp" alt="Anfushi Wave over layered sea: the micro pill, a superscript clock, katakana down the side and a glowing wave visualizer" width="100%"/></picture><br/><sub><b>Anfushi Wave</b></sub></td>
-<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-night-frame-light.webp"/><img src="screenshots/look-night-frame.webp" alt="Night Frame under the northern lights: a side bar framing the screen, a greeting clock, a calendar card and mirrored bars" width="100%"/></picture><br/><sub><b>Night Frame</b></sub></td>
+<td width="50%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="screenshots/look-night-frame-light.webp"/><img src="screenshots/look-night-frame.webp" alt="Night Frame under the northern lights: a side bar framing the screen, a stacked-digits clock and mirrored bars" width="100%"/></picture><br/><sub><b>Night Frame</b></sub></td>
 </tr>
 </table>
 
@@ -140,40 +140,41 @@ Apply sets the icons for Mandara's launcher, dock, and tray, and for your deskto
 
 ## Desktop widgets
 
-Five new designs join the existing widget families:
-
-| Family          | Designs                                        |
-| --------------- | ---------------------------------------------- |
-| Calendar card   | Date ticket, Perpetual calendar |
-| Desktop weather | Weather ribbon, Thermometer, Humidity rose     |
-
-The thermometer uses today's reported range. When weather is missing it shows an unavailable state instead of a sample reading.
-
-Add widgets in **Studio → Desktop → Widgets → Add a widget**. Clock families have a **Style** choice. Weather and date widgets have a **Layout** choice. Size, colour, font, plate, and placement use the same editor as the existing widgets. Eligible kinds can also go on the [login and lock screens](lock-and-login.md#widgets-on-login-and-lock-screens).
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="screenshots/widgets-desk.webp" alt="A cookie analog clock, a quote, a month calendar, a taped to-do list on torn paper, a sticky note, the focus timer and upcoming events" width="100%"/><br/><sub><b>Productivity</b>: a to-do list you tick, a sticky note, the focus timer, calendars</sub></td>
-<td width="50%" valign="top"><img src="screenshots/widgets-music.webp" alt="A player card, a pocket player, a cover cut to a flower, a side pill, an LED meter, a dot-matrix clock and the desk cat" width="100%"/><br/><sub><b>Now playing</b>, an LED meter and the desk cat</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="screenshots/widgets-you.webp" alt="Digit tiles, the year in dots, a profile card on a squircle with a hard shadow, wavy gauges, quick toggles and a volume slider" width="100%"/><br/><sub><b>You</b>: a profile card, toggles and sliders</sub></td>
-</tr>
-</table>
+Each widget is a Material 3 Expressive card or bare typographic element that
+you place on the wallpaper. Add them in **Studio → Desktop → Widgets → Add a
+widget**. Clock families have a **Style** choice; placement, size, colour,
+font, shape and frame use the same settings sheet for every widget. Eligible
+kinds can also go on the [login and lock screens](lock-and-login.md#widgets-on-login-and-lock-screens).
 
 ### What you can put on the desktop
 
-Hero clocks come in stacked-digits, ring, minimal, and analog dial forms (a scalloped dial with dot hour marks, capsule hands and, in the pill date style, the date and weather under it), with an optional seconds hand. The ring clock is a tonal disc with a thick wavy progress line round the time inside it. The minimal clock is a simple stadium pill: the date over a huge time, with how much of the hour or day has passed under it as a small accent line. You can turn that percent line off in Studio. There is weather as an expressive two-tone card (the temperature and its icon in one pane, the place, the condition, humidity and wind in the other), a world clock as a tonal card listing your cities with their times (click its + to choose them in Studio), and a countdown you build from tiles: minutes left today in a scalloped badge, days to the weekend, to next month and to next year, or your own date. Show one tile, two side by side, or all four in a grid. It is the same widget either way. You pick which measures it shows in Studio.
+Clocks come as stacked digits, a classic two-tone stacked clock, or an analog
+dial (a scalloped dial with dot or tick marks, capsule or blade hands, and an
+optional seconds hand). The analog dial's pill date style shows the date and
+weather under the dial. The classic clock keeps its date pill, audio ring and
+glow. The stacked digits and classic faces round their numerals' corners by
+how much you set in Studio (**Rounded numerals**); a font without a roundness
+axis keeps its square corners.
 
-More clock faces are sold in Studio's gallery under one tile per family, Analog and Digital, plus the classic clock, each with a **Style** choice. The faces are the time in a shape, dot-matrix digits on a tonal plate, a digit in each connected tile, a slanted HUD, and hands over giant numerals. The classic clock's face is two stacked rows of giant digits with no colon: the hours over the minutes, each digit tucked into the next and the rows overlapping, the digits in two tones in a checkerboard and nothing behind them but a soft shadow. Where the digits overlap, the front tone cuts the back tone along its own contour, so you see the wallpaper in the channel between them. Seconds or AM/PM sit small at the top corner. The Digital family's stacked-digits clock puts the same woven rows bare on the wallpaper, in the foreground and accent tones, with the small seconds or AM/PM at its top corner and no date. Both faces round their digits' corners by how much you ask in Studio (**Rounded numerals**, soft by default); a font without a roundness axis keeps its square corners.
+Beyond clocks, you can place the weather as a two-pane card (the temperature
+and its icon in one pane, the place, condition, humidity and wind in the
+other), a world clock listing your cities with their times, a countdown built
+from tiles (minutes left today, days to the weekend, the month, the year, or
+your date), a painted month calendar or week strip with your events, the
+player card (cover and transport while music plays), system stats as separate
+CPU, RAM, GPU, shared-memory, temperature or battery cards (or several side by
+side), screen time, your GitHub contribution year, and a dark To-Do & Notes
+card with a tab for each.
 
-Beyond clocks, you can place painted month, agenda, and date-tile calendars and a week strip on its own rounded card, its month in a pill and today on a small accent tile; weather as a sentence, a disc, or an hourly chart; a profile card; quick toggles whose tiles change shape when switched; volume and brightness sliders; what plays on a player card; a pocket player; a shaped cover, a side pill, or lyrics; your processor, memory, graphics, shared graphics memory and temperature as separate cards (each with its value big, its recent history under it and the other readings in its foot; pick several in Studio and they sit side by side as tiles); screen time; an "at a glance" line; your GitHub contribution year; exchange rates; Claude Code's token use; and a dark to-do and notes card, with a tab for each: tick and delete tasks where they sit, click a note to open it, and use its + to add in the panel.
+Clocks and calendars redraw once a minute. Only a seconds hand, or the stacked
+digits' small seconds, animates each second, and only while the desktop is in
+sight. GitHub contributions go online only once you switch that on.
 
-Clicks work on the desktop itself. You can toggle, open, copy, and play right where the widget sits, and `mandara msg desktop widgets press <id> <action>` does the same from a script.
-
-Clocks and calendars redraw once a minute. Only a seconds hand, or the stacked digits' small seconds, animates each second, and only while the desktop is in sight. GitHub contributions and exchange rates go online only once you switch that on. The AI usage widget reads its logs only once you allow it.
-
-A widget that still needs setting up, with no GitHub user for example, fetching off, or its plugin off, shows its icon and a short line saying why. Where a setting fixes it, a **Set up in Studio** button opens exactly that setting. A widget with nothing to show yet does the same. Studio's gallery shows each widget with sample data, marked Preview.
+A widget that still needs setting up, with no GitHub user for example or its
+plugin off, shows its icon and a short line saying why. Where a setting fixes
+it, a **Set up in Studio** button opens exactly that setting. A widget with
+nothing to show yet does the same. Studio's gallery shows each widget with
+sample data, marked Preview.
 
 ### Shapes and frames
 
@@ -199,15 +200,13 @@ With weather enabled, a desktop weather widget keeps its forecast active even wi
 
 ### Widgets are plugins
 
-Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing card, Calendar card, Desktop weather, Desktop world clock, Countdown, Desktop shortcuts and you, and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)).
-
-Two widget kinds sit on their own tiny surfaces, which exist only while shown: a now-playing card with art, wavy progress, and synced lyrics, and a calendar card.
+Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing, Desktop calendar, Desktop weather, Desktop world clock, Countdown and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)); third-party plugin widgets sit on their own small card surfaces.
 
 Every widget stays fully on screen and clear of the bar at any resolution. Widgets are drawn in software into small shared-memory layers, so they use no video memory. They redraw only when they change, nothing runs until you add one, and a removed widget's layer is freed at once. Moving a widget only moves its layer. It is painted again once, where you drop it.
 
 ### Gallery previews
 
-The widget gallery fits each preview to its card and renders at your display's pixel density, with larger calendar miniatures. Media previews use a clearly labelled sample track and cover. They do not need a running player and do not read your listening history. Quick toggles and sliders show sample states. Your desktop itself still shows only real media and control states. A player widget with no player loaded keeps its face and size around a "Nothing playing" placeholder instead of disappearing, and a stats widget whose readings this machine has none of shows an empty state too.
+The widget gallery fits each preview to its card and renders at your display's pixel density, with larger calendar miniatures. Media previews use a clearly labelled sample track and cover. They do not need a running player and do not read your listening history. Your desktop itself still shows only real media. A player widget with no player loaded keeps its card and size around a "Nothing playing" placeholder instead of disappearing, and a stats widget whose readings this machine has none of shows an empty state too.
 
 <table>
 <tr>
@@ -218,7 +217,7 @@ The widget gallery fits each preview to its card and renders at your display's p
 
 ### Right-click the desktop
 
-Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the player card, CPU, RAM, GPU and temperature cards, an "at a glance" line, a profile card, quick toggles, weather, a world clock, a countdown, the now-playing and calendar cards, and any third-party plugin's widgets. Studio has the rest.
+Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the player card, CPU, RAM, GPU, shared-memory, temperature and battery cards, weather, a world clock, a countdown, the to-do card, and any third-party plugin's widgets. Studio has the rest.
 
 A few controls shape how the rings behave:
 

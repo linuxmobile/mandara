@@ -12835,3 +12835,9 @@
 "{speed} m/s" = "{speed} m/s"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” lazima iorodheshe programu yako ya usanidi na hoja zake, kama [\"cargo\", \"run\"]."
+
+"Desktop calendar" = "Kalenda ya dawati"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "Saa kuu kwenye dawati: piga ya analogi na tarakimu zilizorundikwa"
+"System stats, screen time and your GitHub year" = "Takwimu za mfumo, muda wa skrini na mwaka wako wa GitHub"
+"The track on the desktop while a player is loaded" = "Wimbo kwenye dawati wakati kichezaji kimepakiwa"
+"This month and this week on the desktop, with your events" = "Mwezi huu na wiki hii kwenye dawati, pamoja na matukio yako"

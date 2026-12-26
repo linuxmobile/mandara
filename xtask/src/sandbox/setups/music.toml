@@ -1,5 +1,5 @@
-# README setup "Music corner": glass pills, a player card and a pocket
-# player over glossy liquid ribbons. Shot with
+# README setup "Music corner": glass pills and a player card over glossy
+# liquid ribbons. Shot with
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/music.toml --size 2880x1620 --scale 2`,
 # the wallpaper once:
 #   sandbox msg wallgen generate liquid --palette sunset --seed 0x2a --size 2880x1620 --format png --no-apply
@@ -32,20 +32,9 @@ x = 0.07
 y = -0.04
 
 [[desktop.widgets.items]]
-id = "music-player"
-kind = "media"
-layout = "device"
-size = 380.0
-
-[desktop.widgets.items.place]
-anchor = "right"
-x = -0.07
-y = -0.06
-
-[[desktop.widgets.items]]
 id = "music-clock"
 kind = "clock"
-face = "dot-matrix"
+face = "headline"
 date = true
 seconds = false
 
@@ -71,9 +60,6 @@ enabled = [
   "desktop-clocks",
   "wallpaper-generator",
 ]
-
-[plugins.settings.media]
-lyrics = true
 
 [wallpaper]
 path = "/home/demo/Pictures/Wallpapers/Generated/liquid-00002a-2880x1620.png"

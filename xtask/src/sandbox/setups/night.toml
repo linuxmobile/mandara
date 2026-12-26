@@ -1,5 +1,5 @@
 # README setup "Night": the notch bar, a big analog clock on a cookie
-# dial and a weather disc under the northern lights.
+# dial and the weather card under the northern lights.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/night.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:
 #   sandbox msg wallgen generate aurora --palette mandara-corniche --seed 0x26 --size 2880x1620 --format png --no-apply
@@ -37,8 +37,6 @@ scale = 0.95
 [[desktop.widgets.items]]
 id = "night-weather"
 kind = "weather"
-layout = "disc"
-disc = 240.0
 
 [desktop.widgets.items.place]
 anchor = "bottom-right"

@@ -13148,3 +13148,9 @@
 "{speed} m/s" = "{speed} m/sn"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run”, yapılandırma programınızı ve argümanlarını içermelidir; örneğin [\"cargo\", \"run\"]."
+
+"Desktop calendar" = "Masaüstü takvimi"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "Masaüstünde büyük saatler: analog kadran ve yığılmış rakamlar"
+"System stats, screen time and your GitHub year" = "Sistem istatistikleri, ekran süresi ve GitHub yılınız"
+"The track on the desktop while a player is loaded" = "Bir oynatıcı yüklüyken masaüstündeki parça"
+"This month and this week on the desktop, with your events" = "Masaüstünde bu ay ve bu hafta, etkinliklerinizle"

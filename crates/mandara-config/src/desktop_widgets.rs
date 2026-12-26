@@ -83,13 +83,6 @@ pub mod ranges {
     /// Analog hands' width, reference px.
     pub const HAND_WIDTH_PX: (f32, f32) = (2.0, 24.0);
     pub const HAND_WIDTH_DEFAULT_PX: f32 = 5.0;
-    /// HUD face: forward slant, degrees (expressive emphasis, kept
-    /// readable: past about twenty degrees the digits themselves suffer).
-    pub const SLANT_DEG: (f32, f32) = (0.0, 20.0);
-    pub const SLANT_DEFAULT_DEG: f32 = 12.0;
-    /// Numerals face: the giant numerals' strength.
-    pub const NUMERALS: (f32, f32) = (0.05, 1.0);
-    pub const NUMERALS_DEFAULT: f32 = 0.35;
     /// Stacked faces: corner roundness of the digits, the variable
     /// font's `ROND` axis value (0 is the face's own square corners;
     /// fonts without the axis ignore it).
@@ -303,9 +296,20 @@ impl Anchor {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum WidgetKind {
-    /// Removed kinds (`progress`, `decoration`) read as a clock, so a
-    /// saved widget of one loads as the minimal clock face.
-    #[serde(alias = "progress", alias = "decoration")]
+    /// Removed kinds read as a clock, so a saved widget of one loads as
+    /// the kept stacked-digits clock.
+    #[serde(
+        alias = "progress",
+        alias = "decoration",
+        alias = "profile",
+        alias = "toggles",
+        alias = "sliders",
+        alias = "shortcuts",
+        alias = "glance",
+        alias = "quote",
+        alias = "prayer",
+        alias = "search"
+    )]
     Clock(ClockWidget),
     /// Removed `sky` reads as the weather card (the sky over your
     /// location).
@@ -315,41 +319,24 @@ pub enum WidgetKind {
     /// Removed `pomodoro` reads as the countdown (the timer that stayed).
     #[serde(alias = "pomodoro")]
     Countdown(CountdownWidget),
-    /// Removed `todo`, `note` and `notebook` read as the calendar card.
+    /// Removed `todo`, `note` and `notebook` read as the calendar widget.
     #[serde(alias = "todo", alias = "note", alias = "notebook")]
     Date(DateWidget),
-    Profile(ProfileWidget),
-    /// Removed `shortcuts` reads as the toggles tile grid (action tiles
-    /// in place of launch tiles).
-    #[serde(alias = "shortcuts")]
-    Toggles(TogglesWidget),
-    Sliders(SlidersWidget),
     /// Removed `visualizer`, `pet`, `bubbles`, `photo`, `sticker` and
-    /// `games` read as the media widget (a cover where they showed
-    /// pictures or motion).
+    /// `games` read as the media widget (the player card).
     #[serde(alias = "visualizer", alias = "pet", alias = "bubbles", alias = "photo", alias = "sticker", alias = "games")]
     Media(MediaWidget),
-    /// Removed `monitor` and `palette` read as the machine card (its
-    /// colours row still shows the theme colours the palette showed).
-    #[serde(alias = "monitor", alias = "palette")]
-    Fetch(FetchWidget),
+    #[serde(alias = "fetch", alias = "monitor", alias = "palette", alias = "currency", alias = "ai-usage")]
     Stats(StatsWidget),
     ScreenTime(ScreenTimeWidget),
-    /// Removed `quote`, `prayer` and `search` read as the at-a-glance
-    /// card (the one thing worth knowing, as the prayer countdown
-    /// showed the next prayer).
-    #[serde(alias = "quote", alias = "prayer", alias = "search")]
-    Glance(GlanceWidget),
     Github(GithubWidget),
-    Currency(CurrencyWidget),
-    AiUsage(AiUsageWidget),
     /// The to-do list and recent notes on one card. Named `tasks`, not
     /// `todo`: the removed `todo` / `note` / `notebook` spellings above
-    /// still read as the calendar card, and this kind must not steal them.
+    /// still read as the calendar widget, and this kind must not steal them.
     Tasks(TasksWidget),
-    /// An interactive card (media, calendar, a plugin's widget, …) on its
-    /// own small layer surface, drawn by the shell's card host: `card`
-    /// names it, `options` holds its settings.
+    /// An interactive card (a third-party plugin's widget) on its own small
+    /// layer surface, drawn by the shell's card host: `card` names it,
+    /// `options` holds its settings.
     Card(CardWidget),
 }
 
@@ -371,17 +358,10 @@ impl WidgetKind {
             WidgetKind::WorldClock(_) => "world-clock",
             WidgetKind::Countdown(_) => "countdown",
             WidgetKind::Date(_) => "date",
-            WidgetKind::Profile(_) => "profile",
-            WidgetKind::Toggles(_) => "toggles",
-            WidgetKind::Sliders(_) => "sliders",
             WidgetKind::Media(_) => "media",
-            WidgetKind::Fetch(_) => "fetch",
             WidgetKind::Stats(_) => "stats",
             WidgetKind::ScreenTime(_) => "screen-time",
-            WidgetKind::Glance(_) => "glance",
             WidgetKind::Github(_) => "github",
-            WidgetKind::Currency(_) => "currency",
-            WidgetKind::AiUsage(_) => "ai-usage",
             WidgetKind::Tasks(_) => "tasks",
             WidgetKind::Card(_) => "card",
         }
@@ -400,17 +380,10 @@ impl WidgetKind {
             WidgetKind::WorldClock(w) => Some(&w.look),
             WidgetKind::Countdown(c) => Some(&c.look),
             WidgetKind::Date(x) => Some(&x.look),
-            WidgetKind::Profile(x) => Some(&x.look),
-            WidgetKind::Toggles(x) => Some(&x.look),
-            WidgetKind::Sliders(x) => Some(&x.look),
             WidgetKind::Media(x) => Some(&x.look),
-            WidgetKind::Fetch(x) => Some(&x.look),
             WidgetKind::Stats(x) => Some(&x.look),
             WidgetKind::ScreenTime(x) => Some(&x.look),
-            WidgetKind::Glance(x) => Some(&x.look),
             WidgetKind::Github(x) => Some(&x.look),
-            WidgetKind::Currency(x) => Some(&x.look),
-            WidgetKind::AiUsage(x) => Some(&x.look),
             WidgetKind::Tasks(x) => Some(&x.look),
             WidgetKind::Card(_) => None,
         }
@@ -423,17 +396,10 @@ impl WidgetKind {
             WidgetKind::WorldClock(w) => Some(&mut w.look),
             WidgetKind::Countdown(c) => Some(&mut c.look),
             WidgetKind::Date(x) => Some(&mut x.look),
-            WidgetKind::Profile(x) => Some(&mut x.look),
-            WidgetKind::Toggles(x) => Some(&mut x.look),
-            WidgetKind::Sliders(x) => Some(&mut x.look),
             WidgetKind::Media(x) => Some(&mut x.look),
-            WidgetKind::Fetch(x) => Some(&mut x.look),
             WidgetKind::Stats(x) => Some(&mut x.look),
             WidgetKind::ScreenTime(x) => Some(&mut x.look),
-            WidgetKind::Glance(x) => Some(&mut x.look),
             WidgetKind::Github(x) => Some(&mut x.look),
-            WidgetKind::Currency(x) => Some(&mut x.look),
-            WidgetKind::AiUsage(x) => Some(&mut x.look),
             WidgetKind::Tasks(x) => Some(&mut x.look),
             WidgetKind::Card(_) => None,
         }
@@ -447,17 +413,10 @@ impl WidgetKind {
             WidgetKind::WorldClock(w) => Some(&w.locale),
             WidgetKind::Countdown(c) => Some(&c.locale),
             WidgetKind::Date(x) => Some(&x.locale),
-            WidgetKind::Profile(x) => Some(&x.locale),
-            WidgetKind::Toggles(x) => Some(&x.locale),
-            WidgetKind::Sliders(x) => Some(&x.locale),
             WidgetKind::Media(x) => Some(&x.locale),
-            WidgetKind::Fetch(x) => Some(&x.locale),
             WidgetKind::Stats(x) => Some(&x.locale),
             WidgetKind::ScreenTime(x) => Some(&x.locale),
-            WidgetKind::Glance(x) => Some(&x.locale),
             WidgetKind::Github(x) => Some(&x.locale),
-            WidgetKind::Currency(x) => Some(&x.locale),
-            WidgetKind::AiUsage(x) => Some(&x.locale),
             WidgetKind::Tasks(x) => Some(&x.locale),
             WidgetKind::Card(_) => None,
         }
@@ -470,17 +429,10 @@ impl WidgetKind {
             WidgetKind::WorldClock(w) => Some(&mut w.locale),
             WidgetKind::Countdown(c) => Some(&mut c.locale),
             WidgetKind::Date(x) => Some(&mut x.locale),
-            WidgetKind::Profile(x) => Some(&mut x.locale),
-            WidgetKind::Toggles(x) => Some(&mut x.locale),
-            WidgetKind::Sliders(x) => Some(&mut x.locale),
             WidgetKind::Media(x) => Some(&mut x.locale),
-            WidgetKind::Fetch(x) => Some(&mut x.locale),
             WidgetKind::Stats(x) => Some(&mut x.locale),
             WidgetKind::ScreenTime(x) => Some(&mut x.locale),
-            WidgetKind::Glance(x) => Some(&mut x.locale),
             WidgetKind::Github(x) => Some(&mut x.locale),
-            WidgetKind::Currency(x) => Some(&mut x.locale),
-            WidgetKind::AiUsage(x) => Some(&mut x.locale),
             WidgetKind::Tasks(x) => Some(&mut x.locale),
             WidgetKind::Card(_) => None,
         }
@@ -495,12 +447,8 @@ impl WidgetKind {
             WidgetKind::WorldClock(_) => plugin_ids::WORLD_CLOCK,
             WidgetKind::Countdown(_) => plugin_ids::COUNTDOWN,
             WidgetKind::Date(_) => plugin_ids::CALENDAR,
-            WidgetKind::Profile(_) | WidgetKind::Toggles(_) | WidgetKind::Sliders(_) => plugin_ids::IDENTITY,
             WidgetKind::Media(_) => plugin_ids::NOW_PLAYING,
-            WidgetKind::Fetch(_) | WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Glance(_) | WidgetKind::Github(_) | WidgetKind::Currency(_) | WidgetKind::AiUsage(_) => plugin_ids::INFO,
-            // Owned by the to-do plugin (opt-in): the gallery tile and the
-            // widget itself appear only while it is on. The notes it also
-            // shows live in the same shared productivity model.
+            WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Github(_) => plugin_ids::INFO,
             WidgetKind::Tasks(_) => plugin_ids::TODO,
             WidgetKind::Card(c) => crate::desktop_cards::card_plugin(&c.card),
         }
@@ -516,13 +464,12 @@ pub mod plugin_ids {
     pub const WEATHER: &str = "desktop-weather";
     pub const WORLD_CLOCK: &str = "desktop-world-clock";
     pub const COUNTDOWN: &str = "desktop-countdown";
-    pub const IDENTITY: &str = "desktop-identity";
     pub const INFO: &str = "desktop-info";
     /// The to-do plugin, which owns the [`super::WidgetKind::Tasks`] card.
     /// Not a `desktop-*` plugin, so it is not in [`ALL`].
     pub const TODO: &str = "todo";
     /// Every desktop widget plugin of them.
-    pub const ALL: [&str; 8] = [CLOCKS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, IDENTITY, INFO];
+    pub const ALL: [&str; 7] = [CLOCKS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, INFO];
 }
 
 /// The current weather, painted (needs the weather plugin and a location).
@@ -536,16 +483,6 @@ pub struct WeatherWidget {
     pub details: bool,
     /// Days of forecast under it (0 = none).
     pub days: u32,
-    /// Sentence layout: your own sentence per condition (clear, partly
-    /// cloudy, cloudy, fog, drizzle, rain, snow, thunder; empty = the
-    /// built-in one).
-    pub sentences: Vec<String>,
-    /// Disc layout: its diameter and a dotted ring round it.
-    pub disc: f32,
-    pub dotted_ring: bool,
-    /// Hourly layout: hours shown and the area under the curve.
-    pub hours: u32,
-    pub fill: bool,
     pub look: Look,
     pub locale: TextOptions,
 }
@@ -555,40 +492,16 @@ pub struct WeatherWidget {
 #[serde(rename_all = "kebab-case")]
 pub enum WeatherLayout {
     /// A two-pane card: the temperature and its icon in one tone, the
-    /// place, condition, humidity and wind in the other.
+    /// place, condition, humidity and wind in the other. The removed
+    /// layouts read as Hero, so an older config still loads.
     #[default]
+    #[serde(alias = "compact", alias = "sentence", alias = "disc", alias = "hourly", alias = "ribbon", alias = "thermometer", alias = "humidity-rose")]
     Hero,
-    /// One line: icon, temperature, condition.
-    Compact,
-    /// The condition and a friendly sentence about it.
-    Sentence,
-    /// A round disc: the icon, a big temperature and the day's range.
-    Disc,
-    /// The next hours as a temperature curve with icons.
-    Hourly,
-    /// A compact forecast printed across a horizontal ticket.
-    Ribbon,
-    /// A thermometer filled from the current temperature and today's range.
-    Thermometer,
-    /// A petal dial showing measured relative humidity.
-    HumidityRose,
 }
 
 impl Default for WeatherWidget {
     fn default() -> Self {
-        Self {
-            layout: WeatherLayout::Hero,
-            location: true,
-            details: true,
-            days: ranges::WEATHER_DAYS_DEFAULT,
-            sentences: Vec::new(),
-            disc: crate::widget_kinds::ranges::DISC_DEFAULT_PX,
-            dotted_ring: true,
-            hours: crate::widget_kinds::ranges::HOURS_DEFAULT,
-            fill: true,
-            look: Look::default(),
-            locale: TextOptions::default(),
-        }
+        Self { layout: WeatherLayout::Hero, location: true, details: true, days: ranges::WEATHER_DAYS_DEFAULT, look: Look::default(), locale: TextOptions::default() }
     }
 }
 
@@ -1031,62 +944,45 @@ impl Default for TextOptions {
 #[serde(rename_all = "kebab-case")]
 pub enum ClockFace {
     /// Classic clock: the hour over the minute as huge stacked digits in
-    /// two tones. The removed `arabic` and `stacked` spellings
-    /// read as Classic, so an older config still loads.
+    /// two tones. The removed `arabic` and `stacked` spellings read as
+    /// Classic, so an older config still loads.
     #[default]
     #[serde(alias = "arabic", alias = "stacked")]
     Classic,
-    /// Stacked digits: the hours over the minutes as huge woven
-    /// digits with no colon and no date, on the widget's plate. The
-    /// removed `word`, `split-flap`, `nixie` and `binary` spellings
-    /// read as Headline, so an older config still loads.
-    #[serde(alias = "word", alias = "split-flap", alias = "nixie", alias = "binary")]
+    /// Stacked digits: the hours over the minutes as huge woven digits
+    /// with no colon and no date, on the widget's plate. Removed layouts
+    /// and older spellings read as Headline, so an older config still
+    /// loads.
+    #[serde(
+        alias = "word",
+        alias = "split-flap",
+        alias = "nixie",
+        alias = "binary",
+        alias = "minimal",
+        alias = "ring",
+        alias = "shape",
+        alias = "dot-matrix",
+        alias = "pixel",
+        alias = "boxes",
+        alias = "hud",
+        alias = "superscript",
+        alias = "day-block",
+        alias = "greeting",
+        alias = "day-numeral",
+        alias = "stack",
+        alias = "template"
+    )]
     Headline,
-    /// Circular progress (minute of the hour or of the day) with the time
-    /// inside and `Weekday · Month Day` below.
-    Ring,
-    /// A simple pill: the date over a huge time, with how much of the
-    /// hour (or the day) has passed under it (see
-    /// [`ClockWidget::percent`]). The removed `superscript`, `day-block`,
-    /// `greeting`, `day-numeral`, `stack` and `template` spellings read
-    /// as Minimal, so an older config still loads.
-    #[serde(alias = "superscript", alias = "day-block", alias = "greeting", alias = "day-numeral", alias = "stack", alias = "template")]
-    Minimal,
     /// A dial with hands: hour marks (dots, ticks or numbers), optional
     /// seconds, the date under it (or in Material 3 Expressive pills with
-    /// the weather). The removed `orbit` spelling reads as Analog, so an
-    /// older config still loads.
-    #[serde(alias = "orbit")]
+    /// the weather). The removed `orbit` and `numerals` spellings read as
+    /// Analog, so an older config still loads.
+    #[serde(alias = "orbit", alias = "numerals")]
     Analog,
-    /// The time centred in one big expressive shape.
-    Shape,
-    /// The time as round tonal dots on the widget's plate. The removed
-    /// `pixel` spelling (square 3 × 5 pixels) reads as DotMatrix, so an
-    /// older config still loads.
-    #[serde(alias = "pixel")]
-    DotMatrix,
-    /// Each digit in its own connected tile, with AM / PM chips.
-    Boxes,
-    /// Heavy slanted time over a hard shadow, the part of the day, the
-    /// weekday and the moon beside it.
-    Hud,
-    /// Analog hands over the hour and minute as giant numerals.
-    Numerals,
 }
 
 impl ClockFace {
-    pub const ALL: [ClockFace; 10] = [
-        Self::Classic,
-        Self::Headline,
-        Self::Ring,
-        Self::Minimal,
-        Self::Analog,
-        Self::Shape,
-        Self::DotMatrix,
-        Self::Boxes,
-        Self::Hud,
-        Self::Numerals,
-    ];
+    pub const ALL: [ClockFace; 3] = [Self::Classic, Self::Headline, Self::Analog];
 
     /// The classic clock's own faces (drawn by its dedicated planes).
     pub fn legacy_style(self) -> Option<ClockStyle> {
@@ -1096,23 +992,11 @@ impl ClockFace {
         }
     }
 
-    /// This face draws its own complete shape (a dial, rings, digit
-    /// tiles), so a container plate, outline or chrome drawn around the
-    /// whole widget only duplicates it: frame settings don't apply.
-    /// Text faces (Headline, Minimal, DotMatrix) draw no container of
-    /// their own: Minimal's stack takes the generic plate (its stadium
-    /// preset) and DotMatrix's dots sit on the generic plate, so frame
-    /// settings apply to both.
+    /// This face draws its own complete shape (a dial), so a container
+    /// plate, outline or chrome drawn around the whole widget only
+    /// duplicates it: frame settings don't apply.
     pub fn own_face(self) -> bool {
-        matches!(
-            self,
-            ClockFace::Ring
-                | ClockFace::Analog
-                | ClockFace::Shape
-                | ClockFace::Boxes
-                | ClockFace::Hud
-                | ClockFace::Numerals
-        )
+        matches!(self, ClockFace::Analog)
     }
 
     pub fn from_legacy_style(s: ClockStyle) -> Self {
@@ -1126,27 +1010,9 @@ impl ClockFace {
         match self {
             ClockFace::Classic => "classic",
             ClockFace::Headline => "headline",
-            ClockFace::Ring => "ring",
-            ClockFace::Minimal => "minimal",
             ClockFace::Analog => "analog",
-            ClockFace::Shape => "shape",
-            ClockFace::DotMatrix => "dot-matrix",
-            ClockFace::Boxes => "boxes",
-            ClockFace::Hud => "hud",
-            ClockFace::Numerals => "numerals",
         }
     }
-}
-
-/// What the ring face's arc measures, and what the minimal face's
-/// percent line is a percent of.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum RingProgress {
-    /// Minutes of the current hour.
-    #[default]
-    Hour,
-    Day,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1157,39 +1023,32 @@ pub struct ClockWidget {
     /// Seconds (faces that show them; only that small plane redraws each
     /// second, and only while the desktop is visible).
     pub seconds: bool,
-    /// The date line (and, for the classic face, the date pill). The
-    /// minimal face puts it over the time.
+    /// The date line (and, for the classic face, the date pill).
     pub date: bool,
-    /// Minimal face: how much of the hour (or day, per `ring_progress`)
-    /// has passed, as a percent under the time.
-    pub percent: bool,
     /// Current weather where the face has room for it (needs the weather
     /// plugin and a location).
     pub weather: bool,
     /// Classic face: the audio ring around the clock.
     pub audio_ring: bool,
-    pub ring_progress: RingProgress,
     /// Analog face: the hour numbers around the dial.
     pub dial_numbers: bool,
     /// Digits, calendar and language.
     pub locale: TextOptions,
-    /// Analog and numerals faces: the dial and the hands.
+    /// The analog face: the dial and the hands.
     pub analog: AnalogOptions,
-    /// The faces' own shapes and sizes (shape, slant, …).
+    /// The stacked faces' own shape and sizes.
     pub face_options: FaceOptions,
 }
 
 impl Default for ClockWidget {
     fn default() -> Self {
         Self {
-            face: ClockFace::Minimal,
+            face: ClockFace::Headline,
             look: Look::default(),
             seconds: false,
             date: true,
-            percent: true,
             weather: true,
             audio_ring: false,
-            ring_progress: RingProgress::Hour,
             dial_numbers: true,
             locale: TextOptions::default(),
             analog: AnalogOptions::default(),
@@ -1263,7 +1122,7 @@ pub enum DateStyle {
     Pill,
 }
 
-/// The analog and numerals faces' dial and hands.
+/// The analog face's dial and hands.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AnalogOptions {
@@ -1311,18 +1170,10 @@ impl AnalogOptions {
     }
 }
 
-/// The other faces' own shapes and sizes.
+/// The stacked faces' own shapes and sizes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FaceOptions {
-    /// Shape face: the shape the time sits in. It stays in one
-    /// orientation, so the time always sits inside it.
-    pub shape: PlateShape,
-    /// HUD face: the slant (degrees), and the moon beside the time.
-    pub slant: f32,
-    pub moon: bool,
-    /// Numerals face: how strong the giant numerals are.
-    pub numerals: f32,
     /// Stacked-digits faces (Classic, Headline): the time in one row
     /// (hours, an accent colon, minutes) instead of hours over
     /// minutes. Older configs omit it and stay vertical.
@@ -1334,25 +1185,11 @@ pub struct FaceOptions {
 
 impl Default for FaceOptions {
     fn default() -> Self {
-        Self {
-            shape: PlateShape::Cookie,
-            slant: ranges::SLANT_DEFAULT_DEG,
-            moon: true,
-            numerals: ranges::NUMERALS_DEFAULT,
-            horizontal: false,
-            rounded: ranges::ROUNDED_DEFAULT,
-        }
+        Self { horizontal: false, rounded: ranges::ROUNDED_DEFAULT }
     }
 }
 
 impl FaceOptions {
-    pub fn slant(&self) -> f32 {
-        self.slant.clamp(ranges::SLANT_DEG.0, ranges::SLANT_DEG.1)
-    }
-    pub fn numerals(&self) -> f32 {
-        self.numerals.clamp(ranges::NUMERALS.0, ranges::NUMERALS.1)
-    }
-
     /// The stacked digits' roundness, clamped to the axis range.
     pub fn rounded(&self) -> f32 {
         self.rounded.clamp(ranges::ROUNDED.0, ranges::ROUNDED.1)
@@ -1446,15 +1283,15 @@ impl DesktopWidgetsConfig {
     }
 
     /// Repairs hand edits: unique, non-empty ids, and the removed
-    /// visualizer cards (`wave`, `framed-bars`, `mirrored-bars`) become
-    /// the now-playing card where they sat.
+    /// built-in cards become the surviving painted widgets where they sat.
     pub fn normalize(&mut self) {
         for item in &mut self.items {
-            if let WidgetKind::Card(c) = &mut item.kind
-                && matches!(c.card.as_str(), "wave" | "framed-bars" | "mirrored-bars")
-            {
-                c.card = crate::desktop_cards::NOW_PLAYING.into();
-                c.options.clear();
+            if let WidgetKind::Card(c) = &item.kind {
+                item.kind = match c.card.as_str() {
+                    "now-playing" | "wave" | "framed-bars" | "mirrored-bars" => WidgetKind::Media(MediaWidget::default()),
+                    "calendar" => WidgetKind::Date(DateWidget::default()),
+                    _ => continue,
+                };
             }
         }
         let mut seen = std::collections::HashSet::new();
@@ -1592,143 +1429,89 @@ mod tests {
     #[test]
     fn widgets_round_trip_through_toml() {
         let mut cfg = DesktopWidgetsConfig::default();
-        cfg.add(DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Minimal, ..Default::default() }), ..Default::default() });
-        cfg.add(DesktopWidget { kind: WidgetKind::Fetch(FetchWidget::default()), place: Placement { anchor: Anchor::TopRight, x: -0.02, ..Default::default() }, ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Headline, ..Default::default() }), ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Stats(StatsWidget::default()), place: Placement { anchor: Anchor::TopRight, x: -0.02, ..Default::default() }, ..Default::default() });
         cfg.add(DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() });
         cfg.add(DesktopWidget { kind: WidgetKind::Media(MediaWidget::default()), ..Default::default() });
-        cfg.add(DesktopWidget { kind: WidgetKind::Card(CardWidget { card: "media".into(), ..Default::default() }), ..Default::default() });
+        cfg.add(DesktopWidget { kind: WidgetKind::Card(CardWidget { card: "plugin:demo/card".into(), ..Default::default() }), ..Default::default() });
         let text = toml::to_string(&cfg).unwrap();
-        assert!(text.contains("face = \"minimal\""), "{text}");
+        assert!(text.contains("face = \"headline\""), "{text}");
         let back: DesktopWidgetsConfig = toml::from_str(&text).unwrap();
         assert_eq!(back, cfg);
-        assert_eq!(cfg.items.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["clock-1", "fetch-1", "weather-1", "media-1", "card-1"]);
+        assert_eq!(cfg.items.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["clock-1", "stats-1", "weather-1", "media-1", "card-1"]);
     }
 
     #[test]
     fn hand_written_widgets_fill_in_defaults() {
-        let w: DesktopWidgetsConfig = toml::from_str("[[items]]\nkind = \"clock\"\nface = \"ring\"\n[items.place]\nanchor = \"bottom-left\"\n\n[[items]]\nkind = \"fetch\"\n").unwrap();
+        let w: DesktopWidgetsConfig = toml::from_str("[[items]]\nkind = \"clock\"\nface = \"analog\"\n[items.place]\nanchor = \"bottom-left\"\n\n[[items]]\nkind = \"stats\"\n").unwrap();
         let WidgetKind::Clock(c) = &w.items[0].kind else { panic!() };
-        assert_eq!(c.face, ClockFace::Ring);
-        assert!(c.percent, "a clock written before the percent line shows it, as a new one does");
-        let day: ClockWidget = toml::from_str("face = \"minimal\"\nring_progress = \"day\"\n").unwrap();
-        assert_eq!((day.face, day.ring_progress, day.percent), (ClockFace::Minimal, RingProgress::Day, true));
-        // The shape clock's removed turn-every-minute key is ignored,
-        // and the shape it was written with still loads.
-        let shaped: ClockWidget = toml::from_str("face = \"shape\"\n[face_options]\nshape = \"flower\"\nspin = true\n").unwrap();
-        assert_eq!(shaped.face_options.shape, PlateShape::Flower);
-        assert!(!shaped.face_options.horizontal, "omitted orientation stays vertical, as older configs were written");
+        assert_eq!(c.face, ClockFace::Analog);
         let row: ClockWidget = toml::from_str("face = \"headline\"\n[face_options]\nhorizontal = true\n").unwrap();
         assert!(row.face_options.horizontal, "the stacked faces' horizontal row loads");
         let written = toml::to_string(&row).unwrap();
         let back: ClockWidget = toml::from_str(&written).unwrap();
         assert_eq!(back, row, "the horizontal choice round-trips:\n{written}");
         assert!(w.items[0].enabled && w.items[0].place.anchor == Anchor::BottomLeft && w.items[0].place.scale == 1.0);
-        let WidgetKind::Fetch(m) = &w.items[1].kind else { panic!() };
-        assert!(m.logo && m.colors, "a hand-written fetch fills in its defaults");
-        let mut w = w;
-        w.normalize();
-        assert_eq!((w.items[0].id.as_str(), w.items[1].id.as_str()), ("clock-1", "fetch-2"));
+        assert!(matches!(&w.items[1].kind, WidgetKind::Stats(_)));
     }
 
     #[test]
     fn removed_kinds_and_faces_load_as_their_kept_replacements() {
-        // Kinds that were removed read as the kept kind they alias to;
-        // their own keys are ignored and the widget keeps its place.
-        let mut w: DesktopWidgetsConfig = toml::from_str(concat!(
+        let w: DesktopWidgetsConfig = toml::from_str(concat!(
             "[[items]]\nid = \"a\"\nkind = \"monitor\"\nrows = [\"cpu\"]\n",
             "[[items]]\nid = \"b\"\nkind = \"progress\"\nperiod = \"week\"\nstyle = \"bar\"\n",
             "[[items]]\nid = \"c\"\nkind = \"visualizer\"\nshape = \"radial\"\n",
             "[[items]]\nid = \"d\"\nkind = \"todo\"\nrows = 3\n",
             "[[items]]\nid = \"e\"\nkind = \"pomodoro\"\n",
-            "[[items]]\nid = \"f\"\nkind = \"games\"\ncount = 4\n",
+            "[[items]]\nid = \"f\"\nkind = \"profile\"\n",
             "[[items]]\nid = \"g\"\nkind = \"clock\"\nface = \"day-block\"\n",
-            "[[items]]\nid = \"h\"\nkind = \"clock\"\nface = \"stacked\"\n",
-            "[[items]]\nid = \"i\"\nkind = \"clock\"\nface = \"template\"\n",
+            "[[items]]\nid = \"h\"\nkind = \"clock\"\nface = \"numerals\"\n",
+            "[[items]]\nid = \"i\"\nkind = \"clock\"\nface = \"pixel\"\n",
             "[[items]]\nid = \"j\"\nkind = \"card\"\ncard = \"wave\"\n",
-            "[[items]]\nid = \"k\"\nkind = \"clock\"\nface = \"pixel\"\n",
-            "[[items]]\nid = \"l\"\nkind = \"clock\"\nface = \"orbit\"\n",
-            "[[items]]\nid = \"m\"\nkind = \"clock\"\nface = \"word\"\n",
-            "[[items]]\nid = \"n\"\nkind = \"clock\"\nface = \"split-flap\"\n",
-            "[[items]]\nid = \"o\"\nkind = \"clock\"\nface = \"nixie\"\n",
-            "[[items]]\nid = \"p\"\nkind = \"clock\"\nface = \"binary\"\n",
+            "[[items]]\nid = \"k\"\nkind = \"weather\"\nlayout = \"thermometer\"\n",
+            "[[items]]\nid = \"l\"\nkind = \"date\"\nlayout = \"ticket\"\n",
+            "[[items]]\nid = \"m\"\nkind = \"media\"\nlayout = \"lyrics\"\n",
         ))
         .unwrap();
-        assert!(matches!(&w.items[0].kind, WidgetKind::Fetch(_)), "monitor -> fetch");
-        assert!(matches!(&w.items[1].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "progress -> minimal clock");
+        assert!(matches!(&w.items[0].kind, WidgetKind::Stats(_)), "monitor -> stats");
+        assert!(matches!(&w.items[1].kind, WidgetKind::Clock(c) if c.face == ClockFace::Headline), "progress -> headline");
         assert!(matches!(&w.items[2].kind, WidgetKind::Media(_)), "visualizer -> media");
         assert!(matches!(&w.items[3].kind, WidgetKind::Date(_)), "todo -> date");
         assert!(matches!(&w.items[4].kind, WidgetKind::Countdown(_)), "pomodoro -> countdown");
-        assert!(matches!(&w.items[5].kind, WidgetKind::Media(_)), "games -> media");
-        assert!(matches!(&w.items[6].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "day-block -> minimal");
-        assert!(matches!(&w.items[7].kind, WidgetKind::Clock(c) if c.face == ClockFace::Classic), "the removed stacked spelling reads as classic");
-        assert!(matches!(&w.items[8].kind, WidgetKind::Clock(c) if c.face == ClockFace::Minimal), "template -> minimal");
-        assert!(matches!(&w.items[10].kind, WidgetKind::Clock(c) if c.face == ClockFace::DotMatrix), "pixel -> dot-matrix");
-        assert!(matches!(&w.items[11].kind, WidgetKind::Clock(c) if c.face == ClockFace::Analog), "orbit -> analog");
-        for (index, gone) in [(12, "word"), (13, "split-flap"), (14, "nixie"), (15, "binary")] {
-            assert!(
-                matches!(&w.items[index].kind, WidgetKind::Clock(c) if c.face == ClockFace::Headline),
-                "{gone} -> headline (stacked digits)"
-            );
-        }
+        assert!(matches!(&w.items[5].kind, WidgetKind::Clock(_)), "profile -> clock");
+        assert!(matches!(&w.items[6].kind, WidgetKind::Clock(c) if c.face == ClockFace::Headline));
+        assert!(matches!(&w.items[7].kind, WidgetKind::Clock(c) if c.face == ClockFace::Analog), "numerals -> analog");
+        assert!(matches!(&w.items[8].kind, WidgetKind::Clock(c) if c.face == ClockFace::Headline), "pixel -> headline");
+        assert!(matches!(&w.items[9].kind, WidgetKind::Card(_)));
+        assert!(matches!(&w.items[10].kind, WidgetKind::Weather(x) if x.layout == WeatherLayout::Hero));
+        assert!(matches!(&w.items[11].kind, WidgetKind::Date(x) if x.layout == DateLayout::Month));
+        assert!(matches!(&w.items[12].kind, WidgetKind::Media(x) if x.layout == MediaLayout::Vinyl));
+        let mut w = w;
         w.normalize();
-        assert!(matches!(&w.items[9].kind, WidgetKind::Card(c) if c.card == crate::desktop_cards::NOW_PLAYING), "wave card -> now-playing card");
-        // Saving writes the kept spellings, never the removed ones.
+        assert!(matches!(&w.items[9].kind, WidgetKind::Media(_)), "wave card -> player card");
         let text = toml::to_string(&w).unwrap();
-        for gone in ["\"monitor\"", "\"day-block\"", "\"template\"", "\"orbit\""] {
+        for gone in ["\"monitor\"", "\"day-block\"", "\"pixel\"", "\"profile\"", "face = \"numerals\"", "layout = \"thermometer\"", "layout = \"ticket\"", "layout = \"lyrics\""] {
             assert!(!text.contains(gone), "{gone} in:\n{text}");
         }
-        assert!(!text.contains("face = \"pixel\""), "pixel saves as dot-matrix:\n{text}");
-        assert!(!text.contains("face = \"stacked\""), "the removed stacked spelling saves as classic:\n{text}");
-        assert!(text.contains("face = \"classic\""), "{text}");
-        for gone in ["word", "split-flap", "nixie", "binary"] {
-            assert!(!text.contains(&format!("face = \"{gone}\"")), "{gone} saves as headline:\n{text}");
-        }
-        assert!(text.contains("face = \"headline\""), "{text}");
     }
 
     #[test]
-    fn removed_kinds_and_layouts_load_as_their_kept_replacements() {
-        // The kinds removed with the widget collection and the layouts
-        // removed from the kept kinds read as their replacements; their
-        // own keys are ignored and the widget keeps its place.
-        let w: DesktopWidgetsConfig = toml::from_str(concat!(
-            "[[items]]\nid = \"a\"\nkind = \"sky\"\nsize = 300.0\n",
-            "[[items]]\nid = \"b\"\nkind = \"shortcuts\"\nitems = [\"firefox.desktop\"]\ncolumns = 3\n",
-            "[[items]]\nid = \"c\"\nkind = \"palette\"\ncolumns = 6\n",
-            "[[items]]\nid = \"d\"\nkind = \"prayer\"\nlayout = \"ring\"\n",
-            "[[items]]\nid = \"e\"\nkind = \"search\"\nwidth = 400.0\nplaceholder = \"Find\"\n",
-            "[[items]]\nid = \"f\"\nkind = \"date\"\nlayout = \"moon-calendar\"\n",
-            "[[items]]\nid = \"g\"\nkind = \"fetch\"\nlayout = \"grid\"\n",
-            "[[items]]\nid = \"h\"\nkind = \"media\"\nlayout = \"halftone\"\ndot_pitch = 7.0\ndither = true\n",
+    fn removed_card_kinds_become_painted_widgets() {
+        let mut w: DesktopWidgetsConfig = toml::from_str(concat!(
+            "[[items]]\nid = \"a\"\nkind = \"card\"\ncard = \"now-playing\"\n",
+            "[[items]]\nid = \"b\"\nkind = \"card\"\ncard = \"calendar\"\n",
         ))
         .unwrap();
-        assert!(matches!(&w.items[0].kind, WidgetKind::Weather(_)), "sky -> weather");
-        assert!(matches!(&w.items[1].kind, WidgetKind::Toggles(_)), "shortcuts -> toggles");
-        assert!(matches!(&w.items[2].kind, WidgetKind::Fetch(_)), "palette -> fetch");
-        assert!(matches!(&w.items[3].kind, WidgetKind::Glance(_)), "prayer -> glance");
-        assert!(matches!(&w.items[4].kind, WidgetKind::Glance(_)), "search -> glance");
-        assert!(matches!(&w.items[5].kind, WidgetKind::Date(d) if d.layout == DateLayout::Month), "moon-calendar -> month");
-        assert!(matches!(&w.items[6].kind, WidgetKind::Fetch(f) if f.layout == FetchLayout::Terminal), "grid -> terminal");
-        assert!(matches!(&w.items[7].kind, WidgetKind::Media(m) if m.layout == MediaLayout::Vinyl), "halftone -> vinyl (dot_pitch/dither ignored)");
-        // Saving writes the kept spellings, never the removed ones.
-        let text = toml::to_string(&w).unwrap();
-        for gone in ["\"sky\"", "\"shortcuts\"", "\"palette\"", "\"prayer\"", "\"search\"", "\"moon-calendar\"", "\"grid\"", "\"halftone\""] {
-            assert!(!text.contains(gone), "{gone} in:\n{text}");
-        }
+        w.normalize();
+        assert!(matches!(&w.items[0].kind, WidgetKind::Media(_)));
+        assert!(matches!(&w.items[1].kind, WidgetKind::Date(_)));
     }
 
     #[test]
-    fn dial_turn_and_slant_clamp_to_their_ranges() {
-        // A hand-written dial turn past a full turn clamps instead of
-        // spinning the painter's points with it.
+    fn dial_turn_and_roundness_clamp_to_their_ranges() {
         assert_eq!(AnalogOptions { dial_turn: 720.0, ..AnalogOptions::default() }.dial_turn(), ranges::ANGLE_DEG.1);
         assert_eq!(AnalogOptions { dial_turn: -720.0, ..AnalogOptions::default() }.dial_turn(), ranges::ANGLE_DEG.0);
         assert_eq!(AnalogOptions { dial_turn: 45.0, ..AnalogOptions::default() }.dial_turn(), 45.0);
-        // The HUD slants forward only, and only as far as stays readable.
-        assert_eq!(FaceOptions { slant: -5.0, ..FaceOptions::default() }.slant(), ranges::SLANT_DEG.0);
-        assert_eq!(FaceOptions { slant: 45.0, ..FaceOptions::default() }.slant(), ranges::SLANT_DEG.1);
-        assert_eq!(FaceOptions { slant: 12.0, ..FaceOptions::default() }.slant(), 12.0);
-        // Stacked-digit roundness clamps to the `ROND` axis range.
         assert_eq!(FaceOptions { rounded: -5.0, ..FaceOptions::default() }.rounded(), ranges::ROUNDED.0);
         assert_eq!(FaceOptions { rounded: 145.0, ..FaceOptions::default() }.rounded(), ranges::ROUNDED.1);
         assert_eq!(FaceOptions::default().rounded(), ranges::ROUNDED_DEFAULT);
@@ -1737,7 +1520,6 @@ mod tests {
     #[test]
     fn classic_clock_moves_in_as_the_first_clock() {
         let mut cfg: ShellConfig = toml::from_str("[wallpaper]\nclock_style = \"classic\"\nclock_x = 0.25\nclock_y = 0.7\nclock_scale = 1.5\nshow_weather = false\n").unwrap();
-        // `ConfigStore` runs this on every load.
         assert!(migrate(&mut cfg));
         assert!(!migrate(&mut cfg), "once");
         assert!(cfg.desktop.widgets.migrated);
@@ -1748,7 +1530,6 @@ mod tests {
         assert_eq!(c.face, ClockFace::Classic);
         assert!(c.date && !c.weather && c.audio_ring);
         assert!((first.place.x + 0.25).abs() < 1e-6 && (first.place.y - 0.2).abs() < 1e-6 && first.place.scale == 1.5);
-        // The widget is the source now: edits flow back to the old keys.
         let (x, y) = first.place.origin((100.0, 100.0), (0.0, 0.0));
         assert!((x - 25.0).abs() < 1e-4 && (y - 70.0).abs() < 1e-4);
         cfg.desktop.widgets.items[0].place.x = 0.1;
@@ -1757,7 +1538,6 @@ mod tests {
         cfg.desktop.widgets.items[0].enabled = false;
         sync_classic_clock(&mut cfg);
         assert!(!cfg.wallpaper.desktop_clock, "no enabled classic clock");
-        // A clock that was off migrates disabled; nothing else is added.
         let mut off: ShellConfig = toml::from_str("[wallpaper]\ndesktop_clock = false\n").unwrap();
         migrate(&mut off);
         assert_eq!(off.desktop.widgets.items.len(), 1);
@@ -1775,7 +1555,6 @@ mod tests {
         assert_eq!(cfg.desktop.widgets.items[0].id, CLASSIC_CLOCK_ID);
         assert!(!migrate_classic_clock(&mut cfg));
         assert_eq!(cfg.desktop.widgets.items.len(), 2);
-        // The classic face has its own planes; the weather is painted.
         assert_eq!(cfg.desktop.widgets.painted().map(|w| w.kind.id()).collect::<Vec<_>>(), ["weather"]);
         assert_eq!(cfg.desktop.widgets.classic_clock().map(|(w, _)| w.id.as_str()), Some(CLASSIC_CLOCK_ID));
     }
@@ -1797,15 +1576,12 @@ mod tests {
     #[test]
     fn placement_keeps_the_box_on_screen_and_clear_of_the_bar() {
         let bar = Insets { top: 40.0, ..Default::default() };
-        // A centre-anchored box pushed up past the top edge (an old classic
-        // clock offset) lands just under the bar, at any resolution.
         let up = Placement { anchor: Anchor::Top, y: -0.2, ..Default::default() };
         for (out, size) in [((1920.0, 1080.0), (400.0, 200.0)), ((3840.0, 2160.0), (800.0, 400.0))] {
             let (x, y) = up.origin_in(out, size, bar.scaled(out.1 / 1080.0));
             assert!((y - 40.0 * out.1 / 1080.0).abs() < 1e-3, "{out:?}: {y}");
             assert!(x >= 0.0 && x + size.0 <= out.0);
         }
-        // Every anchor and extreme offset stays inside.
         for anchor in Anchor::ALL {
             for (dx, dy) in [(-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (0.0, 0.0)] {
                 let p = Placement { anchor, x: dx, y: dy, ..Default::default() };
@@ -1813,10 +1589,8 @@ mod tests {
                 assert!(x >= 0.0 && x + 300.0 <= 1920.0 && y >= 40.0 && y + 120.0 <= 1080.0, "{anchor:?} {dx},{dy}: {x},{y}");
             }
         }
-        // Too big to fit: centred on the free area.
         let (_, y) = Placement::default().origin_in((100.0, 100.0), (10.0, 140.0), bar);
         assert!((y - (40.0 + (60.0 - 140.0) / 2.0)).abs() < 1e-4);
-        // Dragging past the edge saves the offset that is shown.
         let p = Placement { anchor: Anchor::TopLeft, ..Default::default() };
         let off = p.offset_for((1000.0, 500.0), (200.0, 100.0), (-50.0, 450.0));
         assert_eq!(Placement { x: off.0, y: off.1, ..p }.origin((1000.0, 500.0), (200.0, 100.0)), (0.0, 400.0));
@@ -1837,20 +1611,16 @@ mod tests {
 
     #[test]
     fn a_countdown_saved_before_tiles_still_counts_to_its_date() {
-        // No `tiles` or `badge_shape` key: the old single-date countdown.
         let old: CountdownWidget = toml::from_str("title = \"Holiday\"\ndate = \"2026-12-25\"\n").unwrap();
         assert_eq!(old.measures(), [CountdownMeasure::Date]);
         assert!(old.shows_date());
         assert_eq!(old.badge_shape, PlateShape::Cookie);
-        // The tiles survive a save and load, in display order.
         let tiles = CountdownWidget { tiles: vec![CountdownMeasure::Minutes, CountdownMeasure::Week, CountdownMeasure::Month, CountdownMeasure::Year], badge_shape: PlateShape::Flower, ..Default::default() };
         let text = toml::to_string(&tiles).unwrap();
         assert!(text.contains("\"minutes\"") && text.contains("\"year\"") && text.contains("\"flower\""), "{text}");
         assert_eq!(toml::from_str::<CountdownWidget>(&text).unwrap(), tiles);
-        // Repeats in a hand-edited list draw once.
         let repeated = CountdownWidget { tiles: vec![CountdownMeasure::Week, CountdownMeasure::Week], ..Default::default() };
         assert_eq!(repeated.measures(), [CountdownMeasure::Week]);
-        // Toggling keeps the canonical order.
         let mut picked = vec![CountdownMeasure::Year];
         CountdownMeasure::Minutes.toggle_in(&mut picked);
         assert_eq!(picked, [CountdownMeasure::Minutes, CountdownMeasure::Year]);
@@ -1872,7 +1642,6 @@ mod tests {
 
     #[test]
     fn world_clock_max_cities_defaults_and_clamps() {
-        // A widget written before `max_cities` existed reads as the default.
         let old: DesktopWidget = toml::from_str("id = \"wc-1\"\nkind = \"world-clock\"\ncities = [\"Tokyo\"]\n").expect("an old world clock parses");
         let WidgetKind::WorldClock(w) = &old.kind else { panic!("a world clock") };
         assert_eq!(w.cities, ["Tokyo"]);
@@ -1881,7 +1650,6 @@ mod tests {
             let w = WorldClockWidget { max_cities: given, ..WorldClockWidget::default() };
             assert_eq!(w.max_cities(), shown, "max_cities = {given}");
         }
-        // And it round-trips through TOML.
         let saved = toml::to_string(&WorldClockWidget { max_cities: 2, ..WorldClockWidget::default() }).expect("it saves");
         let back: WorldClockWidget = toml::from_str(&saved).expect("and reads back");
         assert_eq!(back.max_cities(), 2);
@@ -1889,8 +1657,6 @@ mod tests {
 
     #[test]
     fn the_tasks_card_reads_its_tab_rows_and_list_and_keeps_the_old_todo_spelling() {
-        // `kind = "todo"` is the removed spelling and still reads as the
-        // calendar card; the card itself is `tasks`.
         let old: DesktopWidgetsConfig = toml::from_str("[[items]]\nid = \"old\"\nkind = \"todo\"\n").unwrap();
         assert!(matches!(&old.items[0].kind, WidgetKind::Date(_)), "todo -> date, as before");
         let w: DesktopWidget = toml::from_str("id = \"tasks-1\"\nkind = \"tasks\"\nrows = 3\nlist = \"Work\"\nshow_completed = false\ntab = \"notes\"\n").expect("a tasks card parses");
@@ -1898,8 +1664,6 @@ mod tests {
         assert_eq!((t.rows(), t.list.as_str(), t.show_completed, t.tab), (3, "Work", false, TasksTab::Notes));
         assert_eq!(w.kind.id(), "tasks");
         assert_eq!(w.kind.plugin(), "todo");
-        // A card written with no keys of its own takes the defaults, and
-        // the rows cap clamps.
         let plain: DesktopWidget = toml::from_str("id = \"tasks-2\"\nkind = \"tasks\"\n").unwrap();
         let WidgetKind::Tasks(t) = &plain.kind else { panic!("a tasks card") };
         assert_eq!((t.rows(), t.tab, t.show_completed), (6, TasksTab::Todo, true));
@@ -1912,17 +1676,13 @@ mod tests {
 
     #[test]
     fn stats_tiles_dedupe_default_to_the_trio_and_round_trip() {
-        // The default is the trio; an empty pick (a stripped or
-        // hand-edited config) still shows the trio, and repeats draw once.
         assert_eq!(StatsWidget::default().measures(), [StatsMeasure::Cpu, StatsMeasure::Memory, StatsMeasure::Battery]);
         assert_eq!(StatsWidget::default().measures(), StatsMeasure::DEFAULT_TILES);
         assert_eq!(StatsWidget { tiles: Vec::new(), ..Default::default() }.measures(), StatsMeasure::DEFAULT_TILES.to_vec());
         assert_eq!(StatsWidget { tiles: vec![StatsMeasure::Battery, StatsMeasure::Battery, StatsMeasure::Cpu], ..Default::default() }.measures(), [StatsMeasure::Battery, StatsMeasure::Cpu]);
-        // The GPU and temperature measures read by their kebab-case names.
         let w: DesktopWidget = toml::from_str("id = \"stats-3\"\nkind = \"stats\"\ntiles = [\"gpu\", \"temperature\"]\n").expect("gpu and temperature tiles parse");
         let WidgetKind::Stats(s) = &w.kind else { panic!("a stats widget") };
         assert_eq!(s.measures(), [StatsMeasure::Gpu, StatsMeasure::Temperature]);
-        // Toggling keeps the canonical order.
         let mut picked = vec![StatsMeasure::Battery];
         StatsMeasure::Cpu.toggle_in(&mut picked);
         assert_eq!(picked, [StatsMeasure::Cpu, StatsMeasure::Battery]);
@@ -1931,18 +1691,6 @@ mod tests {
         let mut picked = vec![StatsMeasure::Temperature];
         StatsMeasure::Gpu.toggle_in(&mut picked);
         assert_eq!(picked, [StatsMeasure::Gpu, StatsMeasure::Temperature]);
-        // The `stats` tag, owned by Desktop info, reads its tiles.
-        let w: DesktopWidget = toml::from_str("id = \"stats-1\"\nkind = \"stats\"\ntiles = [\"memory\"]\n").expect("a stats widget parses");
-        let WidgetKind::Stats(s) = &w.kind else { panic!("a stats widget") };
-        assert_eq!(s.measures(), [StatsMeasure::Memory]);
-        assert_eq!(w.kind.id(), "stats");
         assert_eq!(w.kind.plugin(), "desktop-info");
-        assert!(w.kind.look().is_some() && w.kind.locale().is_some(), "its look and locale settings apply");
-        let plain: DesktopWidget = toml::from_str("id = \"stats-2\"\nkind = \"stats\"\n").unwrap();
-        let WidgetKind::Stats(p) = &plain.kind else { panic!("a stats widget") };
-        assert_eq!(p.measures(), StatsMeasure::DEFAULT_TILES.to_vec(), "a hand-written stats widget shows the trio");
-        let text = toml::to_string(&w).unwrap();
-        assert!(text.contains("kind = \"stats\"") && text.contains("\"memory\""), "{text}");
-        assert_eq!(toml::from_str::<DesktopWidget>(&text).unwrap(), w, "round-trips");
     }
 }

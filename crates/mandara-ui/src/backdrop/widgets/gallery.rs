@@ -24,8 +24,6 @@ const COVER_MAX_PX: u32 = 1024;
 /// The sample player is paused a minute into a three-minute track.
 const TRACK_MS: i64 = 180_000;
 const POSITION_MS: i64 = 60_000;
-/// An illustrative slider position, confined to labelled gallery previews.
-const SAMPLE_LEVEL: f32 = 0.65;
 
 /// Use labelled preview data without reading the user’s accounts or media history.
 fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cover_px: u32) -> WidgetScene {
@@ -33,15 +31,7 @@ fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cover_px: u32)
     let mut scene = WidgetScene::preview(vec![widget.clone()]);
     scene.on_surface = palette.on_surface;
     scene.surface = palette.surface_container;
-    scene.data.palette = super::super::palette_colors(palette);
     info::populate(&mut scene, widget, Some(palette), cover_px);
-    if let WidgetKind::Toggles(toggles) = &widget.kind {
-        scene.data.toggles = super::toggle_ids(toggles).into_iter().enumerate().map(|(i, id)| (id, i % 2 == 0)).collect();
-    }
-    if let WidgetKind::Sliders(sliders) = &widget.kind {
-        let levels = if sliders.levels.is_empty() { vec!["volume".into(), "brightness".into()] } else { sliders.levels.clone() };
-        scene.data.levels = levels.into_iter().map(|id| (id, SAMPLE_LEVEL)).collect();
-    }
     if matches!(widget.kind, WidgetKind::Media(_)) {
         let cover_px = cover_px.clamp(1, COVER_MAX_PX);
         let mut cover = Pixmap::new(cover_px, cover_px).unwrap();
@@ -54,7 +44,6 @@ fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cover_px: u32)
             title: mandara_i18n::t("Example track").into(), artist: mandara_i18n::t("Example artist").into(), playing: false,
             position_ms: POSITION_MS, at_ms: now.timestamp_millis(), rate: 1.0, length_ms: TRACK_MS, live: false,
             art: Some(super::layout::Picture { key: super::key((palette.primary.to_rgba8(), palette.on_primary.to_rgba8(), cover_px)), pixmap: std::sync::Arc::new(cover) }),
-            lyrics: vec![(0, mandara_i18n::t("Example track").into()), (POSITION_MS, mandara_i18n::t("Preview").into())], lyrics_loading: false,
         });
     }
     if matches!(widget.kind, WidgetKind::Date(_)) {
@@ -205,32 +194,6 @@ mod tests {
         let sample = scene.data.tasks.get("tasks-1").expect("the gallery card gets its sample");
         assert_eq!((sample.done, sample.total, sample.tasks.len(), sample.notes.len()), (1, 3, 3, 2));
         assert!(WidgetScene::default().data.tasks.is_empty(), "live scenes never get sample tasks");
-    }
-
-    #[test]
-    fn gallery_controls_have_examples_without_populating_live_scenes() {
-        use mandara_config::desktop_widgets::{SlidersWidget, TogglesWidget};
-        let palette = mandara_theme::engine::default_palette(false);
-        let toggles = DesktopWidget { kind: WidgetKind::Toggles(TogglesWidget::default()), ..Default::default() };
-        let scene = sample_scene(&toggles, &palette, 360);
-        assert_eq!(scene.data.toggles.len(), 4);
-        assert!(scene.data.toggles.iter().any(|(_, on)| *on));
-        assert!(scene.data.toggles.iter().any(|(_, on)| !on));
-        assert_eq!(scene.data.palette, super::super::super::palette_colors(&palette));
-        let sliders = DesktopWidget { kind: WidgetKind::Sliders(SlidersWidget { levels: vec!["volume".into()], ..Default::default() }), ..Default::default() };
-        assert_eq!(sample_scene(&sliders, &palette, 360).data.levels, vec![("volume".into(), SAMPLE_LEVEL)]);
-        let live = WidgetScene::default();
-        assert!(live.data.toggles.is_empty() && live.data.levels.is_empty() && live.data.palette.is_empty());
-    }
-
-    #[test]
-    fn gallery_scenes_carry_all_theme_palette_roles() {
-        use mandara_config::desktop_widgets::TogglesWidget;
-        let palette = mandara_theme::engine::default_palette(true);
-        let widget = DesktopWidget { kind: WidgetKind::Toggles(TogglesWidget::default()), ..Default::default() };
-        let colors = sample_scene(&widget, &palette, 360).data.palette;
-        assert_eq!(colors.iter().map(|(key, _)| key.as_str()).collect::<Vec<_>>(), ["Primary", "Secondary", "Tertiary", "Surface", "Text", "Urgent", "Success", "Warning"]);
-        assert_eq!(colors[0].1, palette.primary.to_rgba_u32() >> 8);
     }
 
     #[test]

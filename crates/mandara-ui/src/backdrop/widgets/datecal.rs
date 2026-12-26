@@ -1,12 +1,10 @@
-//! Painted calendars: the month grid with today marked by any shape, this
-//! week on one row, what's coming up with date chips, and a big date tile.
-//! Events come from Studio → Calendar's sources; a click opens the clock
-//! panel's calendar. They redraw with the minute (a new day, an event
-//! passing).
+//! Painted calendars: the month grid with today marked by any shape and
+//! this week on one row. Events come from Studio → Calendar's sources; a
+//! click opens the clock panel's calendar. They redraw with the minute (a
+//! new day, an event passing).
 
 use chrono::{DateTime, Datelike as _, Local, NaiveDate, Weekday};
 use mandara_config::desktop_widgets::{DateLayout, DateWidget, Tone};
-use mandara_config::widget_kinds::{count, ranges};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
 
@@ -47,15 +45,6 @@ const WEEK_TILE_PAD: f32 = 6.0;
 /// Gap between the day row and the event-dot row. The dot row is always
 /// reserved, so the columns keep their height with no dots to show.
 const WEEK_DOT_GAP: f32 = 6.0;
-const AGENDA_W: f32 = 380.0;
-const CHIP: f32 = 54.0;
-const CHIP_GAP: f32 = 14.0;
-const ROW_GAP: f32 = 12.0;
-const TITLE: f32 = 19.0;
-const WHEN: f32 = 14.0;
-const TILE_DAY: f32 = 150.0;
-const TILE_SMALL: f32 = 20.0;
-const TILE_GAP: f32 = 4.0;
 const TRACKING: f32 = 0.16;
 const DAYS: usize = 7;
 const ROWS: usize = 6;
@@ -85,14 +74,11 @@ fn weekend(d: NaiveDate) -> bool {
 
 /// A painted calendar at `now`.
 #[allow(clippy::too_many_arguments)]
-pub fn date_widget(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo, week_start: u32, h24: bool, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
+pub fn date_widget(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo, week_start: u32, _h24: bool, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
     let today = now.date_naive();
     let marks = match w.layout {
         DateLayout::Month => month(w, events, today, l, week_start, k, m),
         DateLayout::Week => week(w, events, today, l, week_start, k, m),
-        DateLayout::Agenda => agenda(w, events, now, l, h24, k, m),
-        DateLayout::Tile => tile(w, today, l, k, align, m),
-        DateLayout::Ticket | DateLayout::Perpetual => super::date_cards::layout(w, today, l, week_start, k, m),
     };
     let mut c = Composition::of(marks);
     // The week strip only shows the week: it opens nothing.
@@ -249,75 +235,6 @@ fn week(w: &DateWidget, events: &[EventItem], today: NaiveDate, l: &Lingo, week_
     marks
 }
 
-fn agenda(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, l: &Lingo, h24: bool, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
-    let px = |v: f32| v * k;
-    let width = px(AGENDA_W);
-    let chip = px(CHIP);
-    let ts = style(w.look.font, px(TITLE), face::SEMIBOLD);
-    let es = style(w.look.font, px(WHEN), face::MEDIUM);
-    let ms = tracked(style(w.look.font, px(WHEN) * 0.85, face::BOLD), TRACKING);
-    let ds = style(w.look.font, px(TITLE) * 1.2, face::BOLD);
-    let mut marks = vec![Mark::new(MarkKind::Rect { x: 0.0, y: 0.0, w: width, h: 1.0, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0)];
-    let upcoming: Vec<&EventItem> = events.iter().filter(|e| e.end_ms > now.timestamp_millis()).take(count(w.rows, ranges::AGENDA_ROWS) as usize).collect();
-    if upcoming.is_empty() {
-        let text = l.word(tk("Nothing coming up"));
-        let (tw, th) = m.measure(&text, &ts);
-        marks.push(Mark::new(MarkKind::Text { text, style: ts, x: if l.rtl { width - tw } else { 0.0 }, y: 0.0, w: tw, h: th }, InkRole::Fg).dim(face::DIM));
-        return marks;
-    }
-    let shape = marker(w, k, chip);
-    let mut y = 0.0;
-    for e in upcoming {
-        let (chip_x, text_x, text_w) = if l.rtl { (width - chip, 0.0, width - chip - px(CHIP_GAP)) } else { (0.0, chip + px(CHIP_GAP), width - chip - px(CHIP_GAP)) };
-        let ink = e.color.map_or(InkRole::Accent, InkRole::Rgb);
-        marks.push(Mark::new(MarkKind::Shaped { x: chip_x, y, w: chip, h: chip, shape, width: 0.0 }, ink).dim(face::DIM));
-        let mon = caps(&l.date(&e.day, "%b"));
-        let (mw, mh) = m.measure(&mon, &ms);
-        let dn = l.digits(e.day.day().to_string());
-        let (dw, dh) = m.measure(&dn, &ds);
-        let top = y + (chip - mh - dh) / 2.0;
-        marks.push(Mark::new(MarkKind::Text { text: mon, style: ms.clone(), x: chip_x + (chip - mw) / 2.0, y: top, w: mw, h: mh }, InkRole::OnAccent));
-        marks.push(Mark::new(MarkKind::Text { text: dn, style: ds.clone(), x: chip_x + (chip - dw) / 2.0, y: top + mh, w: dw, h: dh }, InkRole::OnAccent));
-        let title = fit(&e.title, &ts, text_w, m);
-        let (tw, th) = m.measure(&title, &ts);
-        let when = if e.all_day {
-            l.word(tk("All day"))
-        } else {
-            let start = DateTime::from_timestamp_millis(e.start_ms).map(|t| t.with_timezone(&Local)).unwrap_or(*now);
-            l.digits(if h24 { start.format("%H:%M").to_string() } else { start.format("%-I:%M %p").to_string() })
-        };
-        let (ww, wh) = m.measure(&when, &es);
-        let tx = |w0: f32| if l.rtl { text_x + text_w - w0 } else { text_x };
-        let ty = y + (chip - th - wh) / 2.0;
-        marks.push(Mark::new(MarkKind::Text { text: title, style: ts.clone(), x: tx(tw), y: ty, w: tw, h: th }, InkRole::Fg));
-        marks.push(Mark::new(MarkKind::Text { text: when, style: es.clone(), x: tx(ww), y: ty + th, w: ww, h: wh }, InkRole::Fg).dim(face::DIM));
-        y += chip + px(ROW_GAP);
-    }
-    marks
-}
-
-fn tile(w: &DateWidget, today: NaiveDate, l: &Lingo, k: f32, align: f32, m: &mut dyn Measure) -> Vec<Mark> {
-    let px = |v: f32| v * k;
-    let ss = tracked(style(w.look.font, px(TILE_SMALL), face::BOLD), TRACKING);
-    let ds = style(w.look.font, px(TILE_DAY), face::BLACK);
-    let (day, month) = (l.digits(today.day().to_string()), l.date(&today, "%B"));
-    let lines = [(caps(&l.date(&today, "%A")), &ss, InkRole::Accent, 1.0, false), (day, &ds, InkRole::Fg, 1.0, true), (caps(&month), &ss, InkRole::Fg, face::DIM, false)];
-    let sizes: Vec<(f32, f32)> = lines.iter().map(|(t, s, ..)| m.measure(t, s)).collect();
-    let width = sizes.iter().map(|s| s.0).fold(0.0, f32::max);
-    let mut y = 0.0;
-    let mut marks = Vec::new();
-    for ((text, st, ink, alpha, big), (tw, th)) in lines.into_iter().zip(sizes) {
-        // Big numerals carry a tall line box: tighten it.
-        let h = if big { th * TIGHT } else { th };
-        marks.push(Mark::new(MarkKind::Text { text, style: st.clone(), x: (width - tw) * align, y: y - (th - h) / 2.0, w: tw, h: th }, ink).dim(alpha));
-        y += h + px(TILE_GAP);
-    }
-    marks
-}
-
-/// How much of a big numeral's line box the tile keeps.
-const TIGHT: f32 = 0.84;
-
 #[cfg(test)]
 mod tests {
     use super::super::layout::tests::Fixed;
@@ -358,7 +275,7 @@ mod tests {
         let day = now.date_naive();
         let events = vec![EventItem { day, last_day: day, start_ms: now.timestamp_millis() + 3_600_000, end_ms: now.timestamp_millis() + 7_200_000, all_day: false, title: "Dentist".into(), color: None }];
         let l = Lingo::of(&Default::default(), false);
-        for layout in [DateLayout::Month, DateLayout::Week, DateLayout::Agenda, DateLayout::Tile] {
+        for layout in [DateLayout::Month, DateLayout::Week] {
             let w = DateWidget { layout, week_numbers: true, ..Default::default() };
             let c = date_widget(&w, &events, &now, &l, 0, true, 1.0, 0.0, &mut Fixed);
             assert!(c.size.0 > 50.0 && c.size.1 > 50.0, "{layout:?} {:?}", c.size);

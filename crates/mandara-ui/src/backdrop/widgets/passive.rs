@@ -232,7 +232,7 @@ fn tone(palette: &MandaraPalette) -> image::RgbImage {
 }
 
 fn scene(cfg: &Widgets, spec: &PaintSpec) -> WidgetScene {
-    let mut scene = WidgetScene {
+    let scene = WidgetScene {
         items: cfg.items.clone(),
         on_surface: spec.palette.on_surface,
         surface: spec.palette.surface_container,
@@ -244,7 +244,6 @@ fn scene(cfg: &Widgets, spec: &PaintSpec) -> WidgetScene {
         weather: spec.forecast.as_ref().map(|f| (f.icon, cfg.units.format_degrees(f.temp))),
         ..Default::default()
     };
-    scene.data.palette = super::super::palette_colors(&spec.palette);
     scene
 }
 
@@ -385,14 +384,15 @@ mod tests {
     #[test]
     fn hidden_seconds_do_not_keep_static_faces_ticking() {
         use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, WidgetKind};
-        let mut cfg = Widgets { items: vec![DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Ring, seconds: true, ..Default::default() }), ..Default::default() }], ..Default::default() };
+        let mut cfg = Widgets { items: vec![DesktopWidget { kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Analog, seconds: false, ..Default::default() }), ..Default::default() }], ..Default::default() };
         assert!(!ticks_seconds(&cfg));
-        if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Analog; }
-        assert!(ticks_seconds(&cfg));
-        if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Classic; }
-        assert!(ticks_seconds(&cfg), "the classic face's live seconds ticks too");
-        if let WidgetKind::Clock(c) = &mut cfg.items[0].kind { c.face = ClockFace::Headline; }
-        assert!(ticks_seconds(&cfg), "the stacked headline's live seconds tick too");
+        for face in ClockFace::ALL {
+            if let WidgetKind::Clock(c) = &mut cfg.items[0].kind {
+                c.face = face;
+                c.seconds = true;
+            }
+            assert!(ticks_seconds(&cfg), "{face:?} ticks its live seconds");
+        }
         cfg.items[0].enabled = false;
         assert!(!ticks_seconds(&cfg));
     }

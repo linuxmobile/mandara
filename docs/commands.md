@@ -132,8 +132,8 @@ wallpaper broker. It accepts a plugin id, its current permission generation,
 and a `status`, `stop` or host-resolved `render` action. It cannot select a
 program or command line. Plugin authors use `wallpaper.live` through the broker;
 the guest command API cannot call this bridge. See [the plugin contract](../PLUGINS.md#capabilities).
-The Desktop page accepts `desktop/widgets`, `desktop/cards` and
-`desktop/context-menu`, and `desktop/widgets/<id>` opens one widget's
+The Desktop page accepts `desktop/widgets` and `desktop/context-menu`,
+and `desktop/widgets/<id>` opens one widget's
 settings; the former `desktop-widgets` target still opens it.
 `mandara studio bars --tab sidebar` opens the same tab from the CLI.
 The former `bar` and `sidebar` Studio targets remain aliases. Config

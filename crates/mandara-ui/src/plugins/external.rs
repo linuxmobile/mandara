@@ -803,7 +803,7 @@ pub fn desktop_card_view(card: &str, placed: String, size: (f32, f32), window: &
                 .size_full()
                 .p(px(crate::cards::SHADOW_PAD_PX))
                 .text_color(palette.on_surface.hsla())
-                .child(crate::cards::now_playing::glass(palette, crate::style::card_radius(), 1.0).size_full().p(px(DESKTOP_CARD_PAD_PX)).flex().flex_col().child(body))
+                .child(crate::cards::glass(palette, crate::style::card_radius(), 1.0).size_full().p(px(DESKTOP_CARD_PAD_PX)).flex().flex_col().child(body))
                 .into_any_element()
         },
         window,

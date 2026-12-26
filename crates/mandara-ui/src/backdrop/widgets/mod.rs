@@ -14,7 +14,6 @@
 
 mod cache_key;
 pub mod actions;
-pub mod date_cards;
 pub mod datecal;
 pub mod draw;
 pub mod empty;
@@ -22,7 +21,6 @@ pub mod faces;
 pub mod feeds;
 pub mod frame;
 pub mod gallery;
-pub mod identity;
 pub mod info;
 pub mod layout;
 pub mod lingo;
@@ -32,8 +30,6 @@ pub mod productivity;
 pub mod progress;
 pub mod sky;
 pub mod texts;
-pub mod weather_cards;
-pub mod weather_more;
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -144,28 +140,14 @@ pub struct WidgetScene {
 pub struct WidgetData {
     /// Calendar events from today on, soonest first.
     pub events: Vec<EventItem>,
-    /// You (the profile card).
-    pub me: Option<MeInfo>,
-    /// Quick toggles and whether each is on, volume and brightness.
-    pub toggles: Vec<(String, bool)>,
-    pub levels: Vec<(String, f32)>,
-    /// The theme's colours: role name (a catalog key) and `0xRRGGBB`.
-    pub palette: Vec<(String, u32)>,
     /// What plays (while a player is loaded and a media widget shows).
     pub media: Option<MediaInfo>,
-    pub fetch: Option<FetchInfo>,
     /// Processor, memory and battery for the system stats tiles, sampled
     /// at most every [`STATS_SAMPLE_EVERY`] while one is placed.
     pub stats: Option<StatsInfo>,
     pub screen: Option<ScreenInfo>,
-    pub glance: Option<GlanceInfo>,
-    /// Each GitHub, exchange rate and AI usage widget's feed, by widget id.
+    /// Each GitHub widget's feed, by widget id.
     pub github: std::collections::BTreeMap<String, Feed<Vec<mandara_services::desktop_feeds::ContributionDay>>,
-    >,
-    pub rates: std::collections::BTreeMap<String, Feed<mandara_services::desktop_feeds::Rates>>,
-    pub ai_usage: std::collections::BTreeMap<String, Feed<std::collections::BTreeMap<chrono::NaiveDate, mandara_services::desktop_feeds::DayTokens,
-            >,
-        >,
     >,
     /// Each To-Do & Notes card's snapshot, by widget id: its list's
     /// counts and shown tasks, and the recent notes.
@@ -427,7 +409,7 @@ impl<T> Default for Feed<T> {
     }
 }
 
-/// The machine, for the fetch card.
+/// The machine, for the fetch plugin's readout.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FetchInfo {
     pub user: String,
@@ -485,15 +467,6 @@ pub struct ScreenInfo {
     pub top: Vec<(String, u64)>,
 }
 
-/// The one thing worth knowing now: an icon, a sentence and what a click
-/// does.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GlanceInfo {
-    pub icon: &'static str,
-    pub text: String,
-    pub action: Option<actions::Action>,
-}
-
 /// The track a media widget shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MediaInfo {
@@ -508,20 +481,6 @@ pub struct MediaInfo {
     /// A live stream: no progress line, and "Live" for the time.
     pub live: bool,
     pub art: Option<layout::Picture>,
-    /// Synced lyric lines (ms, text), when a lyrics widget asked.
-    pub lyrics: Vec<(i64, String)>,
-    pub lyrics_loading: bool,
-}
-
-/// You, for the profile card.
-#[derive(Clone, Debug, PartialEq)]
-pub struct MeInfo {
-    pub name: String,
-    pub login: String,
-    pub host: String,
-    pub uptime_s: u64,
-    pub avatar: Option<layout::Picture>,
-    pub dnd: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -655,12 +614,6 @@ impl WidgetScene {
 
 }
 
-/// The toggles a widget shows (its own list, else four common ones).
-pub fn toggle_ids(w: &mandara_config::desktop_widgets::TogglesWidget) -> Vec<String> {
-    if w.toggles.is_empty() { ["wifi", "bluetooth", "dnd", "night-light"].map(String::from).to_vec() } else { w.toggles.clone() }
-}
-
-
 /// What else `w` shows from the scene (the forecast, the cities), hashed
 /// at `now_ms` (Unix ms): the system stats tiles fold their sample
 /// bucket in, so a settled tile repaints when its bucket rolls over
@@ -670,19 +623,12 @@ pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene, now_ms: i64) -> u
         WidgetKind::Weather(_) => cache_key::debug(&scene.forecast),
         WidgetKind::WorldClock(_) => key(&scene.world_cities),
         WidgetKind::Date(_) => cache_key::debug(&scene.data.events),
-        WidgetKind::Profile(_) => cache_key::debug(&scene.data.me),
-        WidgetKind::Toggles(_) => cache_key::debug(&scene.data.toggles),
-        WidgetKind::Sliders(_) => cache_key::debug(&scene.data.levels),
-        WidgetKind::Fetch(_) => cache_key::debug(&(&scene.data.fetch,&scene.data.palette)),
         WidgetKind::Stats(_) => key((cache_key::debug(&scene.data.stats), now_ms.div_euclid(STATS_SAMPLE_MS))),
         WidgetKind::ScreenTime(_) => cache_key::debug(&scene.data.screen),
-        WidgetKind::Glance(_) => cache_key::debug(&(&scene.data.glance,&scene.weather)),
         WidgetKind::Github(_) => cache_key::debug(&scene.data.github.get(&w.id)),
-        WidgetKind::Currency(_) => cache_key::debug(&scene.data.rates.get(&w.id)),
-        WidgetKind::AiUsage(_) => cache_key::debug(&scene.data.ai_usage.get(&w.id)),
         WidgetKind::Tasks(_) => cache_key::debug(&scene.data.tasks.get(&w.id)),
-        // The track, the art and the lyrics; not the moving position.
-        WidgetKind::Media(_) => cache_key::debug(&scene.data.media.as_ref().map(|m| (&m.title, &m.artist, m.playing, &m.art, &m.lyrics, m.lyrics_loading, m.length_ms, m.live))),
+        // The track and the art; not the moving position.
+        WidgetKind::Media(_) => cache_key::debug(&scene.data.media.as_ref().map(|m| (&m.title, &m.artist, m.playing, &m.art, m.length_ms, m.live))),
         _ => 0,
     }
 }
@@ -890,9 +836,9 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
         0 => HALF_DAY,
         v => v,
     };
-    // These faces' hours balance better as two digits (the stacked
-    // headline's two rows want the same width at every morning hour).
-    let padded = matches!(c.face, ClockFace::DotMatrix | ClockFace::Boxes | ClockFace::Numerals | ClockFace::Headline);
+    // The stacked headline's hours are two digits so its two rows keep
+    // the same width at every morning hour.
+    let padded = c.face == ClockFace::Headline;
     let hours = if h24 { format!("{h:02}") } else if padded { format!("{h12:02}") } else { h12.to_string() };
     let minutes = format!("{m:02}");
     let date = now.date_naive();
@@ -900,15 +846,7 @@ pub fn clock_strings(now: &DateTime<Local>, c: &ClockWidget, h24: bool, weather:
     let (day, month) = (l.digits(date.day().to_string()), l.date(&date, "%B"));
     let hour_fraction = (m as f32 * 60.0 + s as f32) / SECONDS_PER_HOUR;
     let day_fraction = secs / SECONDS_PER_DAY;
-    // The minimal face's percent line: the same fraction its ring
-    // cousin arcs, in this clock's digits.
-    let percent = progress::percent(
-        match c.ring_progress {
-            mandara_config::desktop_widgets::RingProgress::Hour => hour_fraction,
-            mandara_config::desktop_widgets::RingProgress::Day => day_fraction,
-        },
-        &l,
-    );
+    let percent = progress::percent(hour_fraction, &l);
     ClockStrings {
         time: l.digits(format!("{hours}:{minutes}")),
         hours: l.digits(hours),
@@ -997,20 +935,8 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
             (layout::clock(c, &s, k, align, s.rtl, &mut m), 0.0)
         }
         WidgetKind::Weather(ww) => {
-            use mandara_config::desktop_widgets::WeatherLayout;
             let s = texts::weather(ww, scene, now);
-            let l = Lingo::of(&ww.locale, scene.rtl);
-            let comp = match ww.layout {
-                WeatherLayout::Sentence => {
-                    let text = scene.forecast.as_ref().map(|f| weather_more::sentence(ww, f, &l)).unwrap_or_default();
-                    Composition::of(weather_more::sentence_layout(ww, &s, &text, k, align, &mut m))
-                }
-                WeatherLayout::Disc => Composition::of(weather_more::disc_layout(ww, &s, &l, scene.units, k, &mut m)),
-                WeatherLayout::Hourly => Composition::of(weather_more::hourly_layout(ww, scene.forecast.as_ref(), &l, scene.units, scene.h24, k, &mut m)),
-                WeatherLayout::Ribbon | WeatherLayout::Thermometer | WeatherLayout::HumidityRose => Composition::of(weather_cards::layout(ww, &s, scene.forecast.as_ref(), &l, scene.units, k, &mut m)),
-                _ => layout::weather_widget(ww, &s, k, align, &mut m),
-            };
-            (comp, 0.0)
+            (layout::weather_widget(ww, &s, k, align, &mut m), 0.0)
         }
         WidgetKind::WorldClock(wc) => (layout::world_clock(wc, &w.id, &texts::world_title(wc, scene), &texts::cities(wc, scene, now), k, rtl, &mut m), 0.0),
         WidgetKind::Countdown(c) => {
@@ -1018,43 +944,14 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
             (layout::countdown(c, &s, k, align, &mut m), 0.0)
         }
         WidgetKind::Date(d) => (datecal::date_widget(d, &scene.data.events, now, &Lingo::of(&d.locale, scene.rtl), scene.week_start, scene.h24, k, align, &mut m), 0.0),
-        WidgetKind::Profile(p) => {
-            let me = scene.data.me.clone().unwrap_or_else(|| MeInfo { name: String::new(), login: String::new(), host: String::new(), uptime_s: 0, avatar: None, dnd: false });
-            (identity::profile(p, &me, &Lingo::of(&p.locale, scene.rtl), k, &mut m), 0.0)
-        }
-        WidgetKind::Toggles(tw) => {
-            let states: Vec<(String, bool)> = toggle_ids(tw).into_iter().filter_map(|id| scene.data.toggles.iter().find(|(t, _)| *t == id).cloned()).collect();
-            (identity::toggles(tw, &states, &Lingo::of(&tw.locale, scene.rtl), k, &mut m), 0.0)
-        }
-        WidgetKind::Sliders(sw) => {
-            let wanted = if sw.levels.is_empty() { vec!["volume".to_string(), "brightness".to_string()] } else { sw.levels.clone() };
-            let levels: Vec<(String, f32)> = wanted.into_iter().filter_map(|id| scene.data.levels.iter().find(|(t, _)| *t == id).cloned()).collect();
-            (identity::sliders(sw, &levels, &Lingo::of(&sw.locale, scene.rtl), k, &mut m), 0.0)
-        }
         WidgetKind::Media(mw) => (media_view::media(mw, scene.data.media.as_ref(), now, &Lingo::of(&mw.locale, scene.rtl), k, &mut m), 0.0),
-        // The machine is read once in the background. Until then show the
-        // loading empty state — skipping the plane made `desktop_widgets`
-        // count the item while nothing appeared on the desktop (#268).
-        WidgetKind::Fetch(f) => {
-            let l = Lingo::of(&f.locale, scene.rtl);
-            match scene.data.fetch.as_ref() {
-                Some(info) => (info::fetch(f, info, &scene.data.palette, &l, k, &mut m), 0.0),
-                None => (empty::layout(&info::fetch_waiting(), f.look.font, &l, k, &mut m), 0.0),
-            }
-        }
         WidgetKind::Stats(sw) => {
             let empty = StatsInfo::default();
             let s = scene.data.stats.as_ref().unwrap_or(&empty);
             (info::stats(sw, s, &Lingo::of(&sw.locale, scene.rtl), scene.units, k, &mut m), 0.0)
         }
         WidgetKind::ScreenTime(st) => (info::screen_time(st, scene.data.screen.as_ref(), &Lingo::of(&st.locale, scene.rtl), k, &mut m), 0.0),
-        WidgetKind::Glance(g) => {
-            let gi = scene.data.glance.clone().unwrap_or(GlanceInfo { icon: "clock", text: String::new(), action: None });
-            (info::glance(g, &gi, scene.weather.as_ref(), now, &Lingo::of(&g.locale, scene.rtl), k, align, &mut m), 0.0)
-        }
         WidgetKind::Github(gw) => (feeds::github(gw, &w.id, scene.data.github.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&gw.locale, scene.rtl), k, &mut m), 0.0),
-        WidgetKind::Currency(cw) => (feeds::currency(cw, &w.id, scene.data.rates.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&cw.locale, scene.rtl), k, &mut m), 0.0),
-        WidgetKind::AiUsage(aw) => (feeds::ai_usage(aw, &w.id, scene.data.ai_usage.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&aw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Tasks(tw) => (productivity::tasks(tw, scene.data.tasks.get(&w.id), &Lingo::of(&tw.locale, scene.rtl), k, now.timestamp_millis(), &mut m), 0.0),
         WidgetKind::Card(_) => return None,
     };
@@ -1196,7 +1093,7 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
         let moving = scene.moving.as_deref() == Some(w.id.as_str());
         let opacity = w.place.opacity();
         let tick = match &w.kind {
-            WidgetKind::Clock(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Glance(_) => minute,
+            WidgetKind::Clock(_) | WidgetKind::Weather(_) | WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) => minute,
             _ => 0,
         };
         // A tab morph repaints per frame bucket until it settles (then
@@ -1350,13 +1247,7 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
             }
             WidgetKind::Weather(_) if w.enabled && visible => soon(until(MS_PER_MINUTE)),
             // Their times and the day count change with the minute.
-            WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) | WidgetKind::Glance(_) => soon(until(MS_PER_MINUTE)),
-            // The other faces' progress lines move each second; the player
-            // card has nothing that moves, so it never asks.
-            WidgetKind::Media(mw) if visible && mw.layout != mandara_config::desktop_widgets::MediaLayout::Vinyl && scene.data.media.as_ref().is_some_and(|m| m.playing) =>
-            {
-                soon(until(MS_PER_SECOND))
-            }
+            WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) => soon(until(MS_PER_MINUTE)),
             // A tab morph runs for a few hundred ms of frames, then never.
             WidgetKind::Tasks(_) if visible && tasks_morph_frame(w, scene, ms).is_some() => soon(until(productivity::TAB_FRAME_MS)),
             // The stats tiles re-read on their sample bucket, only while seen.
@@ -1600,29 +1491,22 @@ mod tests {
     fn clock_strings_respect_hours_and_numerals() {
         use chrono::TimeZone as _;
         let now = Local.with_ymd_and_hms(2026, 8, 22, 0, 9, 5).unwrap();
-        let c = ClockWidget { face: ClockFace::Minimal, ..Default::default() };
+        let c = ClockWidget { face: ClockFace::Headline, ..Default::default() };
         let s = clock_strings(&now, &c, false, None, false, 0);
         assert_eq!((s.hours.as_str(), s.minutes.as_str(), s.time.as_str()), ("12", "09", "12:09"));
         assert_eq!(s.meridiem.as_deref(), Some("AM"));
-        // Western digits in every language, Eastern Arabic included.
+        // Western digits in every language.
         let h24 = clock_strings(&now, &ClockWidget { locale: mandara_config::desktop_widgets::TextOptions { language: "ar".into(), ..Default::default() }, ..c.clone() }, true, Some(&("sun", "23°".into())), false, 0);
         assert_eq!(h24.time, "00:09");
         assert!(h24.meridiem.is_none());
         assert_eq!(h24.weather.as_ref().map(|w| w.1.as_str()), Some("23°"));
         assert!((s.day_fraction - (9.0 * 60.0 + 5.0) / SECONDS_PER_DAY).abs() < 1e-6);
-        // The percent follows ring_progress (here: of the hour), in the
-        // clock's own digits.
         assert_eq!(s.percent, "15%");
-        let day = clock_strings(&now, &ClockWidget { ring_progress: mandara_config::desktop_widgets::RingProgress::Day, ..c.clone() }, false, None, false, 0);
-        assert_eq!(day.percent, "0%");
-        assert_eq!(h24.percent, "15%");
-        // The stacked headline's hours are two digits even at nine in
-        // the morning, so its two rows always balance.
+        // The stacked headline's hours are two digits even at nine in the
+        // morning, so its two rows always balance.
         let morning = Local.with_ymd_and_hms(2026, 8, 22, 9, 5, 0).unwrap();
         let stacked = clock_strings(&morning, &ClockWidget { face: ClockFace::Headline, ..Default::default() }, false, None, false, 0);
         assert_eq!((stacked.hours.as_str(), stacked.minutes.as_str()), ("09", "05"));
-        let plain = clock_strings(&morning, &c, false, None, false, 0);
-        assert_eq!(plain.hours, "9", "unpadded faces keep their one-digit hour");
     }
 
     /// A compositor stand-in: which planes exist, which are mapped, the
@@ -1693,18 +1577,18 @@ mod tests {
     }
 
     fn clock_at(id: &str, anchor: mandara_config::desktop_widgets::Anchor) -> DesktopWidget {
-        DesktopWidget { id: id.into(), place: Placement { anchor, ..Default::default() }, kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Minimal, ..Default::default() }), ..Default::default() }
+        DesktopWidget { id: id.into(), place: Placement { anchor, ..Default::default() }, kind: WidgetKind::Clock(ClockWidget { face: ClockFace::Headline, ..Default::default() }), ..Default::default() }
     }
 
     /// Dragging a widget in edit mode slides its planes (no repaint per
     /// pointer event); where it lands it is painted once more, exactly.
     #[test]
     fn weather_repaints_at_date_boundaries_without_a_clock_or_refresh() {
-        use mandara_config::desktop_widgets::{WeatherLayout, WeatherWidget};
+        use mandara_config::desktop_widgets::WeatherWidget;
         let fonts = FontNames::default();
         let names = ["DP-1"];
         let output = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, safe: Insets::default() };
-        let widget = DesktopWidget { kind: WidgetKind::Weather(WeatherWidget { layout: WeatherLayout::Thermometer, ..Default::default() }), ..Default::default() };
+        let widget = DesktopWidget { kind: WidgetKind::Weather(WeatherWidget::default()), ..Default::default() };
         let mut scene = scene(vec![widget]);
         let before = DateTime::parse_from_rfc3339("2026-11-05T23:59:59Z").unwrap().with_timezone(&Local);
         let after = before + chrono::Duration::seconds(1);
@@ -1784,55 +1668,12 @@ mod tests {
         let mut text = TextPainter::new();
         let now = Local::now();
         let clock = DesktopWidget { id: "clock-1".into(), kind: WidgetKind::Clock(Default::default()), ..Default::default() };
-        let profile = DesktopWidget { id: "profile-1".into(), kind: WidgetKind::Profile(Default::default()), ..Default::default() };
-        step_static(&mut host, &mut ws, &o, &scene(vec![clock, profile]), &mut text, now, 0).expect("step");
+        let date = DesktopWidget { id: "date-1".into(), kind: WidgetKind::Date(Default::default()), ..Default::default() };
+        step_static(&mut host, &mut ws, &o, &scene(vec![clock, date]), &mut text, now, 0).expect("step");
         assert_eq!(ws.geometry().len(), 2, "both widgets get hit geometry without a tone");
         assert_eq!(host.mapped().len(), 2, "both static planes are mapped");
         assert_eq!(ws.mapped_count(&host, 1), 2, "mapped_count follows attached planes, not only layout rects");
         assert!(host.keeps.values().all(|k| *k), "static Widgets-tab planes keep their shm buffers (#268)");
-    }
-
-    /// A Fetch widget with no machine readout used to vanish entirely
-    /// (`lay_out` returned `None`). The scene still counted it in
-    /// `desktop_widgets` while the plane never appeared (#268).
-    #[test]
-    fn fetch_without_machine_info_still_maps_a_loading_plane() {
-        let fonts = FontNames::default();
-        let names = ["DP-1"];
-        let o = OutputCx {
-            id: 1,
-            names: &names,
-            logical: (1920.0, 1080.0),
-            physical: (1920, 1080),
-            scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR,
-            tone: None,
-            primary: Color::oklch(0.6, 0.15, 200.0),
-            fonts: &fonts,
-            safe: Insets::default(),
-        };
-        let mut host = Recorder::default();
-        let mut ws = OutWidgets::default();
-        let mut text = TextPainter::new();
-        let now = Local::now();
-        let fetch = DesktopWidget { id: "fetch-1".into(), kind: WidgetKind::Fetch(Default::default()), ..Default::default() };
-        let mut s = scene(vec![fetch]);
-        step_static(&mut host, &mut ws, &o, &s, &mut text, now, 0).expect("step");
-        assert_eq!(ws.geometry().len(), 1, "loading empty state still maps a plane");
-        assert_eq!(host.mapped().len(), 1);
-        assert_eq!(host.keeps.get(&host.mapped()[0]), Some(&true));
-        s.data.fetch = Some(FetchInfo {
-            user: "u".into(),
-            host: "h".into(),
-            os: "Linux".into(),
-            kernel: "6".into(),
-            desktop: "mango".into(),
-            cpu: "cpu".into(),
-            ..Default::default()
-        });
-        let before = host.paints;
-        step_static(&mut host, &mut ws, &o, &s, &mut text, now, 0).expect("step");
-        assert!(host.paints > before, "real fetch data repaints the plane");
-        assert_eq!(ws.geometry().len(), 1);
     }
 
     #[test]

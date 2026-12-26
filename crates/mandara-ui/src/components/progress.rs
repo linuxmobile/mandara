@@ -12,7 +12,6 @@ use mandara_theme::Color;
 
 /// Stiffness of the critically damped glide between value updates (the
 /// house glide `progress_fill` uses for download fills).
-pub(crate) const GLIDE_STIFFNESS: f32 = 140.0;
 
 /// The wave's travel: one wavelength flows by in this many seconds
 /// toward the reading start (measured off a media slider at a steady

@@ -12909,3 +12909,9 @@
 "{speed} m/s" = "{speed} মি/সে"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run”-এ আপনার কনফিগারেশন প্রোগ্রাম ও তার আর্গুমেন্ট থাকতে হবে, যেমন [\"cargo\", \"run\"]।"
+
+"Desktop calendar" = "ডেস্কটপ ক্যালেন্ডার"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "ডেস্কটপে বড় ঘড়ি: অ্যানালগ ডায়াল ও স্তূপ করা অঙ্ক"
+"System stats, screen time and your GitHub year" = "সিস্টেম পরিসংখ্যান, স্ক্রিন সময় এবং আপনার GitHub বছর"
+"The track on the desktop while a player is loaded" = "প্লেয়ার লোড থাকলে ডেস্কটপে ট্র্যাক"
+"This month and this week on the desktop, with your events" = "ডেস্কটপে এই মাস ও এই সপ্তাহ, আপনার ইভেন্টসহ"

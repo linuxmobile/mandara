@@ -1,9 +1,7 @@
-//! Information on the desktop: a machine card (like a terminal fetch),
-//! screen time and an "at a glance" line.
+//! Information on the desktop: system stats and screen time.
 
-use chrono::{DateTime, Local};
 use mandara_config::Units;
-use mandara_config::desktop_widgets::{FetchLayout, FetchWidget, GlanceWidget, ScreenTimeWidget, StatsMeasure, StatsWidget, Tone};
+use mandara_config::desktop_widgets::{ScreenTimeWidget, StatsMeasure, StatsWidget, Tone};
 use mandara_config::widget_kinds::{count, ranges};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
@@ -12,42 +10,22 @@ use super::actions::Action;
 use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty};
-use super::{FetchInfo, GlanceInfo, ScreenInfo, StatsInfo};
+use super::{ScreenInfo, StatsInfo};
 
 /// Reference sizes.
 const TEXT: f32 = 17.0;
 const SMALL: f32 = 13.0;
-const BIG: f32 = 44.0;
 const GAP: f32 = 12.0;
 const LINE_GAP: f32 = 5.0;
-const LOGO: f32 = 110.0;
-const ICON: f32 = 20.0;
-const SWATCH: f32 = 16.0;
-const SWATCH_GAP: f32 = 6.0;
-/// The hairline under `user@host`: its gaps, thickness and strength.
-const RULE_GAP: f32 = 6.0;
-const RULE_H: f32 = 1.5;
-const RULE_ALPHA: f32 = 0.35;
-/// The tile behind the screen glyph when there's no distribution logo:
-/// corner radius and glyph as shares of its side, and its strength.
-const LOGO_TILE_RADIUS: f32 = 0.28;
-const LOGO_GLYPH: f32 = 0.56;
-const LOGO_TILE_ALPHA: f32 = 0.16;
 /// Screen time's total: smaller than the other big numbers, so the days
 /// and apps under it carry the widget.
 const SCREEN_BIG: f32 = 34.0;
-/// Widest a machine card's value runs before it is cut with an ellipsis
-/// (a long processor name), reference px.
-const VALUE_W: f32 = 300.0;
 const BAR_W: f32 = 24.0;
 const BAR_H: f32 = 72.0;
 const BAR_GAP: f32 = 10.0;
 const LIST_W: f32 = 260.0;
 const TRACK_ALPHA: f32 = 0.18;
 const TRACKING: f32 = 0.1;
-const SEPARATOR: &str = "·";
-/// Swatches in the fetch card's colour row (the palette's roles).
-const SWATCHES: usize = 8;
 const SECS_PER_MINUTE: i64 = 60;
 const MINUTES_PER_HOUR: i64 = 60;
 
@@ -122,138 +100,6 @@ fn span(minutes: i64, l: &Lingo) -> String {
     let (h, m) = (minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR);
     let text = if h > 0 { l.word(tk("{hours} h {minutes} min")).replace("{hours}", &h.to_string()) } else { l.word(tk("{minutes} min")) };
     l.digits(text.replace("{minutes}", &m.to_string()))
-}
-
-/// `user@host`, or whichever of the two is known (nothing when neither is).
-pub(super) fn fetch_head(f: &FetchInfo) -> Option<String> {
-    match (f.user.trim(), f.host.trim()) {
-        ("", "") => None,
-        (user, "") => Some(user.to_string()),
-        ("", host) => Some(host.to_string()),
-        (user, host) => Some(format!("{user}@{host}")),
-    }
-}
-
-/// The machine card's rows `(icon, key, value)`: only what is known. An
-/// uptime under a minute (not read yet) and an unknown memory size are
-/// left out rather than shown as zero.
-pub(super) fn fetch_rows(f: &FetchInfo, l: &Lingo) -> Vec<(&'static str, &'static str, String)> {
-    let up_min = (f.uptime_s / SECS_PER_MINUTE.unsigned_abs()) as i64;
-    let uptime = if up_min > 0 { span(up_min, l) } else { String::new() };
-    let mem = if f.memory.1 > 0 { format!("{} / {}", crate::widgets::system::format_bytes(f.memory.0), crate::widgets::system::format_bytes(f.memory.1)) } else { String::new() };
-    [
-        ("monitor", tk("OS"), f.os.clone()),
-        ("terminal", tk("Kernel"), f.kernel.clone()),
-        ("window", tk("Compositor"), f.desktop.clone()),
-        ("cpu", tk("CPU"), f.cpu.clone()),
-        ("gauge", tk("GPU"), f.gpu.clone()),
-        ("memory", tk("Memory"), mem),
-        ("timer", tk("Uptime"), uptime),
-        ("terminal", tk("Shell"), f.shell.clone()),
-        ("maximize", tk("Screen"), f.screen.clone()),
-    ]
-    .into_iter()
-    .filter(|(_, _, v)| !v.trim().is_empty())
-    .collect()
-}
-
-/// The machine card.
-pub fn fetch(w: &FetchWidget, f: &FetchInfo, palette: &[(String, u32)], l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let rows = fetch_rows(f, l);
-    let mut marks = Vec::new();
-    let mono = w.layout == FetchLayout::Terminal;
-    let font = if mono { mandara_config::desktop_widgets::FontRole::Mono } else { w.look.font };
-    let ts = style(font, px(TEXT), face::MEDIUM);
-    let ks = style(font, px(TEXT), face::BOLD);
-    let logo = px(LOGO);
-    let text_x = if w.logo { logo + px(GAP) * 2.0 } else { 0.0 };
-    let mut y = 0.0;
-    // The text column's width, for the rule and the colour row.
-    let mut text_w: f32 = 0.0;
-    match w.layout {
-        FetchLayout::Terminal => {
-            if let Some(head) = fetch_head(f) {
-                let (hw, hh) = m.measure(&head, &ks);
-                marks.push(Mark::new(MarkKind::Text { text: head, style: ks.clone(), x: text_x, y, w: hw, h: hh }, InkRole::Accent));
-                y += hh + px(RULE_GAP);
-                // A hairline under `user@host`, as wide as it, with smooth ends.
-                marks.push(Mark::new(MarkKind::Rect { x: text_x, y, w: hw, h: px(RULE_H), radius: px(RULE_H) / 2.0, width: 0.0 }, InkRole::Fg).dim(RULE_ALPHA));
-                y += px(RULE_H) + px(RULE_GAP);
-                text_w = hw;
-            }
-            // In right-to-left text the key leads from the right and the
-            // value follows to its left.
-            let sizes: Vec<((String, f32, f32), (String, f32, f32))> = rows
-                .iter()
-                .map(|(_, key, value)| {
-                    let key = if l.rtl { format!(" :{}", l.word(key)) } else { format!("{}: ", l.word(key)) };
-                    let (kw, kh) = m.measure(&key, &ks);
-                    let value = fit(value, &ts, px(VALUE_W), m);
-                    let (vw, vh) = m.measure(&value, &ts);
-                    ((key, kw, kh), (value, vw, vh))
-                })
-                .collect();
-            let right = text_x + sizes.iter().map(|((_, kw, _), (_, vw, _))| kw + vw).fold(text_w, f32::max);
-            text_w = right - text_x;
-            for ((key, kw, kh), (value, vw, vh)) in sizes {
-                let (kx, vx) = if l.rtl { (right - kw, right - kw - vw) } else { (text_x, text_x + kw) };
-                marks.push(Mark::new(MarkKind::Text { text: key, style: ks.clone(), x: kx, y, w: kw, h: kh }, InkRole::Accent));
-                marks.push(Mark::new(MarkKind::Text { text: value, style: ts.clone(), x: vx, y, w: vw, h: vh }, InkRole::Fg));
-                y += kh.max(vh);
-            }
-        }
-        FetchLayout::Rows => {
-            let label_w = rows.iter().map(|(_, k0, _)| m.measure(&l.word(k0), &ts).0).fold(0.0, f32::max);
-            for (icon, key, value) in &rows {
-                let (_, rh) = m.measure(value, &ts);
-                marks.push(Mark::new(MarkKind::Icon { name: icon, x: text_x, y: y + (rh - px(ICON)) / 2.0, size: px(ICON) }, InkRole::Accent));
-                let key = l.word(key);
-                let (kw, kh) = m.measure(&key, &ts);
-                marks.push(Mark::new(MarkKind::Text { text: key, style: ts.clone(), x: text_x + px(ICON) + px(GAP), y, w: kw, h: kh }, InkRole::Fg).dim(face::DIM));
-                let value = fit(value, &ks, px(VALUE_W), m);
-                let (vw, vh) = m.measure(&value, &ks);
-                marks.push(Mark::new(MarkKind::Text { text: value, style: ks.clone(), x: text_x + px(ICON) + px(GAP) * 2.0 + label_w, y, w: vw, h: vh }, InkRole::Fg));
-                y += rh.max(vh) + px(LINE_GAP);
-            }
-        }
-    }
-    if w.colors && !palette.is_empty() {
-        // The theme's colours as a row of round dots under the text, led
-        // from the side the text reads from.
-        y += px(GAP) + px(LINE_GAP);
-        let n = palette.len().min(SWATCHES);
-        let step = px(SWATCH) + px(SWATCH_GAP);
-        let row_w = n as f32 * step - px(SWATCH_GAP);
-        let x0 = if l.rtl && mono { text_x + text_w.max(row_w) - row_w } else { text_x };
-        for (i, (_, rgb)) in palette.iter().take(SWATCHES).enumerate() {
-            marks.push(Mark::new(MarkKind::Rect { x: x0 + i as f32 * step, y, w: px(SWATCH), h: px(SWATCH), radius: px(SWATCH) / 2.0, width: 0.0 }, InkRole::Rgb(*rgb)));
-        }
-        y += px(SWATCH);
-    }
-    if w.logo {
-        // Centred on the text column; never taller than it.
-        let size = logo.min(y.max(logo / 2.0));
-        let top = ((y - size) / 2.0).max(0.0);
-        match &f.logo {
-            Some(p) => marks.push(Mark::new(MarkKind::Image { x: logo - size, y: top, w: size, h: size, pic: p.clone(), shape: Shape::SQUARE, turn: 0.0 }, InkRole::Fg)),
-            None => {
-                // No distribution logo: the screen glyph on a soft tile.
-                let x = logo - size;
-                marks.push(Mark::new(MarkKind::Rect { x, y: top, w: size, h: size, radius: size * LOGO_TILE_RADIUS, width: 0.0 }, InkRole::Accent).dim(LOGO_TILE_ALPHA));
-                let glyph = size * LOGO_GLYPH;
-                marks.push(Mark::new(MarkKind::Icon { name: "monitor", x: x + (size - glyph) / 2.0, y: top + (size - glyph) / 2.0, size: glyph }, InkRole::Accent));
-            }
-        }
-    }
-    if l.rtl && w.layout != FetchLayout::Terminal {
-        let width = marks.iter().map(|m| m.bounds().2).fold(0.0, f32::max);
-        for mk in &mut marks {
-            let (x0, _, x1, _) = mk.bounds();
-            mk.shift(width - x1 - x0, 0.0);
-        }
-    }
-    Composition::of(marks)
 }
 
 /// One stats card's part of the layout: its measure, glyph on a pastel
@@ -530,11 +376,6 @@ pub(super) fn screen_empty(s: Option<&ScreenInfo>) -> Option<Empty> {
     }
 }
 
-/// The fetch card before the first machine readout lands.
-pub(super) fn fetch_waiting() -> Empty {
-    Empty::new("monitor", tk("Machine card"), tk("Loading…"))
-}
-
 /// Screen time: today's total, a bar per day and the top apps.
 pub fn screen_time(w: &ScreenTimeWidget, s: Option<&ScreenInfo>, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
     let px = |v: f32| v * k;
@@ -598,46 +439,11 @@ pub fn screen_time(w: &ScreenTimeWidget, s: Option<&ScreenInfo>, l: &Lingo, k: f
     c
 }
 
-/// At a glance: the date (and the weather) as a quiet label over the one
-/// thing worth knowing now.
-#[allow(clippy::too_many_arguments)]
-pub fn glance(w: &GlanceWidget, g: &GlanceInfo, weather: Option<&(&'static str, String)>, now: &DateTime<Local>, l: &Lingo, k: f32, align: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    // The label is the context; the glance itself is the hero.
-    let ds = tracked(style(w.look.font, px(SMALL), face::BOLD), TRACKING);
-    let date = l.date(&now.date_naive(), tk("%A, %-d %B"));
-    let mut head = date;
-    if w.weather
-        && let Some((_, temp)) = weather
-    {
-        head = format!("{head}  {SEPARATOR}  {}", l.digits(temp.clone()));
-    }
-    let (hw, hh) = m.measure(&head, &ds);
-    let ns = style(w.look.font, px(BIG) * 0.55, face::SEMIBOLD);
-    let note = g.text.clone();
-    let (nw, nh) = m.measure(&note, &ns);
-    let icon = px(ICON);
-    let width = hw.max(nw + icon + px(GAP));
-    let mut marks = vec![Mark::new(MarkKind::Text { text: head, style: ds, x: (width - hw) * align, y: 0.0, w: hw, h: hh }, InkRole::Fg).dim(face::DIM)];
-    let row_w = nw + icon + px(GAP);
-    let x0 = (width - row_w) * align;
-    let (ix, tx) = if l.rtl { (x0 + nw + px(GAP), x0) } else { (x0, x0 + icon + px(GAP)) };
-    let y = hh + px(LINE_GAP) * 2.0;
-    marks.push(Mark::new(MarkKind::Icon { name: g.icon, x: ix, y: y + (nh - icon) / 2.0, size: icon }, InkRole::Accent));
-    marks.push(Mark::new(MarkKind::Text { text: note, style: ns, x: tx, y, w: nw, h: nh }, InkRole::Fg));
-    let mut c = Composition::of(marks);
-    if let Some(a) = g.action.clone() {
-        c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: a });
-    }
-    c
-}
-
 
 #[cfg(test)]
 mod tests {
     use super::super::layout::tests::Fixed;
     use super::*;
-    use chrono::TimeZone as _;
 
     fn l() -> Lingo {
         Lingo::of(&Default::default(), false)
@@ -645,70 +451,12 @@ mod tests {
 
     #[test]
     fn info_widgets_lay_out() {
-        let now = Local.with_ymd_and_hms(2026, 3, 4, 13, 0, 0).unwrap();
-        let f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "Arch Linux".into(), kernel: "6.1".into(), desktop: "MangoWM".into(), cpu: "Ryzen".into(), gpu: "Radeon".into(), memory: (1 << 30, 1 << 34), uptime_s: 7200, shell: "fish".into(), screen: "1920×1080".into(), logo: None };
-        for layout in [FetchLayout::Terminal, FetchLayout::Rows] {
-            let c = fetch(&FetchWidget { layout, ..Default::default() }, &f, &[("Primary".into(), 0x123456)], &l(), 1.0, &mut Fixed);
-            assert!(c.size.0 > 100.0, "{layout:?}");
-        }
         let s = ScreenInfo { days: vec![("Mon".into(), 3600, false), ("Tue".into(), 7200, true)], top: vec![("Browser".into(), 3000)] };
         assert!(screen_time(&ScreenTimeWidget::default(), Some(&s), &l(), 1.0, &mut Fixed).hits.len() == 1);
-        let g = GlanceInfo { icon: "calendar", text: "Dentist in 20 min".into(), action: None };
-        assert!(glance(&GlanceWidget::default(), &g, Some(&("sun", "23°".into())), &now, &l(), 1.0, 0.0, &mut Fixed).size.0 > 50.0);
-    }
-
-    #[test]
-    fn long_machine_values_stay_inside_the_card() {
-        let long = "AMD Ryzen 9 9950X 16-Core Processor with a much longer name than fits".to_string();
-        let f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "CachyOS".into(), cpu: long.clone(), gpu: long, memory: (1 << 30, 1 << 34), ..Default::default() };
-        for rtl in [false, true] {
-            let lingo = Lingo::of(&Default::default(), rtl);
-            for layout in [FetchLayout::Terminal, FetchLayout::Rows] {
-                let w = FetchWidget { layout, ..Default::default() };
-                let c = fetch(&w, &f, &[], &lingo, 1.0, &mut Fixed);
-                let most = LOGO + 2.0 * GAP + ICON + VALUE_W + 2.0 * GAP + 200.0;
-                assert!(c.size.0 <= most, "{layout:?} rtl={rtl}: {} wide", c.size.0);
-                assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.ends_with('…'))), "{layout:?}: the long name is cut");
-                for mk in &c.marks {
-                    let (x0, _, x1, _) = mk.bounds();
-                    assert!(x0 >= -0.01 && x1 <= c.size.0 + 0.01, "{layout:?}: a mark runs outside the card");
-                }
-            }
-        }
     }
 
     fn texts(c: &Composition) -> Vec<String> {
         c.marks.iter().filter_map(|m| if let MarkKind::Text { text, .. } = &m.kind { Some(text.clone()) } else { None }).collect()
-    }
-
-    #[test]
-    fn the_machine_card_never_shows_an_empty_login_or_a_zero_uptime() {
-        let mut f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "Arch Linux".into(), uptime_s: 59, ..Default::default() };
-        assert_eq!(fetch_head(&f).as_deref(), Some("demo@mandara-demo"));
-        assert!(fetch_rows(&f, &l()).iter().all(|(_, key, _)| *key != tk("Uptime")), "under a minute is not shown as 0 min");
-        f.uptime_s = 3 * 3600 + 25 * 60;
-        assert!(fetch_rows(&f, &l()).iter().any(|(_, key, value)| *key == tk("Uptime") && value == "3 h 25 min"));
-        assert!(fetch_rows(&f, &l()).iter().all(|(_, key, _)| *key != tk("Memory")), "an unknown memory size is left out");
-        f.host.clear();
-        assert_eq!(fetch_head(&f).as_deref(), Some("demo"));
-        f.user.clear();
-        assert_eq!(fetch_head(&f), None);
-        let c = fetch(&FetchWidget::default(), &f, &[], &l(), 1.0, &mut Fixed);
-        let shown = texts(&c);
-        assert!(shown.iter().all(|t| t != "@" && !t.contains("0 min") && !t.starts_with('─')), "{shown:?}");
-    }
-
-    #[test]
-    fn the_machine_card_centres_its_logo_and_rounds_its_colours() {
-        let f = FetchInfo { user: "demo".into(), host: "mandara-demo".into(), os: "Arch Linux".into(), kernel: "6.12.4".into(), cpu: "Ryzen".into(), uptime_s: 7200, ..Default::default() };
-        let palette: Vec<(String, u32)> = (0..10).map(|i| (format!("c{i}"), 0x102030 * i)).collect();
-        let c = fetch(&FetchWidget::default(), &f, &palette, &l(), 1.0, &mut Fixed);
-        let dots: Vec<&Mark> = c.marks.iter().filter(|m| matches!(m.ink, InkRole::Rgb(_))).collect();
-        assert_eq!(dots.len(), SWATCHES);
-        assert!(dots.iter().all(|d| matches!(d.kind, MarkKind::Rect { w, h, radius, .. } if (w - h).abs() < 0.01 && (radius - w / 2.0).abs() < 0.01)));
-        let glyph = c.marks.iter().find(|m| matches!(m.kind, MarkKind::Icon { name: "monitor", .. })).expect("a logo glyph");
-        let (_, y0, _, y1) = glyph.bounds();
-        assert!(((y0 + y1) / 2.0 - c.size.1 / 2.0).abs() < 1.0, "the logo sits in the middle of the card's height");
     }
 
     #[test]

@@ -660,14 +660,7 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     if has(|k| matches!(k, K::Date(_))) {
         d.events = calendar_events(cfg, cx);
     }
-    identity_data(&mut d, items, cfg, cx);
     media_data(&mut d, items, cx);
-    if has(|k| matches!(k, K::Fetch(_))) {
-        d.fetch = crate::desktop_info::fetch(cx);
-        if d.palette.is_empty() {
-            d.palette = theme_palette(cx);
-        }
-    }
     if has(|k| matches!(k, K::Stats(_))) {
         d.stats = Some(stats_data());
     }
@@ -677,9 +670,6 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
         && crate::desktop_plugins::enabled(crate::plugins::screen_time::ID, cfg, cx)
     {
         d.screen = crate::desktop_info::screen(days.clamp(mandara_config::widget_kinds::ranges::SCREEN_DAYS.0, mandara_config::widget_kinds::ranges::SCREEN_DAYS.1), cx);
-    }
-    if has(|k| matches!(k, K::Glance(_))) {
-        d.glance = Some(crate::desktop_info::glance(cfg, cx));
     }
     if has(|k| matches!(k, K::Tasks(_))) {
         tasks_data(&mut d, items, cfg.motion.reduced(mandara_core::spring::system_reduced_motion()), cx);
@@ -764,33 +754,23 @@ fn tasks_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widg
     }
 }
 
-/// The fetched feeds (GitHub, rates, AI usage): each widget's last
-/// answer, and a new fetch only while the desktop can be seen and the
-/// widget may ask (its online or log switch on).
+/// The fetched feed (GitHub): each widget's last answer, and a new fetch
+/// only while the desktop can be seen and the widget may ask (its online
+/// switch on).
 fn feeds_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], outputs: &[String], cx: &mut App) {
     use mandara_config::desktop_widgets::WidgetKind as K;
-    use mandara_config::widget_kinds::{count, ranges};
-    let feeds = items.iter().filter(|w| matches!(w.kind, K::Github(_) | K::Currency(_) | K::AiUsage(_)));
+    let feeds = items.iter().filter(|w| matches!(w.kind, K::Github(_)));
     let mut feeds = feeds.peekable();
     if feeds.peek().is_none() {
         return;
     }
     let seen = !crate::lock::is_locked() && outputs.iter().any(|o| crate::wallpaper::desktop_visible(o, cx));
     for w in feeds {
-        match &w.kind {
-            K::Github(g) if !g.user.trim().is_empty() => {
-                let f = crate::desktop_feeds::github(&g.user, seen && g.online, cx);
-                d.github.insert(w.id.clone(), f);
-            }
-            K::Currency(c) => {
-                let f = crate::desktop_feeds::rates(&c.base, seen && c.online, cx);
-                d.rates.insert(w.id.clone(), f);
-            }
-            K::AiUsage(a) if a.read_logs => {
-                let f = crate::desktop_feeds::ai_usage(count(a.days, ranges::AI_DAYS).max(widgets::feeds::WEEK_DAYS), seen, cx);
-                d.ai_usage.insert(w.id.clone(), f);
-            }
-            _ => {}
+        if let K::Github(g) = &w.kind
+            && !g.user.trim().is_empty()
+        {
+            let f = crate::desktop_feeds::github(&g.user, seen && g.online, cx);
+            d.github.insert(w.id.clone(), f);
         }
     }
 }
@@ -798,7 +778,7 @@ fn feeds_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widg
 /// What plays, for the media widgets: the track, its art at the largest
 /// widget's size and, when a lyrics widget shows, its synced lines.
 fn media_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], cx: &mut App) {
-    use mandara_config::desktop_widgets::{MediaLayout, WidgetKind as K};
+    use mandara_config::desktop_widgets::WidgetKind as K;
     let media: Vec<&mandara_config::desktop_widgets::MediaWidget> = items.iter().filter_map(|w| if let K::Media(m) = &w.kind { Some(m) } else { None }).collect();
     if media.is_empty() {
         return;
@@ -811,8 +791,6 @@ fn media_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widg
     let art = state.art_path.as_deref().and_then(|p| crate::desktop_media::picture(p, (size * PICTURE_DENSITY).round().max(1.0) as u32, cx));
     let now_ms = chrono::Local::now().timestamp_millis();
     let ms = |d: Duration| i64::try_from(d.as_millis()).unwrap_or(i64::MAX);
-    let wants_lyrics = media.iter().any(|m| m.layout == MediaLayout::Lyrics);
-    let (lyrics, loading) = if wants_lyrics { crate::desktop_media::lyrics(&state, cx) } else { (Vec::new(), false) };
     d.media = Some(widgets::MediaInfo {
         title: state.title.clone(),
         artist: state.artist.clone(),
@@ -823,67 +801,12 @@ fn media_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widg
         length_ms: state.length.map(ms).unwrap_or(0),
         live: state.is_live(),
         art,
-        lyrics,
-        lyrics_loading: loading,
     });
 }
 
 /// Physical px a picture is decoded for: its reference size at the
 /// tallest display's density (a 4K screen is twice the reference).
 const PICTURE_DENSITY: f32 = 2.0;
-
-/// The profile, toggles and levels the placed widgets show.
-fn identity_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_widgets::DesktopWidget], _cfg: &mandara_config::ShellConfig, cx: &mut App) {
-    use mandara_config::desktop_widgets::WidgetKind as K;
-    let edge = |size: f32, scale: f32| (size * scale * PICTURE_DENSITY).round().max(1.0) as u32;
-    for w in items {
-        match &w.kind {
-            K::Profile(_) if d.me.is_none() => {
-                let me = crate::identity::me();
-                let avatar = me.picture.as_deref().and_then(|p| crate::desktop_media::picture(p, edge(PROFILE_AVATAR_PX, w.place.scale()), cx));
-                let dnd = crate::hub::try_hub(cx).is_some_and(|h| h.read(cx).notifications.dnd);
-                d.me = Some(widgets::MeInfo { name: me.name, login: me.login, host: me.host, uptime_s: crate::identity::uptime_secs().unwrap_or(0), avatar, dnd });
-            }
-            K::Toggles(_) if d.toggles.is_empty() => {
-                d.toggles = crate::desktop_actions::TOGGLES.iter().filter_map(|t| crate::desktop_actions::toggle_state(t, cx).map(|on| (t.to_string(), on))).collect();
-            }
-            K::Sliders(_) if d.levels.is_empty() => {
-                d.levels = ["volume", "brightness"].into_iter().filter_map(|t| crate::desktop_actions::level(t, cx).map(|v| (t.to_string(), v))).collect();
-            }
-            _ => {}
-        }
-    }
-}
-
-/// The theme's colours with their names (catalog keys), as `0xRRGGBB`.
-fn theme_palette(cx: &App) -> Vec<(String, u32)> {
-    let p = mandara_core::theme_entity(cx).read(cx).target().clone();
-    palette_colors(&p)
-}
-
-/// Shared palette swatches keep catalog keys until the widget chooses its language.
-fn palette_colors(p: &mandara_theme::MandaraPalette) -> Vec<(String, u32)> {
-    let rgb = |c: mandara_theme::Color| {
-        let [r, g, b, _] = c.to_rgba8();
-        (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
-    };
-    [
-        (mandara_i18n::tk("Primary"), p.primary),
-        (mandara_i18n::tk("Secondary"), p.secondary),
-        (mandara_i18n::tk("Tertiary"), p.tertiary),
-        (mandara_i18n::tk("Surface"), p.surface_container),
-        (mandara_i18n::tk("Text"), p.on_surface),
-        (mandara_i18n::tk("Urgent"), p.urgent_coral),
-        (mandara_i18n::tk("Success"), p.success_emerald),
-        (mandara_i18n::tk("Warning"), p.warning_amber),
-    ]
-    .into_iter()
-    .map(|(n, c)| (n.to_string(), rgb(c)))
-    .collect()
-}
-
-/// Reference size of the avatar the profile card draws.
-const PROFILE_AVATAR_PX: f32 = 96.0;
 
 /// Days of events the calendar widgets look ahead (the month grid's
 /// remaining weeks).

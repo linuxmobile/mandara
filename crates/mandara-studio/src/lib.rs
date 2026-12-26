@@ -560,7 +560,7 @@ mod tests {
         use app::desktop_page::DesktopTab;
         mandara_i18n::with_language(Some(mandara_i18n::Lang::En), || {
             assert_eq!(resolve_section("desktop"), Some(Section::Desktop));
-            for (link, tab) in [("desktop/widgets", DesktopTab::Widgets), ("desktop/cards", DesktopTab::Cards), ("desktop/context-menu", DesktopTab::ContextMenu), ("Desktop/Context-Menu", DesktopTab::ContextMenu), ("desktop-widgets/cards", DesktopTab::Cards), ("desktop/widgets/clock-1", DesktopTab::Widgets)] {
+            for (link, tab) in [("desktop/widgets", DesktopTab::Widgets), ("desktop/context-menu", DesktopTab::ContextMenu), ("Desktop/Context-Menu", DesktopTab::ContextMenu), ("desktop/widgets/clock-1", DesktopTab::Widgets)] {
                 assert_eq!(resolve_section(link), Some(Section::Desktop), "{link}");
                 assert_eq!(desktop_tab_target(link), Some(tab), "{link}");
             }

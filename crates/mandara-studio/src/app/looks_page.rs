@@ -10,17 +10,11 @@
 //!   the default. Applying one from your own setup first saves that setup
 //!   as the "Before looks" profile; "Restore my look" brings it back (and
 //!   the Profiles page's undo history covers every step).
-//! * **Desktop cards** — the card kinds of
-//!   `mandara_config::desktop_cards`, each on its own small surface; turn
-//!   one on and pick where it sits (shown on Studio → Desktop → Cards;
-//!   they are items of the widgets' shared list).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px};
-use mandara_config::desktop_cards::{self as dc, CALENDAR, NOW_PLAYING};
-use mandara_config::desktop_widgets::Anchor;
 use mandara_config::looks::{self, LOOKS, LookDef, LookOptions};
 use mandara_config::user_looks::UserLook;
 use mandara_config::{BarLayout, BarPosition, ShellConfig};
@@ -32,7 +26,7 @@ use mandara_ui::icons::icon;
 use mandara_ui::state::update_config;
 
 use std::rc::Rc;
-use super::compositor_page::{badge, card, chip, heading};
+use super::compositor_page::{badge, chip};
 use super::themes_page::section_head;
 use super::{DUX_SETTINGS_PREFIX, ICON_SETTINGS_GROUP, StudioView, swatch_list};
 use crate::registry::desktop_settings::COMPONENTS;
@@ -57,8 +51,6 @@ const THUMB_FRAME_PX: f32 = 2.0;
 const THUMB_PILL_W_PX: [f32; 3] = [30.0, 22.0, 34.0];
 const THUMB_MICRO_W_PX: f32 = 36.0;
 const THUMB_CLOCK_PX: f32 = 20.0;
-const THUMB_CARD: (f32, f32) = (62.0, 22.0);
-const THUMB_CALENDAR_PX: f32 = 34.0;
 const THUMB_INSET_PX: f32 = 8.0;
 /// Background: how much of the accent tints the mock's sky.
 const SKY_TINT: f32 = 0.35;
@@ -67,23 +59,6 @@ const LOOK_DOT_PX: f32 = DIM_10_PX;
 /// Rows of Look cards shown before "Show more": the gallery was the page's
 /// longest scroll.
 const LOOK_ROWS: usize = 2;
-
-/// The card kinds offered, with their label and description.
-const CARDS: [(&str, &str, &str); 2] = [
-    (NOW_PLAYING, tk("Now playing"), tk("Album art, title, a wavy progress line, controls and synced lyrics; shown while music plays")),
-    (CALENDAR, tk("Calendar"), tk("This month with today marked, month paging and your next event")),
-];
-const CARD_ANCHORS: [(Anchor, &str); 9] = [
-    (Anchor::TopLeft, tk("Top left")),
-    (Anchor::Top, tk("Top")),
-    (Anchor::TopRight, tk("Top right")),
-    (Anchor::Left, tk("Left")),
-    (Anchor::Center, tk("Center")),
-    (Anchor::Right, tk("Right")),
-    (Anchor::BottomLeft, tk("Bottom left")),
-    (Anchor::Bottom, tk("Bottom")),
-    (Anchor::BottomRight, tk("Bottom right")),
-];
 
 /// A look's blurb in the interface language (the English text lives in
 /// `mandara_config::looks`; these mark it for translation).
@@ -296,12 +271,6 @@ fn thumbnail(look: &LookDef, lp: &MandaraPalette) -> AnyElement {
         let el = if fx < 0.25 { el.left(px(left0)) } else if fx > 0.75 { el.right(px(THUMB_INSET_PX)) } else { el.left_0().right_0().row().justify_center() };
         let el = if fy < 0.25 { el.top(px(THUMB_INSET_PX * 2.0)) } else if fy > 0.75 { el.bottom(px(THUMB_INSET_PX)) } else { el.top(px(THUMB_H_PX / 2.0 - THUMB_CLOCK_PX)) };
         root = root.child(el);
-    }
-    if look.now_playing.is_some() {
-        root = root.child(div().absolute().left(px(left0)).bottom(px(THUMB_INSET_PX)).w(px(THUMB_CARD.0)).h(px(THUMB_CARD.1)).rounded(px(RADIUS_6_PX)).bg(lp.surface_container.hsla()).p(px(SPACE_3_PX)).row().gap(px(SPACE_3_PX)).child(div().size(px(THUMB_CARD.1 - SPACE_3_PX * 2.0)).rounded(px(RADIUS_3_PX)).bg(accent)));
-    }
-    if look.calendar.is_some() {
-        root = root.child(div().absolute().right(px(THUMB_INSET_PX)).top(px(THUMB_INSET_PX * 2.0)).size(px(THUMB_CALENDAR_PX)).rounded(px(RADIUS_6_PX)).bg(lp.surface_container.hsla()).p(px(SPACE_4_PX)).child(div().size(px(SPACE_6_PX)).rounded_full().bg(accent)));
     }
     root.into_any_element()
 }
@@ -702,51 +671,6 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_14_PX)).child(head).children(note).child(body).into_any_element()
     }
 
-    pub(super) fn desktop_cards_section(&self, cfg: &ShellConfig, p: &MandaraPalette, display: SharedString) -> AnyElement {
-        let mut list = div().row().flex_col().gap(px(SPACE_10_PX));
-        for (card_id, title, detail) in CARDS {
-            let placed = cfg.desktop.widgets.items.iter().find(|w| dc::as_card(w).is_some_and(|c| c.card == card_id));
-            let on = placed.is_some_and(|w| w.enabled);
-            let anchor = placed.map(|w| w.place.anchor);
-            let default_anchor = match card_id {
-                CALENDAR => Anchor::TopRight,
-                _ => Anchor::BottomLeft,
-            };
-            let toggle = chip(SharedString::from(format!("card-{card_id}")), if on { t("On") } else { t("Off") }, on, p).on_click(move |_, _, cx| {
-                update_config(cx, move |c| {
-                    dc::set_card(&mut c.desktop.widgets, card_id, (!on).then_some(anchor.unwrap_or(default_anchor)))
-                });
-            });
-            let mut chips = div().row().flex_wrap().gap(px(SPACE_6_PX));
-            if on {
-                for (a, label) in CARD_ANCHORS.iter().copied() {
-                    chips = chips.child(chip(SharedString::from(format!("card-{card_id}-{a:?}")), tr(label), anchor == Some(a), p).on_click(move |_, _, cx| {
-                        update_config(cx, move |c| {
-                                dc::set_card(&mut c.desktop.widgets, card_id, Some(a))
-                            });
-                    }));
-                }
-            }
-            list = list.child(
-                div()
-                    .p(px(SPACE_12_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .bg(p.surface_container_high.with_alpha(ALPHA_50).hsla())
-                    .row()
-                    .flex_col()
-                    .gap(px(SPACE_8_PX))
-                    .child(div().row().items_center().gap(px(SPACE_10_PX)).child(div().flex_1().child(heading(tr(title), tr(detail), p))).child(toggle))
-                    .when(on, |el| el.child(chips)),
-            );
-        }
-        let side_note = (cfg.bar.position.is_vertical() || cfg.bar.position == BarPosition::Bottom).then(|| {
-            div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).child(t("Cards keep clear of the bar's edge automatically."))
-        });
-        super::launcher_page::page_section(
-            section_head(t("Desktop cards"), t("Each one is its own small surface, created only while it shows."), vec![], display, p),
-            [card(p).child(list).children(side_note).into_any_element()],
-        )
-    }
 }
 
 #[cfg(test)]

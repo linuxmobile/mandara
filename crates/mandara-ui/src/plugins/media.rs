@@ -1240,16 +1240,12 @@ fn transport_button(id: &'static str, icon_name: &'static str, side: f32, enable
 #[derive(Copy, Clone)]
 pub(crate) enum Transport {
     Sidebar,
-    /// The desktop now-playing card.
-    Card,
 }
 
 pub(crate) fn transport(which: Transport, state: &MediaState, palette: &MandaraPalette, big: f32) -> impl IntoElement {
     let playing = state.status == PlaybackStatus::Playing;
-    let (prev_id, play_id, next_id) = match which {
-        Transport::Sidebar => ("media-prev-s", "media-play-s", "media-next-s"),
-        Transport::Card => ("media-prev-c", "media-play-c", "media-next-c"),
-    };
+    let Transport::Sidebar = which;
+    let (prev_id, play_id, next_id) = ("media-prev-s", "media-play-s", "media-next-s");
     div()
         // Media transport keeps its physical order in every language.
         .ltr_row()

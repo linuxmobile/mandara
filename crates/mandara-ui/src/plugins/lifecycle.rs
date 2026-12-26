@@ -262,7 +262,6 @@ mod tests {
         "desktop-calendar",
         "desktop-clocks",
         "desktop-countdown",
-        "desktop-identity",
         "desktop-info",
         "desktop-now-playing",
         "desktop-weather",

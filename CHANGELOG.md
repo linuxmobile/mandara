@@ -923,6 +923,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### Removed
 
+- **Old desktop widgets and built-in cards are gone.** The hands-over-numerals, clock, ring, shape, dot-matrix, digit-box and slanted-HUD clocks; the now-playing, pocket-player, shaped-cover, side-pill and lyrics media layouts; the machine card, at-a-glance, exchange-rate and AI-usage widgets; the calendar, coming-up, date-tile, date-ticket and perpetual-calendar widgets; the profile card, quick toggles and volume/brightness sliders along with their plugin; the weather line, sentence, disc, hourly curve, ribbon, thermometer and humidity rose; and the built-in now-playing and calendar cards have been removed. Saved widgets load as a surviving kind where one fits, and the Studio Desktop page now has two tabs.
 - **The Designed themes gallery is gone.** Themes → Colors & style no
   longer lists every catalog theme as its own card or row: pick a Look, a
   wallpaper scheme, or tune the palette, and the live preview shows the

@@ -396,7 +396,7 @@ impl AddCategory {
         match plugin {
             "desktop-clocks" | "desktop-world-clock" | "desktop-countdown" | "desktop-calendar" => AddCategory::Clocks,
             "desktop-now-playing" => AddCategory::Media,
-            "desktop-info" | "desktop-identity" => AddCategory::System,
+            "desktop-info" => AddCategory::System,
             "desktop-weather" => AddCategory::Weather,
             "todo" => AddCategory::Tasks,
             _ => AddCategory::More,
@@ -433,9 +433,8 @@ impl AddCategory {
 /// keep every built-in kind's icon its own, so the menu reads at a glance.
 pub fn widget_menu_icon(t: &mandara_plugins::DesktopWidgetType) -> &'static str {
     match (t.plugin.as_str(), t.id.as_str()) {
-        ("desktop-clocks", "minimal") => "clock-digital",
+        ("desktop-clocks", "analog") => "clock-digital",
         ("desktop-now-playing", "vinyl") => "vinyl",
-        ("desktop-info", "glance") => "info",
         ("desktop-countdown", "days") => "hourglass",
         _ => icon_named(&t.icon),
     }

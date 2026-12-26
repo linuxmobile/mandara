@@ -12907,3 +12907,9 @@
 "{speed} m/s" = "{speed} m/s"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run”에는 [\"cargo\", \"run\"]처럼 설정 프로그램과 인수를 나열해야 합니다."
+
+"Desktop calendar" = "데스크톱 달력"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "데스크톱의 큰 시계: 아날로그 다이얼과 쌓인 숫자"
+"System stats, screen time and your GitHub year" = "시스템 통계, 화면 시간, GitHub 연간 기록"
+"The track on the desktop while a player is loaded" = "플레이어가 로드된 동안 데스크톱에 표시되는 곡"
+"This month and this week on the desktop, with your events" = "데스크톱의 이번 달과 이번 주, 일정 포함"

@@ -1,4 +1,4 @@
-# README widgets "Your day": a cookie-dial clock, the month and the agenda.
+# README widgets "Your day": a cookie-dial clock, the month and the week strip.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-desk.toml --size 2880x1620 --scale 2`,
 # then the demo content of `config.hero.toml` (~/Documents/demo.ics), the
 # wallpaper once:
@@ -46,10 +46,9 @@ x = -0.05
 y = 0.07
 
 [[desktop.widgets.items]]
-id = "desk-agenda"
+id = "desk-week"
 kind = "date"
-layout = "agenda"
-rows = 4
+layout = "week"
 
 [desktop.widgets.items.place]
 anchor = "bottom-right"

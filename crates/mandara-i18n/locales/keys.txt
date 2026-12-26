@@ -3,7 +3,6 @@
 "{value}" isn't a duration like 30m, 2h or 1h30m
 %-d %B
 %-d %B %Y
-%-d %b
 %A, %-d %B
 %A, %-d %B %Y
 %B %Y
@@ -126,8 +125,6 @@ A card for the sidebar, or none.
 A cel-shaded comic desktop: thick ink outlines, hard shadows, halftone shading, bold colour and bouncy motion.
 A centred glass search bar in the style of macOS Spotlight; grouped results open under it as you type
 A clean blue gradient with rounded selection and coloured OS icons
-A clear night. Look up, the stars are out.
-A clear sky. A good day to be outside.
 A clock on the desktop
 A collection needs a name
 A connection named "{name}" already exists
@@ -189,10 +186,8 @@ A label above the icon under the pointer
 A label: size, bold and tone style it
 A lantern of scalloped accent buttons and tonal tiles hanging from the top edge
 A launch counts half as much after this many days
-A light drizzle. A hood will do.
 A list needs a name
 A little closer to home
-A little player with an LCD and buttons
 A little room to think
 A live wallpaper render request is required.
 A locked account can't sign in until it's unlocked.
@@ -230,7 +225,6 @@ A popup under the pointer doesn't time out
 A post and its comments as JSON
 A poster card: your word as the giant search field, the result Enter opens as a bright strip, the rest as pills — or large icons with the Grid layout
 A process using this much CPU (percent of one core) is highlighted
-A profile card, quick toggles and volume and brightness sliders on the desktop
 A progress bar, value from 0 to 1
 A public GitHub repository tagged mandara-plugin with a release is all it takes.
 A public repository with this topic (About → Topics).
@@ -276,7 +270,6 @@ A soft tick as the brightness moves
 A soft tick as the volume moves
 A strip of key hints under the results
 A tab needs a name
-A tall pill with the track down its side
 A thin border round the whole display, joined to a side bar or a flush edge frame or hairline; it reserves no space of its own
 A thin line along a popup's edge shows the time left
 A thin rim just inside the tile edge, lit at the top
@@ -309,7 +302,6 @@ A “Mandara” editor theme
 A “mandara” btop theme
 AI Shell Agent
 AI agent
-AI usage
 AM
 API key
 APP
@@ -501,8 +493,6 @@ Agenda length
 Agent worker activity and installed model files
 Airy
 Album art and transport in a pill at the dock's end while music plays
-Album art, a wavy progress line and synced lyrics on the desktop while music plays
-Album art, title, a wavy progress line, controls and synced lyrics; shown while music plays
 Album ring
 Ali Al-Hudhaify
 Align to the launcher button
@@ -543,12 +533,10 @@ All-day events
 Allow
 Allow above 100 %
 Allow fetching from GitHub to see your year
-Allow fetching rates to see today's prices
 Allow native packages
 Allow once
 Allow once — “always” stays in the terminal
 Allow or deny this grant
-Allow reading Claude Code's local logs to see your tokens
 Allow this connection?
 Allow this device?
 Allow your user once:
@@ -804,7 +792,6 @@ Asking the shell…
 Asks for your administrator approval each time; nothing else ever runs as root
 Asks for your password
 Asks github.com for your public contribution calendar every few hours, only while the desktop shows. Nothing is sent but the user name.
-Asks open.er-api.com (ExchangeRate-API) twice a day, only while the desktop shows. A click fetches again.
 Assistant
 Asymmetric
 At a glance
@@ -933,13 +920,11 @@ Bare icons
 Bare icons, every item on its own pill, or each group on one island
 Bars
 Bars that move with the sound in the now-playing card
-Base currency
 Bass boost
 Batteries
 Battery
 Battery alert thresholds, the battery summary and a pending critical action (JSON)
 Battery alerts
-Battery at {percent}%
 Battery charge as a percent, with its recent history
 Battery charged
 Battery critically low
@@ -1163,7 +1148,6 @@ Calculators float
 Calendar
 Calendar accounts
 Calendar added
-Calendar card
 Calendar folder, e.g. ~/.local/share/calendars
 Calendars (comma-separated; empty = all)
 Call the bank
@@ -1226,8 +1210,6 @@ Card radius
 Card spacing
 Card style
 Cards
-Cards & visualizers
-Cards keep clear of the bar's edge automatically.
 Cards show bigger thumbnails and flair, compact fits more posts and the grid puts pictures first; the panel's layout button switches too
 Cards side by side, wrapping onto more rows when they don't fit, or one above the other, wrapping into more columns
 Cargo updates run in Mandara from Update or Update all
@@ -1440,8 +1422,6 @@ Classic list
 Classic: one surface with the search field and results. Beacon: a centred search bar with results under it once you type. Poster: a giant search field with the selected result as a bright strip
 Classic: profile cards above the battery card. Poster: the charge as one giant figure, a primary strip with the active profile and battery health, separated profile pills, and the technical details folded away
 Classical
-Claude Code today
-Claude Code's tokens today and this week, read from its local logs once you switch it on
 Clean
 Clean flat icons with light-blue folders
 Clean up
@@ -1486,7 +1466,6 @@ Click copies · right-click pastes
 Click only while the dock is on
 Click opens the app
 Click or drag
-Click or scroll to set them
 Click pastes · right-click copies
 Click the Stash bar item, or the shelf's icon in the tray, to bring them back
 Click the bin again to remove this account
@@ -1558,12 +1537,10 @@ Colors from your wallpaper
 Colors, wallpaper, type and motion
 Colour
 Colour must be a tone (primary, secondary, tertiary, success, warning, urgent) or hue:<0-359>
-Colour row
 Colours from your wallpaper, a big stacked clock and a tonal card with a scalloped avatar, chips and tonal buttons
 Colours of the art drawn for each station
 Colours, light and dark, shapes and app themes
 Column
-Columns
 Columns & outputs
 Combine held modifiers
 Comes back up
@@ -1844,7 +1821,6 @@ Count the days since
 Countdown
 Countdown line
 Counted on this computer only (~/.local/state/mandara)
-Counts the tokens in ~/.claude/projects on this computer. Nothing leaves it.
 Cover
 Covered spoilers stay blurred, and spoiler text stays masked, until you reveal them
 Crash reports
@@ -1882,7 +1858,6 @@ Ctrl+Shift
 Ctrl+V pastes
 Cupertino Glass
 Curated sets, your theme's colors, or your own. Every blend happens in OKLab, so gradients stay clean.
-Currencies
 Current
 Current Mandara shortcut preferences for the native editor
 Current cache and Trash items eligible for a reviewed cleanup
@@ -1960,8 +1935,6 @@ Date language
 Date modified
 Date pill
 Date style
-Date ticket
-Date tile
 Date, Time & Location
 Date, time & location
 Dawn
@@ -1969,7 +1942,6 @@ Day
 Day of year
 Day temperature
 Days
-Days ahead
 Days an article stays after it has left its feed; saved articles stay until you remove them
 Days must be a whole number
 Days of screen time kept
@@ -1980,7 +1952,6 @@ Days until (or since) a date
 Dead
 Debug in terminal
 Decide what each app can reach
-Decimals
 Deck
 Decode
 Decoration
@@ -2064,13 +2035,12 @@ Design a wallpaper, then generate it at full size. Every file remembers its reci
 Design capacity
 Designed theme
 Desktop
-Desktop cards
+Desktop calendar
 Desktop clocks
 Desktop follows
 Desktop ids listed first, in this order (Ctrl+P in the launcher pins too)
 Desktop ids never listed
 Desktop info
-Desktop shortcuts and you
 Desktop toolkits
 Desktop weather
 Desktop widgets
@@ -2101,7 +2071,6 @@ Dial
 Dial card
 Dialogs
 Different wallpaper on each display
-Digit boxes
 Digital
 Dim
 Dim behind panels
@@ -2126,7 +2095,6 @@ Disable while typing
 Disabled
 Disabled {unit}
 Disabling…
-Disc
 Discard and refresh
 Discharging
 Disconnect
@@ -2185,10 +2153,8 @@ Done. Fontconfig was restored to its previous state.
 Done. Keyrings are no longer unlocked at login.
 Done. Your keyrings unlock the next time you log in with your password.
 Dot
-Dot matrix
 Dots
 Dots grow in when an app opens a window and shrink away when it closes one
-Dotted ring
 Down
 Down now
 Download
@@ -2295,7 +2261,6 @@ Each city is a name or an IANA time zone. Names it can't find are skipped.
 Each group of bar items sits on a soft capsule of its own
 Each new one replaces the current wallpaper
 Each note is a Markdown file, each topic a folder in here — point it at a synced folder or an Obsidian vault (empty: Mandara's data folder)
-Each one is its own small surface, created only while it shows.
 Each preset sets the spring and how content enters; adjust either below
 Each press of the same key is its own cap; off counts them on one (×2)
 Each repair is safe: your compositor config only ever gets one include line, with a backup.
@@ -2364,7 +2329,6 @@ Empty uses the provider's local address; an existing Ollama address is preserved
 Empty uses this computer's name
 Empty uses your wallpaper folder
 Empty: on the Wallpaper tab, hover a wallpaper and press + to add it.
-Empty: the built-in sentence
 Emptying the Trash
 Emptying the Trash deletes {n} items for good; run `mandara msg dock trash empty --yes` to confirm
 Enable
@@ -2603,7 +2567,6 @@ Fetch every calendar again now
 Fetch forecasts from Open-Meteo (off: no weather requests at all)
 Fetch fresh weather now
 Fetch from GitHub
-Fetch rates
 Fetch the latest articles of every feed
 Fetch the picture
 Fetched {repo}
@@ -2645,7 +2608,6 @@ Fill color
 Fill mode
 Fill style
 Fill the screen
-Fill under the curve
 Filled
 Filled dial
 Film
@@ -2693,7 +2655,6 @@ First display
 First event at {time}
 First frame only
 First match wins: when the same id is in several folders, the one higher in this list is used and the others are skipped.
-First shape
 Fit
 Fit & effects
 Fits in
@@ -2783,7 +2744,6 @@ Focused window opacity
 Focused window title
 Focused workspace dim
 Fog
-Fog out there. Take it slow.
 Fold repeats
 Fold typed letters into one cap per word
 Folder
@@ -3094,7 +3054,6 @@ Greeting
 Grey
 Grey Dark
 Grey folders
-Grey skies today. Keep something warm close.
 Grid
 Grid columns
 Grid icon size
@@ -3119,7 +3078,6 @@ Halftone dots
 Hand
 Hand width
 Hands
-Hands over numerals
 Hangs from the top edge with curved shoulders
 Hard
 Hard disk
@@ -3149,7 +3107,7 @@ Height of each key cap; its label scales with it
 Height on the screen
 Height when attached
 Helper
-Hero clocks on the desktop: analog and cookie dials, dot matrix, digit boxes, a slanted HUD, and the classic stacked-digits clock
+Hero clocks on the desktop: an analog dial and stacked digits
 Hexagon
 Hibernate
 Hidden
@@ -3241,8 +3199,6 @@ Hottest core
 Hour
 Hour marks
 Hour numbers
-Hourly curve
-Hours
 Hours ahead or behind
 Hours between automatic checks
 Hours; 0 keeps them until you clear them
@@ -3353,8 +3309,6 @@ How wide each item is across the side bar
 How wide each side bar is
 How windows open, close, move and switch workspaces; written only to Mandara's drop-in, never to your own config
 Hue shift
-Humidity
-Humidity rose
 Hybrid
 Hyper
 Hyprland
@@ -3698,7 +3652,6 @@ Keep a translation under 5,000 characters
 Keep a way back
 Keep after restart
 Keep an app in the dock (desktop id or name)
-Keep at least one level on, or switch off the widget.
 Keep awake
 Keep awake for an hour
 Keep both
@@ -3917,7 +3870,6 @@ Line thickness
 Line weight
 Line {line}
 Line {line} (found by name)
-Lines
 Lines of code, CSS and Markdown shown in a row (0 = one line)
 Lines of lyrics shown around the one being sung
 Link
@@ -4054,7 +4006,6 @@ Login
 Login & Lock Screens
 Login screen
 Login screen kept; switch any time in Studio → Login & Lock Screens → Login → Login manager.
-Logo
 Long break
 Long break every
 Long break length
@@ -4117,7 +4068,6 @@ Lower values soften bounce; zero makes transitions instant
 Lower volume
 Lowers the level by the largest boost, so boosts never clip
 Lowest
-Lyrics
 Lyrics rows
 MAC
 MB
@@ -4127,7 +4077,6 @@ MKV survives a crash; MP4 plays everywhere; WebM holds AV1
 MPRIS now playing and controls
 Macchiato
 Macchiato Dark
-Machine card
 Made by Mandara
 Made by Mandara and built into the shell, so they update with it. Turn on what you want; turn off or remove what you don't (core plugins stay on).
 Made into a splash with a proper password prompt, a GRUB theme and a Limine wallpaper, drawn sharp at your screen's size. SVGs that load files or run scripts are refused.
@@ -4545,7 +4494,6 @@ Name, command or PID…
 Name, e.g. Files
 Name, image or project…
 Named routines: each step is a Mandara command, run in order. Find them by name in the launcher or as /name.
-Names
 Names beside fan items and under grid icons
 Names beside the icons
 Narrow the search to see more community plugins.
@@ -4813,7 +4761,6 @@ No local sessions right now
 No log output yet
 No login manager is enabled
 No longer trusted
-No lyrics for this song
 No lyrics found
 No match
 No matches
@@ -4941,7 +4888,6 @@ No tray menu is open
 No unit matches “{query}”
 No units here
 No unread articles here.
-No upcoming events
 No visible volumes
 No volume matching "{query}"
 No wallpaper yet
@@ -5087,7 +5033,6 @@ Notify when runs finish
 Notify when tasks finish
 Now
 Now playing
-Now playing card
 Now · until {time}
 Now-playing chip
 Now-playing information
@@ -5100,7 +5045,6 @@ Number of bars
 Number, or a short name
 Number-key hints
 Numbers
-Numerals strength
 OFF AIR
 OK
 OP
@@ -5189,7 +5133,6 @@ One entry per app
 One exact answer
 One island
 One light line, stacked hours over minutes, or a small clock
-One line
 One line of body text in popups
 One line of flower stops running along the top and down the left edge
 One line per result
@@ -5526,8 +5469,6 @@ Per-app output
 Per-app rules
 Per-app sound needs PulseAudio or PipeWire; FreeBSD's own sound system has one volume per device
 Per-tag layouts
-Percent shows
-Percent under the time
 Percentage in the bar
 Performance
 Performance limited: {reason}
@@ -5540,7 +5481,6 @@ Permission denied: PID {pid} belongs to another user
 Permission needed
 Permissions
 Permissions come with the download
-Perpetual calendar
 Personal overrides apply to this app in every installation. Portals can still grant files you explicitly choose.
 Petals
 PgDn
@@ -5589,7 +5529,6 @@ Pick “installed app”, give it any name and use http://localhost as the redir
 Picked colors, newest first
 Picker
 Picture
-Picture shape
 Picture-in-picture floats on every workspace
 Picture: {alt}
 Pictures
@@ -5689,7 +5628,6 @@ Plugins from the marketplace, your plugin folders or your distribution.
 Plymouth isn't in your initramfs yet (add its hook), so the splash won't show until it is.
 Plymouth · {theme}
 Plymouth, the boot splash, isn't installed. Install it with your package manager to choose a splash here.
-Pocket player
 Point qt6ct / qt5ct at Mandara's colour palette.
 Point rEFInd at the theme
 Pointer
@@ -5798,7 +5736,6 @@ Previous
 Previous favourite station
 Previous track
 Previous window
-Primary
 Print Screen
 Print the live configuration
 Printing
@@ -5823,7 +5760,6 @@ Processor, memory and battery as three tiles
 Productive
 Productivity
 Profile
-Profile card
 Profile driver
 Profile name, e.g. Night
 Profile photo
@@ -5884,7 +5820,6 @@ Quick and firm, settling almost at once
 Quick look
 Quick settings
 Quick start
-Quick toggles
 Quiet
 Quiet during games, videos and presentations
 Quiet hours
@@ -5920,7 +5855,6 @@ Radius
 Rail
 Rain
 Rain chance
-Rain today. Don't forget an umbrella.
 Rainbow
 Raindrop
 Rainy study
@@ -5938,7 +5872,6 @@ Random wallpaper
 Rank by use
 Ranking
 Rarely needed, e.g. pc105
-Rates by ExchangeRate-API · {date}
 Rates in bytes (MB/s) or bits (Mb/s)
 Rates sample every {count} s while this panel is open
 Raw compositor dispatch (MangoWM function, Hyprland dispatcher, Niri or Umbriel action, Sway or River command)
@@ -5948,7 +5881,6 @@ Re-derive the theme (Material You) from each wallpaper you pick
 Re-export
 Re-read config.toml from disk
 Read
-Read Claude Code's logs
 Read a selected Btrfs mount with administrator approval
 Read a setting by JSON pointer (whole config when omitted)
 Read an installed app's native sandbox grants
@@ -6344,7 +6276,6 @@ Rim intensity
 Rim light
 Rim width
 Ring
-Ring shows
 Ring size
 Ring, ping or change pairing for a device
 Rings and numbers
@@ -6667,7 +6598,6 @@ Searching for devices…
 Searching the directory…
 Searching — new devices appear below; Pair shows a code to compare.
 Searching…
-Second shape
 Secondary
 Secondary action of a tray item (middle-click)
 Seconds
@@ -6729,7 +6659,6 @@ Send to
 Sensor
 Sensor {n}
 Sent to KeePassXC. It can't confirm the result without its Secret Service integration; if it's still locked, KeePassXC shows its own unlock screen.
-Sentence
 Separate buttons close together; the chosen one fills and rounds fully
 Separate repeated keys
 Separate side bars: a glass pill per group, one island, or a slab along the whole edge
@@ -6817,10 +6746,7 @@ Shape
 Shape and frame
 Shape hold time
 Shape size
-Shape when off
-Shape when on
 Shape: {shape}
-Shaped cover
 Shapes
 Shapes that morph as you press, waves and mixed corners
 Shapes → Dots
@@ -6964,7 +6890,6 @@ Shown
 Shown in the bar
 Shown in widgets; Find looks its coordinates up (Open-Meteo)
 Shown on the weather card
-Shown while a player is active
 Shown while the theme is dark; per-display wallpapers: mandara msg wallpaper output
 Shown while the theme is light; empty uses the main wallpaper
 Shows a brief pill when the volume, brightness, keyboard layout or a lock key changes
@@ -6975,7 +6900,6 @@ Shows only while a player is loaded.
 Shows sample bubbles where they will appear, without taking the keyboard
 Shows sample key caps where they will appear
 Shows the exact plan first: every file it changes and every command it runs
-Shows the most pressing of: an event soon, a low battery, unread notifications, what plays.
 Shows the new recording in your file manager
 Shows the switcher for three seconds without taking the keyboard
 Shows when apps use your microphone, camera or screen
@@ -6999,7 +6923,6 @@ Side bars
 Side bars on the left and right
 Side by side
 Side inset
-Side pill
 Sidebar
 Sidebar card community
 Sidebar inset
@@ -7050,7 +6973,6 @@ Skipped: {path} has the same id and comes first
 Skipped: {problems}
 Slant
 Slanted
-Slanted HUD
 Slash
 Slash commands
 Slashed zero
@@ -7093,7 +7015,6 @@ Snapshots
 Snooze {n} min
 Snow
 Snow chance
-Snow is falling. Wrap up warm.
 Snug
 So a see-through bar or dock still shows the blur
 Soft
@@ -7114,7 +7035,6 @@ Solid
 Solid color
 Solid pill
 Solid-state drive
-Some clouds, some sun. Easy weather.
 Some compositor shortcuts cannot be resolved safely. Edit them in their source configuration first.
 Some folders
 Some of your settings were reset
@@ -7259,9 +7179,7 @@ Station directory
 Station name
 Stations
 Stations shown per directory search
-Status
 Status icons and menus of background apps
-Status text
 Stay awake while media plays
 Stays for
 Stays signed in
@@ -7345,7 +7263,6 @@ Subscribe to an ICS calendar (https / webcal URL, .ics file or folder)
 Subscribed to {feed}
 Subtle
 Succeeded
-Success
 Sun
 Sun glitter
 Sun height
@@ -7364,7 +7281,6 @@ Supported interface languages
 Supports pacman, AUR helpers, APT, DNF, Zypper, XBPS, apk, Cargo and Flatpak
 Surah {n} has {got} ayahs, expected {want}
 Surah {n} is out of order
-Surface
 Surface colour
 Surface transitions
 Surprise me
@@ -7419,7 +7335,6 @@ Switching…
 Symbolic icons
 Sync colors with the compositor
 Synced lyrics
-Synced lyrics, the current line lit
 Syntax error
 Synthesized live — no audio files · listed as Mandara Soundscapes
 System
@@ -7440,10 +7355,10 @@ System services
 System sound
 System sound, the microphone or both (mixed into one track)
 System stats
+System stats, screen time and your GitHub year
 System tools
 System tray
 System units · changes ask for your password
-System, kernel, processor, graphics, memory, uptime, like a terminal fetch
 TB
 TCP
 TONAL RAMP · OKLCH
@@ -7725,7 +7640,6 @@ The conversion was cancelled
 The corner family of cards in panels, the sidebar and Studio; Corner roundness still sets their size
 The corner family of cards; Corner roundness still sets their size
 The cover beside the track and its buttons
-The cover cut to a new shape for every track
 The current NixOS system generation could not be identified.
 The current password is wrong
 The current recipe (style, seed, palette and every parameter)
@@ -7735,8 +7649,6 @@ The cursor theme catalog (variants, licence, installed, active) and other instal
 The curves where a side bar meets the bar and the screen edge, and where its panels pour out
 The date next to the time
 The date under the clock
-The date, the weather and the one thing worth knowing now
-The day
 The default NixOS configuration was not found. Use your own rebuild command; Flatpak updates remain available.
 The default NixOS flake could not be verified offline. Refresh or use your own rebuild command.
 The default flake has no configuration matching this hostname. Use your own rebuild command; Flatpak updates remain available.
@@ -7806,7 +7718,6 @@ The grid always opens in the middle
 The hairline and the micro pill keep a fine inset
 The hint strip under the toolbar
 The hotspot's name, password and Wi-Fi QR payload
-The hour
 The i2c-dev kernel module isn't loaded
 The icon on the bar's launcher button
 The icon shows no readings
@@ -8036,6 +7947,7 @@ The time in other cities on the desktop, with how far ahead or behind they are
 The time range of top-rated posts and searches
 The top GitHub results are already installed. Narrow the search to see others.
 The top bar and the side bars become one frame with curved corners. The bar is drawn as the edge frame while they're joined; its own style comes back when they're separate
+The track on the desktop while a player is loaded
 The track that is playing
 The track's title inside the bar pill; off shows only the art and transport
 The tray
@@ -8092,7 +8004,6 @@ There is no text to send
 There is no text to share
 There isn't enough free disk space. Free some space, then try again.
 There isn't enough free space on this disk.
-Thermometer
 These are logical file sizes. Snapshots, hard links and shared blocks can keep some space in use.
 These displays do not support power control
 These files go back to how they were before (files you edited since keep your edits; only Mandara's lines are reverted), and the menu or initramfs is rebuilt.
@@ -8101,10 +8012,8 @@ These values would change the structure of the shortcut configuration.
 They appear in the bar when they become active
 They'll be asked to choose a password the first time they sign in.
 They'll choose a new password at their next login.
-Thickness
 Thickness of the glass edge highlight
 Thickness of the hairline and the micro pill
-Third shape
 Third-party
 Third-party plugins
 Third-party plugins already installed from the marketplace or your plugin folders
@@ -8195,9 +8104,7 @@ This layout fixes its text positions. Add a header to align it separately.
 This line includes a file that isn't there, so {compositor} can't load it.
 This machine can't restart into the firmware setup
 This machine has no backlight
-This month at a glance
-This month on the desktop, with your events
-This month with today marked, month paging and your next event
+This month and this week on the desktop, with your events
 This name is reserved for the system
 This operation is unavailable for the selected filesystem.
 This package is made for a different kind of Linux. The same app may be on Flathub.
@@ -8242,8 +8149,6 @@ This update wasn't checked against Mandara's signature; check for updates again
 This username is already in use
 This version ({version}) isn't recommended: {class}: {reason}
 This volume is encrypted. Enter its passphrase to open it.
-This week {used}
-This week {used} of {budget} ({percent}%)
 This workspace only
 Those presets also set matching window animations in your compositor's Mandara drop-in
 Thread fade
@@ -8255,7 +8160,6 @@ Thu
 Thumbnails and Wallhaven previews; they rebuild on demand.
 Thumbnails and post pictures, decoded at the size they're shown; off loads text only
 Thunderstorm
-Thunderstorms around. Better stay in.
 Tick and delete tasks on the card, or click a note to open it. Adding happens in the panel, with the card's +.
 Ticks
 Tide
@@ -8275,7 +8179,6 @@ Time for a break
 Time for a longer break
 Time for an eye break
 Time format
-Time in a shape
 Time span of the battery charge sparkline
 Time to focus for {minutes} minutes.
 Time to plug in after the warning appears
@@ -8654,7 +8557,6 @@ Unverified download
 Up
 Up to 150 % via Mandara's volume keys (can distort). If keys stay at 100 %, check your compositor's volume binds — stock ones often use wpctl -l 1.0.
 Up to date
-Up {time}
 Upcoming
 Upcoming calendar events as JSON
 Upcoming days listed under the month
@@ -8685,11 +8587,9 @@ Updating…
 Upload
 Upload in the bar
 Upper third
-Upright
 Uptime
 Uptime monitor
 Urgency
-Urgent
 Usage
 Usage fades after
 Usage limits
@@ -8822,7 +8722,6 @@ Vivid
 Vocal
 Voltage
 Volume
-Volume and brightness
 Volume and microphone
 Volume changes
 Volume control floats
@@ -8883,7 +8782,6 @@ Warmer colours in the evening, on a schedule
 Warms at {time}
 Warn once when the charge drops to this while discharging
 Warn when a mouse, keyboard or headset runs low
-Warning
 Warning before the action
 Wash strength
 Washi tape
@@ -8898,11 +8796,7 @@ Weak
 Weather
 Weather & sky
 Weather always follows this location, even when it has its own
-Weather disc
-Weather line
 Weather request failed: {error}
-Weather ribbon
-Weather sentence
 Weather unavailable
 Weather, world clocks and more at a glance
 Web & shortcuts
@@ -8918,7 +8812,6 @@ Week numbers
 Week starts on
 Week strip
 Weekend
-Weekly budget
 Weekly window
 Weeks
 Weight
@@ -8941,7 +8834,6 @@ What is shared: link, kind, name, time left and downloads (JSON)
 What it does
 What it touches
 What next?
-What one unit of your currency buys (fetched twice a day once you switch it on)
 What opens when you right-click the bar between and around its items
 What plays: station, title, format, buffer, volume
 What pressing Esc during snipping does
@@ -9032,7 +8924,6 @@ Wi-Fi is off
 Wi-Fi is on
 Wi-Fi on
 Wi-Fi radio
-Wi-Fi, Bluetooth, do not disturb and more; shapes that change when on
 Wi-Fi, VPN, hotspot and Bluetooth devices
 Widest name
 Widget kinds come from plugins: switch them on or off in Studio → Plugins (Desktop widgets).
@@ -9234,7 +9125,6 @@ Your latest changes are not saved yet ({error}).
 Your local repositories at a glance: branch, uncommitted changes, unpushed commits
 Your location
 Your logo or picture at boot
-Your machine at a glance, screen time, your GitHub year, exchange rates and AI usage
 Your marketplace plugins are current
 Your name for this device (empty: its own name)
 Your names & icons
@@ -9247,8 +9137,6 @@ Your own mix of designs. A preset sets every component below at once; corner siz
 Your own mutes are kept
 Your own plugins while you build them: enabled automatically and reloaded on every change.
 Your package manager couldn't fit this package with what is already installed.
-Your picture is ~/.face or your account picture.
-Your picture, name, user@host, uptime and a status
 Your pinned and running apps in the bar
 Your plugin provides these
 Your presets
@@ -9258,7 +9146,6 @@ Your settings couldn't be saved
 Your shell at a glance
 Your shortcuts are in System Settings
 Your sound theme
-Your status (empty: Online / Do not disturb)
 Your subscriptions with their folders and unread counts
 Your system's location service (GeoClue) couldn't find you. Many Linux systems ship it without a lookup service. Choose IP lookup, or type your city and press Find.
 Your tailnet: this device, exit node and peers with their paths
@@ -9823,7 +9710,6 @@ use the user manager
 used today
 used yesterday
 used {days} days ago
-user@host
 username
 volume-change, notification, notification-critical, power-plug, screenshot, login, battery-low… or a sound name
 waits for it
@@ -9858,7 +9744,6 @@ which recognizer(s)
 which side bar
 which sound
 widget id (config get /desktop/widgets/items)
-wifi, bluetooth, dnd, night-light, keep-awake, dark, mute
 window
 window id
 windows
@@ -9990,7 +9875,6 @@ zero
 {count} templates
 {count} to delete
 {count} unread
-{count} unread notifications
 {count} untracked
 {count} updates available
 {count} variants
@@ -10000,7 +9884,6 @@ zero
 {count} {kind}
 {cycles} cycles
 {days} d ago
-{days} d {hours} h
 {days}d {hours}h
 {device} battery low
 {device} connected
@@ -10030,8 +9913,6 @@ zero
 {edge}: the edge catcher is paused
 {edge}: {reason}
 {event} event
-{event} in {minutes} min
-{event} now
 {expression} · Enter copies
 {failed} of {count} could not be ended: {error}
 {failed} of {count} failed: {error}
@@ -10204,7 +10085,6 @@ zero
 {percent}% left — plug in now
 {percent}% left — plug in soon
 {percent}% left — this is a test
-{percent}% of today left
 {percent}% — you can unplug the charger
 {phase} · {manager}
 {place} is in {zone} ({offset}), but your clock uses {system} ({system_offset})

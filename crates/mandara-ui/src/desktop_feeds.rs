@@ -1,23 +1,19 @@
-//! The feeds behind the GitHub, exchange rate and AI usage widgets,
-//! fetched off the UI thread and cached: network answers on disk
-//! too (a restart doesn't ask again), each kept for its time to live.
-//! Nothing is asked for while no such widget is placed, or while the
-//! desktop can't be seen.
+//! The feed behind the GitHub contributions widget, fetched off the UI
+//! thread and cached: network answers on disk too (a restart doesn't ask
+//! again), kept for its time to live. Nothing is asked for while no such
+//! widget is placed, or while the desktop can't be seen.
 
-use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use chrono::NaiveDate;
 use gpui::{App, Global};
-use mandara_services::desktop_feeds::{self as feeds, ContributionDay, DayTokens, Rates};
+use mandara_services::desktop_feeds::{self as feeds, ContributionDay};
 
 use crate::backdrop::widgets::Feed;
 
 /// How long answers stay fresh.
 const GITHUB_TTL: Duration = Duration::from_secs(6 * 3600);
-const RATES_TTL: Duration = Duration::from_secs(12 * 3600);
-const AI_TTL: Duration = Duration::from_secs(300);
 /// After a failure, wait this long before asking again.
 const RETRY: Duration = Duration::from_secs(900);
 
@@ -48,9 +44,6 @@ impl<T: Clone> Entry<T> {
 #[derive(Default)]
 struct Feeds {
     github: HashMap<String, Entry<Vec<ContributionDay>>>,
-    rates: HashMap<String, Entry<Rates>>,
-    ai: Entry<BTreeMap<NaiveDate, DayTokens>>,
-    ai_cache: Arc<Mutex<feeds::UsageCache>>,
 }
 
 impl Global for Feeds {}
@@ -140,69 +133,12 @@ fn write_github(user: &str, days: &[ContributionDay]) {
     }
 }
 
-/// Today's exchange rates against `base` (`fetch`: may ask now).
-pub fn rates(base: &str, fetch: bool, cx: &mut App) -> Feed<Rates> {
-    let base = base.trim().to_ascii_uppercase();
-    let file = disk(&format!("rates-{base}.json"));
-    let s = state(cx);
-    let e = s.rates.entry(base.clone()).or_default();
-    if e.value.is_none()
-        && e.at.is_none()
-        && feeds::valid_currency(&base)
-        && let Some(r) = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Rates>(&b).ok())
-    {
-        e.value = Some(r);
-    }
-    if fetch && e.due(RATES_TTL) {
-        e.loading = true;
-        let b = base.clone();
-        spawn(
-            cx,
-            move || {
-                let r = feeds::exchange_rates(&b)?;
-                if let Ok(json) = serde_json::to_vec(&r) {
-                    let _ = std::fs::create_dir_all(feeds::cache_dir());
-                    let _ = mandara_config::write_atomic(&file, &json);
-                }
-                Ok(r)
-            },
-            {
-                let base = base.clone();
-                move |f, r| finish(f.rates.entry(base).or_default(), r)
-            },
-        );
-    }
-    state(cx).rates.get(&base).map(Entry::feed).unwrap_or_default()
-}
-
-/// Claude Code's tokens per day over the last `days` days.
-pub fn ai_usage(days: u32, fetch: bool, cx: &mut App) -> Feed<BTreeMap<NaiveDate, DayTokens>> {
-    let s = state(cx);
-    if fetch && s.ai.due(AI_TTL) {
-        s.ai.loading = true;
-        let cache = s.ai_cache.clone();
-        spawn(
-            cx,
-            move || {
-                let mut c = cache.lock().map_err(|e| e.to_string())?;
-                Ok(feeds::claude_usage(days, &mut c))
-            },
-            |f, r| finish(&mut f.ai, r),
-        );
-    }
-    state(cx).ai.feed()
-}
-
-/// Forgets what every feed fetched, so the next look asks again (a
+/// Forgets what the feed fetched, so the next look asks again (a
 /// widget's Refresh).
 pub fn refresh(cx: &mut App) {
     let s = state(cx);
     for e in s.github.values_mut() {
         e.at = None;
     }
-    for e in s.rates.values_mut() {
-        e.at = None;
-    }
-    s.ai.at = None;
     crate::backdrop::refresh(cx);
 }

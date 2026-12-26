@@ -9,32 +9,9 @@ use crate::desktop_widgets::{Look, PlateShape, TextOptions};
 /// Bounds and defaults (reference px at a 1080 px tall display unless
 /// noted).
 pub mod ranges {
-    /// Agenda rows.
-    pub const AGENDA_ROWS: (u32, u32) = (1, 8);
-    pub const AGENDA_ROWS_DEFAULT: u32 = 4;
-    /// Hourly weather: hours shown.
-    pub const HOURS: (u32, u32) = (4, 24);
-    pub const HOURS_DEFAULT: u32 = 12;
-    /// Weather disc diameter, reference px.
-    pub const DISC_PX: (f32, f32) = (120.0, 480.0);
-    pub const DISC_DEFAULT_PX: f32 = 220.0;
-    /// Tile columns (the toggles widget).
-    pub const COLUMNS: (u32, u32) = (1, 8);
-    pub const TOGGLE_COLUMNS_DEFAULT: u32 = 2;
-    /// Sliders' length and thickness, reference px.
-    pub const SLIDER_LENGTH_PX: (f32, f32) = (80.0, 600.0);
-    pub const SLIDER_LENGTH_DEFAULT_PX: f32 = 180.0;
-    pub const SLIDER_THICKNESS_PX: (f32, f32) = (12.0, 90.0);
-    pub const SLIDER_THICKNESS_DEFAULT_PX: f32 = 44.0;
-    /// Media widgets: the cover's size and the lyric lines. `GROOVES`
-    /// stays for configs written while the record face showed them; no
-    /// layout draws grooves now.
+    /// Media widgets: the cover's size.
     pub const MEDIA_SIZE_PX: (f32, f32) = (80.0, 600.0);
     pub const MEDIA_SIZE_DEFAULT_PX: f32 = 220.0;
-    pub const GROOVES: (u32, u32) = (0, 40);
-    pub const GROOVES_DEFAULT: u32 = 14;
-    pub const LYRIC_LINES: (u32, u32) = (1, 9);
-    pub const LYRIC_LINES_DEFAULT: u32 = 5;
     /// Screen time: days of bars and apps listed.
     pub const SCREEN_DAYS: (u32, u32) = (1, 14);
     pub const SCREEN_DAYS_DEFAULT: u32 = 7;
@@ -43,13 +20,6 @@ pub mod ranges {
     /// GitHub: weeks of the calendar.
     pub const WEEKS: (u32, u32) = (4, 53);
     pub const WEEKS_DEFAULT: u32 = 20;
-    /// Currency: decimals shown.
-    pub const DECIMALS: (u32, u32) = (0, 6);
-    pub const DECIMALS_DEFAULT: u32 = 2;
-    /// AI usage: days of bars, and the budget's range (millions of tokens).
-    pub const AI_DAYS: (u32, u32) = (1, 30);
-    pub const AI_DAYS_DEFAULT: u32 = 7;
-    pub const AI_BUDGET_M: (f32, f32) = (0.0, 2_000.0);
     /// To-Do & Notes card: task and note rows shown.
     pub const TASKS_ROWS: (u32, u32) = (1, 10);
     pub const TASKS_ROWS_DEFAULT: u32 = 6;
@@ -69,109 +39,34 @@ pub fn count(v: u32, (lo, hi): (u32, u32)) -> u32 {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DateLayout {
-    /// The month as a grid, today marked by a shape. The removed
-    /// `moon-calendar` spelling reads as Month, so an older config
-    /// still loads.
+    /// The month as a grid, today marked by a shape. The removed layouts
+    /// read as Month, so an older config still loads.
     #[default]
-    #[serde(alias = "moon-calendar")]
+    #[serde(alias = "moon-calendar", alias = "agenda", alias = "tile", alias = "ticket", alias = "perpetual")]
     Month,
     /// This week on one row, today in a pill.
     Week,
-    /// The next events, each with a date chip.
-    Agenda,
-    /// A big tile: the weekday, the day's numeral, the month.
-    Tile,
-    /// A perforated date ticket.
-    Ticket,
-    /// Month, day and weekday on separate mechanical cards.
-    Perpetual,
 }
 
-/// A painted calendar: a month grid, a week strip, what's coming up or a
-/// big date tile, with events from Studio → Calendar's sources.
+/// A painted calendar: a month grid or a week strip, with events from
+/// Studio → Calendar's sources.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DateWidget {
     pub layout: DateLayout,
-    /// The shape that marks today (and the agenda's date chips).
+    /// The shape that marks today.
     pub marker: PlateShape,
     /// ISO week numbers in front of the month's rows.
     pub week_numbers: bool,
     /// A dot under days with events.
     pub event_dots: bool,
-    pub rows: u32,
     pub look: Look,
     pub locale: TextOptions,
 }
 
 impl Default for DateWidget {
     fn default() -> Self {
-        Self { layout: DateLayout::Month, marker: PlateShape::Circle, week_numbers: false, event_dots: true, rows: ranges::AGENDA_ROWS_DEFAULT, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// A profile card: your picture, name, `user@host`, uptime and a status.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ProfileWidget {
-    pub avatar: PlateShape,
-    /// `user@host` under the name.
-    pub login: bool,
-    /// How long the computer has been up.
-    pub uptime: bool,
-    /// A status pill: your own words (empty = "Online", or "Do not
-    /// disturb" while it's on).
-    pub status: String,
-    pub show_status: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for ProfileWidget {
-    fn default() -> Self {
-        Self { avatar: PlateShape::Circle, login: true, uptime: true, status: String::new(), show_status: true, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Quick toggles on the desktop.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TogglesWidget {
-    /// `wifi`, `bluetooth`, `dnd`, `night-light`, `keep-awake`, `dark`,
-    /// `mute` (empty = Wi-Fi, Bluetooth, do not disturb, night light).
-    pub toggles: Vec<String>,
-    /// The shape while off, and the one it turns into when on.
-    pub shape_off: PlateShape,
-    pub shape_on: PlateShape,
-    pub columns: u32,
-    pub labels: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for TogglesWidget {
-    fn default() -> Self {
-        Self { toggles: Vec::new(), shape_off: PlateShape::Circle, shape_on: PlateShape::Squircle, columns: ranges::TOGGLE_COLUMNS_DEFAULT, labels: true, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Volume and brightness as sliders you click or scroll.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct SlidersWidget {
-    /// `volume`, `brightness` (empty = both).
-    pub levels: Vec<String>,
-    /// Upright bars (else lying down).
-    pub vertical: bool,
-    pub length: f32,
-    pub thickness: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for SlidersWidget {
-    fn default() -> Self {
-        Self { levels: Vec::new(), vertical: true, length: ranges::SLIDER_LENGTH_DEFAULT_PX, thickness: ranges::SLIDER_THICKNESS_DEFAULT_PX, look: Look::default(), locale: TextOptions::default() }
+        Self { layout: DateLayout::Month, marker: PlateShape::Circle, week_numbers: false, event_dots: true, look: Look::default(), locale: TextOptions::default() }
     }
 }
 
@@ -179,20 +74,11 @@ impl Default for SlidersWidget {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MediaLayout {
-    /// The cover beside the track on a player card. The removed
-    /// `halftone` spelling (the cover as a dot screen) reads as Vinyl,
-    /// so an older config still loads.
+    /// The cover beside the track on a player card. The removed layouts
+    /// read as Vinyl, so an older config still loads.
     #[default]
-    #[serde(alias = "halftone")]
+    #[serde(alias = "halftone", alias = "device", alias = "shaped", alias = "side-pill", alias = "lyrics")]
     Vinyl,
-    /// A pocket player: a body with an LCD and buttons.
-    Device,
-    /// The cover cut to a shape that changes with every track.
-    Shaped,
-    /// A tall pill: the cover on top, the track written down its side.
-    SidePill,
-    /// Synced lyrics, the current line lit.
-    Lyrics,
 }
 
 /// What plays, painted on the desktop (only while a player is loaded).
@@ -202,14 +88,6 @@ pub struct MediaWidget {
     pub layout: MediaLayout,
     /// The cover's size (the player card's height), reference px.
     pub size: f32,
-    /// Kept for old configs: the face that turned and showed grooves is a
-    /// static player card now, and no layout reads these.
-    pub spin: bool,
-    pub grooves: u32,
-    /// Shaped: the shapes it picks from, one per track.
-    pub shapes: Vec<PlateShape>,
-    /// Lyrics: lines shown.
-    pub lines: u32,
     /// Play / pause, previous and next buttons.
     pub controls: bool,
     pub look: Look,
@@ -218,51 +96,7 @@ pub struct MediaWidget {
 
 impl Default for MediaWidget {
     fn default() -> Self {
-        Self {
-            layout: MediaLayout::Vinyl,
-            size: ranges::MEDIA_SIZE_DEFAULT_PX,
-            spin: true,
-            grooves: ranges::GROOVES_DEFAULT,
-            shapes: vec![PlateShape::Cookie, PlateShape::Flower, PlateShape::Squircle, PlateShape::Pentagon, PlateShape::Circle],
-            lines: ranges::LYRIC_LINES_DEFAULT,
-            controls: true,
-            look: Look::default(),
-            locale: TextOptions::default(),
-        }
-    }
-}
-
-/// How the machine card lays out.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum FetchLayout {
-    /// Like a terminal fetch: `user@host`, then `key: value` lines. The
-    /// removed `grid` spelling reads as Terminal, so an older config
-    /// still loads.
-    #[default]
-    #[serde(alias = "grid")]
-    Terminal,
-    /// Rows with an icon each.
-    Rows,
-}
-
-/// Your machine at a glance: system, kernel, compositor, processor,
-/// graphics, memory, uptime, shell, screen.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct FetchWidget {
-    pub layout: FetchLayout,
-    /// The distribution's logo.
-    pub logo: bool,
-    /// A row of the theme's colours under it.
-    pub colors: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for FetchWidget {
-    fn default() -> Self {
-        Self { layout: FetchLayout::Terminal, logo: true, colors: true, look: Look::default(), locale: TextOptions::default() }
+        Self { layout: MediaLayout::Vinyl, size: ranges::MEDIA_SIZE_DEFAULT_PX, controls: true, look: Look::default(), locale: TextOptions::default() }
     }
 }
 
@@ -359,22 +193,6 @@ impl Default for ScreenTimeWidget {
     }
 }
 
-/// At a glance: the date, the weather and the one thing worth knowing now
-/// (an event soon, a low battery, unread notifications, what plays).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct GlanceWidget {
-    pub weather: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for GlanceWidget {
-    fn default() -> Self {
-        Self { weather: true, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
 /// GitHub's public contribution calendar for a user (asks github.com
 /// only when `online` is on; cached).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -394,46 +212,6 @@ pub struct GithubWidget {
 impl Default for GithubWidget {
     fn default() -> Self {
         Self { user: String::new(), online: false, weeks: ranges::WEEKS_DEFAULT, cell: PlateShape::Rect, summary: true, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Exchange rates (asks the rates service only when `online` is on;
-/// cached for the day).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct CurrencyWidget {
-    /// The currency the others are priced in (`USD`).
-    pub base: String,
-    /// Currencies shown (`EGP`, `EUR`, …).
-    pub pairs: Vec<String>,
-    pub decimals: u32,
-    pub online: bool,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for CurrencyWidget {
-    fn default() -> Self {
-        Self { base: "USD".into(), pairs: vec!["EUR".into(), "GBP".into(), "EGP".into()], decimals: ranges::DECIMALS_DEFAULT, online: false, look: Look::default(), locale: TextOptions::default() }
-    }
-}
-
-/// Claude Code's token use from its local session logs (read only when
-/// `read_logs` is on).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AiUsageWidget {
-    pub read_logs: bool,
-    pub days: u32,
-    /// A weekly budget in millions of tokens for a meter (0 = none).
-    pub budget_millions: f32,
-    pub look: Look,
-    pub locale: TextOptions,
-}
-
-impl Default for AiUsageWidget {
-    fn default() -> Self {
-        Self { read_logs: false, days: ranges::AI_DAYS_DEFAULT, budget_millions: 0.0, look: Look::default(), locale: TextOptions::default() }
     }
 }
 

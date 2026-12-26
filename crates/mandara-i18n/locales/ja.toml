@@ -13149,3 +13149,9 @@
 "{speed} m/s" = "{speed} m/s"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "「run」には [\"cargo\", \"run\"] のように、設定プログラムとその引数を並べる必要があります。"
+
+"Desktop calendar" = "デスクトップカレンダー"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "デスクトップの大きな時計：アナログ文字盤と積み重ね数字"
+"System stats, screen time and your GitHub year" = "システム統計、スクリーンタイム、GitHub の年間記録"
+"The track on the desktop while a player is loaded" = "プレイヤーが読み込まれている間のデスクトップの曲"
+"This month and this week on the desktop, with your events" = "デスクトップの今月と今週、予定付き"

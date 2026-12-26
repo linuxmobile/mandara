@@ -1,13 +1,11 @@
-# Docs widgets "You", in light mode: digit boxes with a
-# week strip, a profile card on a squircle with a hard shadow,
-# quick toggles and a volume slider.
+# Docs widgets "You", in light mode: stacked digits and a week strip.
 # `cargo xtask sandbox up --config xtask/src/sandbox/setups/widgets-you.toml --size 2880x1620 --scale 2`,
 # then the wallpaper once:
 #   sandbox msg wallgen generate glass --palette nord --seed 0x38 --size 2880x1620 --format png --no-apply --light
 # Wait for `sandbox msg wallgen status` to report no running job before restarting.
-#   sandbox shell restart   (the shell loads the wallpaper, which didn't exist yet when it started)
+#   sandbox shell restart
 #   sandbox msg theme wallpaper tonal-spot
-# then `sandbox audio play`, `sandbox msg notifications clear` and `sandbox shot`.
+# then `sandbox msg notifications clear` and `sandbox shot`.
 
 [appearance]
 icon_theme = "Papirus"
@@ -21,12 +19,9 @@ migrated = true
 [[desktop.widgets.items]]
 id = "you-clock"
 kind = "clock"
-face = "boxes"
+face = "headline"
 date = false
 seconds = false
-
-[desktop.widgets.items.face_options]
-week_strip = true
 
 [desktop.widgets.items.place]
 anchor = "top-left"
@@ -34,44 +29,14 @@ x = 0.05
 y = 0.07
 
 [[desktop.widgets.items]]
-id = "you-profile"
-kind = "profile"
-avatar = "cookie"
-status = "Building a desktop"
-show_status = true
-
-[desktop.widgets.items.look]
-plate = "solid"
-plate_shape = "squircle"
-shadow = "hard"
-
-[desktop.widgets.items.place]
-anchor = "left"
-x = 0.05
-y = 0.0
-
-[[desktop.widgets.items]]
-id = "you-toggles"
-kind = "toggles"
-toggles = ["wifi", "bluetooth", "dnd", "night-light"]
-columns = 2
-labels = true
+id = "you-week"
+kind = "date"
+layout = "week"
 
 [desktop.widgets.items.place]
 anchor = "top-right"
 x = -0.05
 y = 0.08
-
-[[desktop.widgets.items]]
-id = "you-volume"
-kind = "sliders"
-levels = ["volume"]
-vertical = true
-
-[desktop.widgets.items.place]
-anchor = "right"
-x = -0.06
-y = 0.03
 
 [dock]
 pinned = [
@@ -84,7 +49,7 @@ pinned = [
 
 [plugins]
 defaults_version = 1
-enabled = ["dock", "desktop-clocks", "desktop-identity", "wallpaper-generator"]
+enabled = ["dock", "desktop-clocks", "desktop-calendar", "wallpaper-generator"]
 
 [wallpaper]
 path = "/home/demo/Pictures/Wallpapers/Generated/glass-000038-2880x1620.png"

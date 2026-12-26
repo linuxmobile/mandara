@@ -12834,3 +12834,9 @@
 "{speed} m/s" = "{speed} m/s"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” deve listar o seu programa de configuração e os argumentos dele, como [\"cargo\", \"run\"]."
+
+"Desktop calendar" = "Calendário da área de trabalho"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "Relógios em destaque na área de trabalho: um mostrador analógico e dígitos empilhados"
+"System stats, screen time and your GitHub year" = "Estatísticas do sistema, tempo de tela e seu ano no GitHub"
+"The track on the desktop while a player is loaded" = "A faixa na área de trabalho enquanto um player está carregado"
+"This month and this week on the desktop, with your events" = "Este mês e esta semana na área de trabalho, com seus eventos"

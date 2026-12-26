@@ -362,7 +362,6 @@ fn portable_widget(mut w: DesktopWidget) -> DesktopWidget {
 fn portable_kind(kind: &WidgetKind) -> bool {
     match kind {
         WidgetKind::Clock(_) | WidgetKind::Date(_) => true,
-        WidgetKind::Card(c) => [crate::desktop_cards::NOW_PLAYING, crate::desktop_cards::CALENDAR].contains(&c.card.as_str()),
         _ => false,
     }
 }

@@ -13143,3 +13143,9 @@
 "{speed} m/s" = "{speed} m/s"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” 必须列出你的配置程序及其参数，例如 [\"cargo\", \"run\"]。"
+
+"Desktop calendar" = "桌面日历"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "桌面大时钟：模拟表盘与堆叠数字"
+"System stats, screen time and your GitHub year" = "系统统计、屏幕时间与你的 GitHub 年度"
+"The track on the desktop while a player is loaded" = "播放器加载时桌面上的曲目"
+"This month and this week on the desktop, with your events" = "桌面上的本月与本周，以及你的日程"

@@ -1,6 +1,6 @@
-//! Studio → Desktop: one page, three tabs (Standing Decision 3 keeps the
-//! page count): the widgets on the wallpaper, the cards and visualizers,
-//! and the right-click menu (`[desktop.menu]`).
+//! Studio → Desktop: one page, two tabs (Standing Decision 3 keeps the
+//! page count): the widgets on the wallpaper and the right-click menu
+//! (`[desktop.menu]`).
 //!
 //! The Context menu tab draws the menu with the shell's own painter
 //! ([`mandara_ui::desktop_menu::ring::Preview`]): point at an item to see
@@ -36,18 +36,16 @@ use crate::tokens::*;
 pub enum DesktopTab {
     #[default]
     Widgets,
-    Cards,
     ContextMenu,
 }
 
 impl DesktopTab {
-    pub const ALL: [DesktopTab; 3] = [DesktopTab::Widgets, DesktopTab::Cards, DesktopTab::ContextMenu];
+    pub const ALL: [DesktopTab; 2] = [DesktopTab::Widgets, DesktopTab::ContextMenu];
 
     /// Deep-link name (`mandara studio desktop/context-menu`).
     pub fn slug(self) -> &'static str {
         match self {
             DesktopTab::Widgets => "widgets",
-            DesktopTab::Cards => "cards",
             DesktopTab::ContextMenu => "context-menu",
         }
     }
@@ -56,7 +54,6 @@ impl DesktopTab {
         let s = s.trim().to_ascii_lowercase();
         Self::ALL.into_iter().find(|t| t.slug() == s).or(match s.as_str() {
             "widget" | "desktop-widgets" => Some(DesktopTab::Widgets),
-            "card" | "cards-and-visualizers" | "visualizers" | "visualizer" => Some(DesktopTab::Cards),
             "menu" | "context" | "right-click" | "ring" | "ring-menu" => Some(DesktopTab::ContextMenu),
             _ => None,
         })
@@ -65,7 +62,6 @@ impl DesktopTab {
     fn label(self) -> &'static str {
         match self {
             DesktopTab::Widgets => t("Widgets"),
-            DesktopTab::Cards => t("Cards & visualizers"),
             DesktopTab::ContextMenu => t("Context menu"),
         }
     }
@@ -73,7 +69,6 @@ impl DesktopTab {
     fn icon(self) -> &'static str {
         match self {
             DesktopTab::Widgets => "clock",
-            DesktopTab::Cards => "waves",
             DesktopTab::ContextMenu => "pointer",
         }
     }
@@ -224,8 +219,6 @@ impl StudioView {
         }
         let body = match tab {
             DesktopTab::Widgets => self.desktop_widgets_page(cfg, p, window, cx),
-            // The interactive cards and GPU visualizers (looks_page.rs).
-            DesktopTab::Cards => self.desktop_cards_section(cfg, p, mandara_ui::fonts::fonts(cx).display.clone()),
             DesktopTab::ContextMenu => self.context_menu_tab(cfg, p, window, cx),
         };
         div().row().flex_col().gap(px(SPACE_22_PX)).child(bar).child(body).into_any_element()
@@ -541,7 +534,7 @@ mod tests {
         }
         assert_eq!(DesktopTab::parse("Context-Menu"), Some(DesktopTab::ContextMenu));
         assert_eq!(DesktopTab::parse("right-click"), Some(DesktopTab::ContextMenu));
-        assert_eq!(DesktopTab::parse("visualizers"), Some(DesktopTab::Cards));
+        assert_eq!(DesktopTab::parse("visualizers"), None);
         assert_eq!(DesktopTab::parse("clock-1"), None, "a widget id is no tab");
     }
 

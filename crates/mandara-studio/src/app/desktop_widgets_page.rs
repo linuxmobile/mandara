@@ -29,7 +29,7 @@ use gpui::{
 use mandara_config::ShellConfig;
 use mandara_config::desktop_cards::{self as dc, PluginCardOptions};
 use mandara_config::desktop_widgets::{
-    self as dw, Align, Anchor, Chrome, ClockFace, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Placement, Plate, PlateShape, RingProgress, ShadowKind, Tone, WeatherLayout, WidgetKind, ranges,
+    self as dw, Align, Anchor, Chrome, ClockFace, DesktopWidget, DesktopWidgetsConfig, Effect, FontRole, Placement, Plate, PlateShape, ShadowKind, Tone, WidgetKind, ranges,
 };
 use mandara_config::widget_kinds::ranges as kr;
 use mandara_config::widget_settings::{Alignment, TextControls as _};
@@ -1379,55 +1379,24 @@ impl StudioView {
         Some(div().row().flex_wrap().gap(px(SPACE_10_PX)).children(tiles).into_any_element())
     }
 
-    /// A clock face's own shape: its dial and hands, the shape it turns
-    /// into, its dots and boxes — how the face itself is drawn.
+    /// The analog face's own dial and hands.
     fn face_shape_rows(&mut self, id: &str, c: &dw::ClockWidget, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let f = &c.face_options;
+        let a = &c.analog;
         let mut rows = Vec::new();
-        match c.face {
-            ClockFace::Analog | ClockFace::Numerals => {
-                let a = &c.analog;
-                if c.face == ClockFace::Analog {
-                    rows.push(choice_row(t("Dial"), id, "dial", a.dial, &SHAPES, analog_set(|a, v| a.dial = v), p, cx));
-                    rows.push(row(p, t("Filled dial"), toggle(id, "dial-fill", a.dial_fill, analog_set(|a, v| a.dial_fill = v), p, cx)));
-                    rows.push(row(p, t("Turn the dial"), slider(id, "dial-turn", a.dial_turn, (style::ROTATION_DEG.min, style::ROTATION_DEG.max), style::ROTATION_DEG.step, "°", analog_set(|a, v| a.dial_turn = v), p)));
-                    rows.push(choice_row(t("Hour marks"), id, "marks", a.marks, &DIAL_MARKS, analog_set(|a, v| a.marks = v), p, cx));
-                    if c.seconds {
-                        rows.push(choice_row(t("Seconds as"), id, "secstyle", a.seconds_style, &SECONDS_STYLES, analog_set(|a, v| a.seconds_style = v), p, cx));
-                    }
-                    // Always offered: the pill style is also how the
-                    // weather shows without the date, so hiding the
-                    // choice with the date off would strand that path.
-                    rows.push(choice_row(t("Date style"), id, "datestyle", a.date_style, &DATE_STYLES, analog_set(|a, v| a.date_style = v), p, cx));
-                }
-                rows.push(choice_row(t("Hands"), id, "hands", a.hour_hand, &HANDS, analog_set(|a, v| a.hour_hand = v), p, cx));
-                rows.push(row(p, t("Hand width"), slider(id, "handw", a.hand_width, ranges::HAND_WIDTH_PX, 0.5, " px", analog_set(|a, v| a.hand_width = v), p)));
-                if c.face == ClockFace::Analog {
-                    rows.push(row(p, t("Two-tone hands"), toggle(id, "twotone", a.two_tone_hands, analog_set(|a, v| a.two_tone_hands = v), p, cx)));
-                }
-                if c.face == ClockFace::Numerals {
-                    rows.push(row(p, t("Numerals strength"), slider(id, "numerals", f.numerals, ranges::NUMERALS, 0.05, "", face_set(|f, v| f.numerals = v), p)));
-                }
-            }
-            ClockFace::Shape => {
-                rows.push(choice_row(t("Shape"), id, "fshape", f.shape, &SHAPES, face_set(|f, v| f.shape = v), p, cx));
-            }
-            ClockFace::Hud => {
-                rows.push(row(p, t("Slant"), slider(id, "slant", f.slant, ranges::SLANT_DEG, 1.0, "°", face_set(|f, v| f.slant = v), p)));
-                rows.push(row(p, t("Moon"), toggle(id, "moon", f.moon, face_set(|f, v| f.moon = v), p, cx)));
-            }
-            _ => {}
+        if c.face != ClockFace::Analog {
+            return rows;
         }
-        rows
-    }
-
-    /// What a clock face shows beyond its shape: for the faces whose date
-    /// isn't drawn by the dial itself, whether they carry one.
-    fn face_content_rows(&mut self, id: &str, c: &dw::ClockWidget, p: &MandaraPalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut rows = Vec::new();
-        if matches!(c.face, ClockFace::Shape | ClockFace::Ring | ClockFace::DotMatrix | ClockFace::Hud | ClockFace::Minimal) {
-            rows.push(row(p, t("Date"), toggle(id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
+        rows.push(choice_row(t("Dial"), id, "dial", a.dial, &SHAPES, analog_set(|a, v| a.dial = v), p, cx));
+        rows.push(row(p, t("Filled dial"), toggle(id, "dial-fill", a.dial_fill, analog_set(|a, v| a.dial_fill = v), p, cx)));
+        rows.push(row(p, t("Turn the dial"), slider(id, "dial-turn", a.dial_turn, (style::ROTATION_DEG.min, style::ROTATION_DEG.max), style::ROTATION_DEG.step, "°", analog_set(|a, v| a.dial_turn = v), p)));
+        rows.push(choice_row(t("Hour marks"), id, "marks", a.marks, &DIAL_MARKS, analog_set(|a, v| a.marks = v), p, cx));
+        if c.seconds {
+            rows.push(choice_row(t("Seconds as"), id, "secstyle", a.seconds_style, &SECONDS_STYLES, analog_set(|a, v| a.seconds_style = v), p, cx));
         }
+        rows.push(choice_row(t("Date style"), id, "datestyle", a.date_style, &DATE_STYLES, analog_set(|a, v| a.date_style = v), p, cx));
+        rows.push(choice_row(t("Hands"), id, "hands", a.hour_hand, &HANDS, analog_set(|a, v| a.hour_hand = v), p, cx));
+        rows.push(row(p, t("Hand width"), slider(id, "handw", a.hand_width, ranges::HAND_WIDTH_PX, 0.5, " px", analog_set(|a, v| a.hand_width = v), p)));
+        rows.push(row(p, t("Two-tone hands"), toggle(id, "twotone", a.two_tone_hands, analog_set(|a, v| a.two_tone_hands = v), p, cx)));
         rows
     }
 
@@ -1545,15 +1514,6 @@ impl StudioView {
                 if c.face == ClockFace::Analog && matches!(c.analog.marks, dw::DialMarks::Dots | dw::DialMarks::Ticks) {
                     rows.push(row(p, t("Hour numbers"), toggle(&id, "dial-numbers", c.dial_numbers, clock_set(|c, v| c.dial_numbers = v), p, cx)));
                 }
-                if c.face == ClockFace::Ring {
-                    rows.push(choice_row(t("Ring shows"), &id, "ring", c.ring_progress, &[(RingProgress::Hour, tk("The hour")), (RingProgress::Day, tk("The day"))], clock_set(|c, v| c.ring_progress = v), p, cx));
-                }
-                if c.face == ClockFace::Minimal {
-                    rows.push(row(p, t("Percent under the time"), toggle(&id, "percent", c.percent, clock_set(|c, v| c.percent = v), p, cx)));
-                    if c.percent {
-                        rows.push(choice_row(t("Percent shows"), &id, "percentof", c.ring_progress, &[(RingProgress::Hour, tk("The hour")), (RingProgress::Day, tk("The day"))], clock_set(|c, v| c.ring_progress = v), p, cx));
-                    }
-                }
                 if c.face.legacy_style().is_some() || c.face == ClockFace::Analog {
                     rows.push(row(p, if c.face == ClockFace::Analog { t("Date") } else { t("Date pill") }, toggle(&id, "date", c.date, clock_set(|c, v| c.date = v), p, cx)));
                 }
@@ -1568,39 +1528,11 @@ impl StudioView {
                 if c.face.legacy_style().is_some() {
                     rows.push(row(p, t("Weather"), toggle(&id, "weather", c.weather, clock_set(|c, v| c.weather = v), p, cx)));
                 }
-                rows.extend(self.face_content_rows(&id, c, p, cx));
             }
             WidgetKind::Media(x) => {
-                rows.push(choice_row(t("Layout"), &id, "mlayout", x.layout, &[(dw::MediaLayout::Vinyl, tk("Player card")), (dw::MediaLayout::Device, tk("Pocket player")), (dw::MediaLayout::Shaped, tk("Shaped cover")), (dw::MediaLayout::SidePill, tk("Side pill")), (dw::MediaLayout::Lyrics, tk("Lyrics"))], media_set(|x, v| x.layout = v), p, cx));
-                if x.layout != dw::MediaLayout::Lyrics {
-                    rows.push(row(p, t("Size"), slider(&id, "msize", x.size, kr::MEDIA_SIZE_PX, 2.0, " px", media_set(|x, v| x.size = v), p)));
-                }
-                match x.layout {
-                    dw::MediaLayout::Shaped => {
-                        for (i, label) in [tk("First shape"), tk("Second shape"), tk("Third shape")].into_iter().enumerate() {
-                            let current = x.shapes.get(i).copied().unwrap_or(dw::PlateShape::Circle);
-                            rows.push(choice_row(&tr(label), &format!("{id}-{i}"), "mshape", current, &SHAPES, Rc::new(move |w, v| {
-                                if let WidgetKind::Media(x) = &mut w.kind {
-                                    if x.shapes.len() <= i {
-                                        x.shapes.resize(i + 1, dw::PlateShape::Circle);
-                                    }
-                                    x.shapes[i] = v;
-                                }
-                            }), p, cx));
-                        }
-                    }
-                    dw::MediaLayout::Lyrics => rows.push(row(p, t("Lines"), slider(&id, "mlines", x.lines as f32, rng(kr::LYRIC_LINES), 1.0, "", media_set(|x, v: f32| x.lines = as_count(v)), p))),
-                    _ => {}
-                }
-                if x.layout != dw::MediaLayout::Lyrics {
-                    rows.push(row(p, t("Buttons"), toggle(&id, "mctl", x.controls, media_set(|x, v| x.controls = v), p, cx)));
-                }
+                rows.push(row(p, t("Size"), slider(&id, "msize", x.size, kr::MEDIA_SIZE_PX, 2.0, " px", media_set(|x, v| x.size = v), p)));
+                rows.push(row(p, t("Buttons"), toggle(&id, "mctl", x.controls, media_set(|x, v| x.controls = v), p, cx)));
                 rows.push(hint(t("Shows only while a player is loaded."), p));
-            }
-            WidgetKind::Fetch(x) => {
-                rows.push(choice_row(t("Layout"), &id, "flayout", x.layout, &[(dw::FetchLayout::Terminal, tk("Terminal")), (dw::FetchLayout::Rows, tk("Rows"))], fetch_set(|x, v| x.layout = v), p, cx));
-                rows.push(row(p, t("Logo"), toggle(&id, "flogo", x.logo, fetch_set(|x, v| x.logo = v), p, cx)));
-                rows.push(row(p, t("Colour row"), toggle(&id, "fcolors", x.colors, fetch_set(|x, v| x.colors = v), p, cx)));
             }
             WidgetKind::Stats(x) => {
                 // One widget, its cards picked here: a measure on its
@@ -1639,10 +1571,6 @@ impl StudioView {
                 rows.push(row(p, t("Apps"), slider(&id, "sapps", x.apps as f32, rng(kr::SCREEN_APPS), 1.0, "", screen_set(|x, v: f32| x.apps = as_count(v)), p)));
                 rows.push(hint(t("Needs the Screen time plugin."), p));
             }
-            WidgetKind::Glance(x) => {
-                rows.push(row(p, t("Weather"), toggle(&id, "gweather", x.weather, glance_set(|x, v| x.weather = v), p, cx)));
-                rows.push(hint(t("Shows the most pressing of: an event soon, a low battery, unread notifications, what plays."), p));
-            }
             WidgetKind::Github(x) => {
                 let f = self.list_field(format!("dw-ghuser-{id}"), &x.user, tk("Your GitHub user name"), Rc::new(edit_field(&id, |w, v| {
                         if let WidgetKind::Github(x) = &mut w.kind { x.user = v.trim().to_string() }
@@ -1654,125 +1582,19 @@ impl StudioView {
                 rows.push(choice_row(t("Cell shape"), &id, "ghcell", x.cell, &SHAPES, github_set(|x, v| x.cell = v), p, cx));
                 rows.push(row(p, t("Total and streak"), toggle(&id, "ghsum", x.summary, github_set(|x, v| x.summary = v), p, cx)));
             }
-            WidgetKind::Currency(x) => {
-                let base = self.list_field(format!("dw-cbase-{id}"), &x.base, "USD", Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Currency(x) = &mut w.kind { x.base = v.trim().to_ascii_uppercase() }
-                    })), cx);
-                rows.push(row(p, t("Base currency"), div().w(px(TRACK_W_PX)).child(base).into_any_element()));
-                let pairs = self.list_field(format!("dw-cpairs-{id}"), &x.pairs.join(", "), "EUR, GBP, EGP", Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Currency(x) = &mut w.kind { x.pairs = v.split([',', ' ']).map(str::trim).filter(|c| !c.is_empty()).map(str::to_ascii_uppercase).collect() }
-                    })), cx);
-                rows.push(row(p, t("Currencies"), div().w(px(TRACK_W_PX)).child(pairs).into_any_element()));
-                rows.push(row(p, t("Decimals"), slider(&id, "cdec", x.decimals as f32, rng(kr::DECIMALS), 1.0, "", currency_set(|x, v: f32| x.decimals = as_count(v)), p)));
-                rows.push(row(p, t("Fetch rates"), toggle(&id, "conline", x.online, currency_set(|x, v| x.online = v), p, cx)));
-                rows.push(hint(t("Asks open.er-api.com (ExchangeRate-API) twice a day, only while the desktop shows. A click fetches again."), p));
-            }
-            WidgetKind::AiUsage(x) => {
-                rows.push(row(p, t("Read Claude Code's logs"), toggle(&id, "ailogs", x.read_logs, ai_set(|x, v| x.read_logs = v), p, cx)));
-                rows.push(hint(t("Counts the tokens in ~/.claude/projects on this computer. Nothing leaves it."), p));
-                rows.push(row(p, t("Days"), slider(&id, "aidays", x.days as f32, rng(kr::AI_DAYS), 1.0, "", ai_set(|x, v: f32| x.days = as_count(v)), p)));
-                rows.push(row(p, t("Weekly budget"), slider(&id, "aibudget", x.budget_millions, kr::AI_BUDGET_M, 5.0, " M", ai_set(|x, v| x.budget_millions = v), p)));
-            }
-            WidgetKind::Profile(x) => {
-                rows.push(choice_row(t("Picture shape"), &id, "pavatar", x.avatar, &SHAPES, profile_set(|x, v| x.avatar = v), p, cx));
-                rows.push(row(p, t("user@host"), toggle(&id, "plogin", x.login, profile_set(|x, v| x.login = v), p, cx)));
-                rows.push(row(p, t("Uptime"), toggle(&id, "puptime", x.uptime, profile_set(|x, v| x.uptime = v), p, cx)));
-                rows.push(row(p, t("Status"), toggle(&id, "pstatus", x.show_status, profile_set(|x, v| x.show_status = v), p, cx)));
-                if x.show_status {
-                    let f = self.list_field(format!("dw-pstatus-{id}"), &x.status, tk("Your status (empty: Online / Do not disturb)"), Rc::new(edit_field(&id, |w, v| {
-                            if let WidgetKind::Profile(x) = &mut w.kind { x.status = v }
-                        })), cx);
-                    rows.push(row(p, t("Status text"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-                }
-                rows.push(hint(t("Your picture is ~/.face or your account picture."), p));
-            }
-            WidgetKind::Toggles(x) => {
-                let f = self.list_field(format!("dw-toggles-{id}"), &x.toggles.join(", "), tk("wifi, bluetooth, dnd, night-light, keep-awake, dark, mute"), Rc::new(edit_field(&id, |w, v| {
-                        if let WidgetKind::Toggles(x) = &mut w.kind { x.toggles = v.split(',').map(str::trim).filter(|s| mandara_ui::desktop_actions::TOGGLES.contains(s)).map(String::from).collect() }
-                    })), cx);
-                rows.push(row(p, t("Toggles"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-                rows.push(choice_row(t("Shape when off"), &id, "toff", x.shape_off, &SHAPES, toggles_set(|x, v| x.shape_off = v), p, cx));
-                rows.push(choice_row(t("Shape when on"), &id, "ton", x.shape_on, &SHAPES, toggles_set(|x, v| x.shape_on = v), p, cx));
-                rows.push(row(p, t("Columns"), slider(&id, "tgcols", x.columns as f32, rng(kr::COLUMNS), 1.0, "", toggles_set(|x, v: f32| x.columns = as_count(v)), p)));
-                rows.push(row(p, t("Names"), toggle(&id, "tglabels", x.labels, toggles_set(|x, v| x.labels = v), p, cx)));
-            }
-            WidgetKind::Sliders(x) => {
-                rows.push(row(p, t("Upright"), toggle(&id, "svert", x.vertical, sliders_set(|x, v| x.vertical = v), p, cx)));
-                rows.push(row(p, t("Length"), slider(&id, "slen", x.length, kr::SLIDER_LENGTH_PX, 2.0, " px", sliders_set(|x, v| x.length = v), p)));
-                rows.push(row(p, t("Thickness"), slider(&id, "sthick", x.thickness, kr::SLIDER_THICKNESS_PX, 1.0, " px", sliders_set(|x, v| x.thickness = v), p)));
-                for (level, label, control) in [
-                    ("volume", t("Volume"), "svol"),
-                    ("brightness", t("Brightness"), "sbright"),
-                ] {
-                    if level_locked(&x.levels, level) {
-                        rows.push(locked_control(
-                            label,
-                            t("Keep at least one level on, or switch off the widget."),
-                            p,
-                        ));
-                    } else {
-                        let on = x.levels.is_empty() || x.levels.iter().any(|entry| entry == level);
-                        let set: Set<bool> = Rc::new(move |widget, value| {
-                            if let WidgetKind::Sliders(sliders) = &mut widget.kind {
-                                set_level_list(&mut sliders.levels, level, value)
-                            }
-                        });
-                rows.push(row(p, label, toggle(&id, control, on, set, p, cx)));
-                    }
-                }
-            }
             WidgetKind::Weather(ww) => {
-                rows.push(choice_row(t("Layout"), &id, "wlayout", ww.layout, &[(WeatherLayout::Hero, tk("Large")), (WeatherLayout::Compact, tk("One line")), (WeatherLayout::Sentence, tk("Sentence")), (WeatherLayout::Disc, tk("Disc")), (WeatherLayout::Hourly, tk("Hourly curve")), (WeatherLayout::Ribbon, tk("Weather ribbon")), (WeatherLayout::Thermometer, tk("Thermometer")), (WeatherLayout::HumidityRose, tk("Humidity rose"))], Rc::new(|w, v| {
-                        if let WidgetKind::Weather(x) = &mut w.kind { x.layout = v }
-                    }), p, cx));
-                match ww.layout {
-                    WeatherLayout::Hero => {
-                        rows.push(row(p, t("Place name"), toggle(&id, "wplace", ww.location, weather_set(|x, v| x.location = v), p, cx)));
-                        rows.push(row(p, t("Details"), toggle(&id, "wdetails", ww.details, weather_set(|x, v| x.details = v), p, cx)));
-                    }
-                    WeatherLayout::Sentence => {
-                        rows.push(row(p, t("Place name"), toggle(&id, "wplace", ww.location, weather_set(|x, v| x.location = v), p, cx)));
-                        for (i, label) in [tk("Clear sky"), tk("Partly cloudy"), tk("Cloudy"), tk("Fog"), tk("Drizzle"), tk("Rain"), tk("Snow"), tk("Thunderstorm")].into_iter().enumerate() {
-                            let current = ww.sentences.get(i).cloned().unwrap_or_default();
-                            let field = self.list_field(format!("dw-wsent-{id}-{i}"), &current, tk("Empty: the built-in sentence"), Rc::new(edit_field(&id, move |w, v| {
-                                if let WidgetKind::Weather(x) = &mut w.kind {
-                                    if x.sentences.len() <= i {
-                                        x.sentences.resize(i + 1, String::new());
-                                    }
-                                    x.sentences[i] = v;
-                                }
-                            })), cx);
-                            rows.push(row(p, &tr(label), div().w(px(TRACK_W_PX)).child(field).into_any_element()));
-                        }
-                    }
-                    WeatherLayout::Disc => {
-                        rows.push(row(p, t("Size"), slider(&id, "wdisc", ww.disc, kr::DISC_PX, 4.0, " px", weather_set(|x, v| x.disc = v), p)));
-                        rows.push(row(p, t("Dotted ring"), toggle(&id, "wring", ww.dotted_ring, weather_set(|x, v| x.dotted_ring = v), p, cx)));
-                    }
-                    WeatherLayout::Hourly => {
-                        rows.push(row(p, t("Hours"), slider(&id, "whours", ww.hours as f32, rng(kr::HOURS), 1.0, "", weather_set(|x, v: f32| x.hours = as_count(v)), p)));
-                        rows.push(row(p, t("Fill under the curve"), toggle(&id, "wfill", ww.fill, weather_set(|x, v| x.fill = v), p, cx)));
-                    }
-                    WeatherLayout::Ribbon => {
-                        rows.push(row(p, t("Days ahead"), slider(&id, "wdays", ww.days as f32, (ranges::WEATHER_DAYS.0 as f32, ranges::WEATHER_DAYS.1 as f32), 1.0, "", weather_set(|x, v: f32| x.days = as_count(v)), p)));
-                        rows.push(row(p, t("Place name"), toggle(&id, "wplace", ww.location, weather_set(|x, v| x.location = v), p, cx)));
-                    }
-                    WeatherLayout::Compact | WeatherLayout::Thermometer | WeatherLayout::HumidityRose => {}
-                }
+                rows.push(row(p, t("Place name"), toggle(&id, "wplace", ww.location, weather_set(|x, v| x.location = v), p, cx)));
+                rows.push(row(p, t("Details"), toggle(&id, "wdetails", ww.details, weather_set(|x, v| x.details = v), p, cx)));
             }
             WidgetKind::Date(x) => {
-                rows.push(choice_row(t("Layout"), &id, "dlayout", x.layout, &[(dw::DateLayout::Month, tk("Month")), (dw::DateLayout::Week, tk("Week strip")), (dw::DateLayout::Agenda, tk("Coming up")), (dw::DateLayout::Tile, tk("Date tile")), (dw::DateLayout::Ticket, tk("Date ticket")), (dw::DateLayout::Perpetual, tk("Perpetual calendar"))], date_set(|x, v| x.layout = v), p, cx));
-                if matches!(x.layout, dw::DateLayout::Month | dw::DateLayout::Week | dw::DateLayout::Agenda) {
-                    rows.push(choice_row(t("Marker shape"), &id, "dmarker", x.marker, &SHAPES, date_set(|x, v| x.marker = v), p, cx));
-                }
+                rows.push(choice_row(t("Layout"), &id, "dlayout", x.layout, &[(dw::DateLayout::Month, tk("Month")), (dw::DateLayout::Week, tk("Week strip"))], date_set(|x, v| x.layout = v), p, cx));
+                rows.push(choice_row(t("Marker shape"), &id, "dmarker", x.marker, &SHAPES, date_set(|x, v| x.marker = v), p, cx));
                 match x.layout {
                     dw::DateLayout::Month => {
                         rows.push(row(p, t("Week numbers"), toggle(&id, "dweeks", x.week_numbers, date_set(|x, v| x.week_numbers = v), p, cx)));
                         rows.push(row(p, t("Event dots"), toggle(&id, "ddots", x.event_dots, date_set(|x, v| x.event_dots = v), p, cx)));
                     }
                     dw::DateLayout::Week => rows.push(row(p, t("Event dots"), toggle(&id, "ddots", x.event_dots, date_set(|x, v| x.event_dots = v), p, cx))),
-                    dw::DateLayout::Agenda => rows.push(row(p, t("Rows"), slider(&id, "drows", x.rows as f32, rng(kr::AGENDA_ROWS), 1.0, "", date_set(|x, v: f32| x.rows = as_count(v)), p))),
-                    dw::DateLayout::Tile | dw::DateLayout::Ticket | dw::DateLayout::Perpetual => {}
                 }
                 rows.push(hint(t("Events come from Studio → Calendar."), p));
             }
@@ -1977,17 +1799,12 @@ impl StudioView {
                 })), cx);
             rows.push(row(p, t("Custom colour"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
         }
-        // The shape clock is one tonal container and its ink: no mark
-        // takes an accent colour, so it isn't offered there.
-        let shape_clock = matches!(kind, WidgetKind::Clock(c) if c.face == ClockFace::Shape);
-        if !shape_clock {
-            rows.push(choice_row(t("Accent"), id, "accent", look.accent, &TONES, look_set(|l, v| l.accent = v), p, cx));
-            if look.accent == Tone::Custom {
-                let f = self.list_field(format!("dw-accent-{id}"), &look.custom_accent, "#4fd1c5 / oklch(0.78 0.12 190)", Rc::new(edit_field(id, |w, v| {
-                        if let Some(l) = w.kind.look_mut() { l.custom_accent = v }
-                    })), cx);
-                rows.push(row(p, t("Custom accent"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
-            }
+        rows.push(choice_row(t("Accent"), id, "accent", look.accent, &TONES, look_set(|l, v| l.accent = v), p, cx));
+        if look.accent == Tone::Custom {
+            let f = self.list_field(format!("dw-accent-{id}"), &look.custom_accent, "#4fd1c5 / oklch(0.78 0.12 190)", Rc::new(edit_field(id, |w, v| {
+                    if let Some(l) = w.kind.look_mut() { l.custom_accent = v }
+                })), cx);
+            rows.push(row(p, t("Custom accent"), div().w(px(TRACK_W_PX)).child(f).into_any_element()));
         }
         match kind.alignment() {
             Alignment::Content => rows.push(choice_row(t("Alignment"), id, "align", look.align, &ALIGNS, look_set(|look, value| look.align = value), p, cx,
@@ -2098,10 +1915,6 @@ fn locked_control(label: &str, reason: &str, p: &MandaraPalette) -> AnyElement {
         .into_any_element()
 }
 
-fn level_locked(levels: &[String], level: &str) -> bool {
-    levels.len() == 1 && levels[0] == level
-}
-
 fn hint(text: &str, p: &MandaraPalette) -> AnyElement {
     div().text_size(px(TEXT_12_PX)).text_color(p.on_surface_variant.hsla()).child(mandara_ui::bidi::paragraph(text)).into_any_element()
 }
@@ -2161,7 +1974,7 @@ macro_rules! kind_setter {
     )*};
 }
 
-kind_setter!(media_set: Media(dw::MediaWidget), fetch_set: Fetch(dw::FetchWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), glance_set: Glance(dw::GlanceWidget), profile_set: Profile(dw::ProfileWidget), toggles_set: Toggles(dw::TogglesWidget), sliders_set: Sliders(dw::SlidersWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), github_set: Github(dw::GithubWidget), currency_set: Currency(dw::CurrencyWidget), ai_set: AiUsage(dw::AiUsageWidget), world_set: WorldClock(dw::WorldClockWidget), tasks_set: Tasks(dw::TasksWidget));
+kind_setter!(media_set: Media(dw::MediaWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), github_set: Github(dw::GithubWidget), world_set: WorldClock(dw::WorldClockWidget), tasks_set: Tasks(dw::TasksWidget));
 
 /// What a world clock city row's buttons do.
 #[derive(Copy, Clone)]
@@ -2237,21 +2050,6 @@ fn city_button(kind: CityMove, widget_id: &str, index: usize, total: usize, p: &
             });
         }))
         .into_any_element()
-}
-
-/// A count slider's setter (the slider works in `f32`).
-/// Adds or removes `level` from a sliders widget's list (empty = both).
-fn set_level_list(levels: &mut Vec<String>, level: &str, on: bool) {
-    if levels.is_empty() {
-        *levels = vec!["volume".into(), "brightness".into()];
-    }
-    levels.retain(|l| l != level);
-    // One of them always shows (an empty list means both).
-    if on || levels.is_empty() {
-        levels.push(level.into());
-        levels.sort();
-        levels.reverse();
-    }
 }
 
 fn rng((lo, hi): (u32, u32)) -> (f32, f32) {
@@ -2556,13 +2354,6 @@ mod editor_state_tests {
 
 #[cfg(test)]
 mod controls_tests {
-    #[test]
-    fn the_last_slider_level_is_locked_instead_of_silently_ignoring_its_toggle() {
-        assert!(!super::level_locked(&[], "volume"));
-        assert!(super::level_locked(&["volume".into()], "volume"));
-        assert!(!super::level_locked(&["volume".into()], "brightness"));
-    }
-
     #[test]
     fn world_clock_cities_add_move_and_remove_in_list_order() {
         let mut cities: Vec<String> = Vec::new();

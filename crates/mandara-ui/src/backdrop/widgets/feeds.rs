@@ -1,45 +1,28 @@
-//! Widgets fed from outside the shell: GitHub's contribution calendar and
-//! exchange rates (online, off until switched on) and Claude Code's token
-//! use (local logs, off until switched on).
+//! Widgets fed from outside the shell: GitHub's contribution calendar
+//! (online, off until switched on).
 
-use chrono::{Datelike as _, Local, NaiveDate};
-use mandara_config::desktop_widgets::{AiUsageWidget, CurrencyWidget, GithubWidget};
-use mandara_config::widget_kinds::{count, ranges, within};
+use chrono::{Datelike as _, Local};
+use mandara_config::desktop_widgets::GithubWidget;
+use mandara_config::widget_kinds::{count, ranges};
 use mandara_core::shape::Shape;
 use mandara_i18n::tk;
-use mandara_services::desktop_feeds::{ContributionDay, DayTokens, Rates};
+use mandara_services::desktop_feeds::ContributionDay;
 
 use super::actions::Action;
-use super::frame::shape_of;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
-use super::lingo::Lingo;
 use super::empty::{self, Empty, Hint};
+use super::frame::shape_of;
+use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, face, style};
+use super::lingo::Lingo;
 use super::Feed;
 
 /// Reference sizes.
 const CELL: f32 = 12.0;
 const CELL_GAP: f32 = 3.0;
-const TEXT: f32 = 15.0;
 const SMALL: f32 = 12.0;
-const BIG: f32 = 40.0;
 const GAP: f32 = 10.0;
-const ROW: f32 = 34.0;
-/// Air between a rates list's rows (they are grouped by spacing, not rules).
-const ROW_GAP: f32 = 6.0;
-const RATES_W: f32 = 240.0;
-const BAR_W: f32 = 20.0;
-const BAR_H: f32 = 90.0;
-const BAR_GAP: f32 = 8.0;
-const METER_H: f32 = 8.0;
-const TRACKING: f32 = 0.1;
 /// Strength of each contribution level (0 = empty).
 const LEVEL_ALPHA: [f32; 5] = [0.1, 0.35, 0.55, 0.78, 1.0];
 const DAYS_PER_WEEK: usize = 7;
-/// Days the AI usage feed reads at least (the week's total).
-pub const WEEK_DAYS: u32 = 7;
-const MILLION: f64 = 1_000_000.0;
-const THOUSAND: f64 = 1_000.0;
-const PERCENT: f32 = 100.0;
 
 /// What a feed widget shows instead of its data: switched off (with the
 /// setting that fixes it, `off` its hint), on its way, or why it failed
@@ -76,8 +59,6 @@ pub fn github(w: &GithubWidget, id: &str, feed: &Feed<Vec<ContributionDay>>, l: 
     let days = feed.value.as_deref().unwrap_or_default();
     let weeks = count(w.weeks, ranges::WEEKS) as usize;
     let today = Local::now().date_naive();
-    // The last `weeks` columns, ending with this week (Sunday first, as
-    // GitHub draws it).
     let end_col = today + chrono::Duration::days(i64::from(6 - today.weekday().num_days_from_sunday()));
     let first = end_col - chrono::Duration::days((weeks * DAYS_PER_WEEK) as i64 - 1);
     let (c, g) = (px(CELL), px(CELL_GAP));
@@ -109,109 +90,6 @@ pub fn github(w: &GithubWidget, id: &str, feed: &Feed<Vec<ContributionDay>>, l: 
     comp
 }
 
-/// Exchange rates: what one unit of the base buys, one currency a row.
-pub fn currency(w: &CurrencyWidget, id: &str, feed: &Feed<Rates>, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let off = (!w.online).then_some(tk("Allow fetching rates to see today's prices"));
-    if let Some(e) = status(feed, off, "globe", tk("Exchange rates"), id) {
-        return empty::layout(&e, w.look.font, l, k, m);
-    }
-    let Some(r) = feed.value.as_ref() else { return Composition::default() };
-    let width = px(RATES_W);
-    let hs = tracked(style(w.look.font, px(SMALL), face::BOLD), TRACKING);
-    let head = caps(&l.digits(format!("1 {}", r.base)));
-    let (hw, hh) = m.measure(&head, &hs);
-    let mut marks = vec![Mark::new(MarkKind::Text { text: head, style: hs, x: if l.rtl { width - hw } else { 0.0 }, y: 0.0, w: hw, h: hh }, InkRole::Accent)];
-    let cs = style(w.look.font, px(TEXT), face::SEMIBOLD);
-    let vs = style(mandara_config::desktop_widgets::FontRole::Mono, px(TEXT) * 1.2, face::MEDIUM);
-    let decimals = count(w.decimals, ranges::DECIMALS) as usize;
-    let mut y = hh + px(GAP) / 2.0;
-    for code in &w.pairs {
-        let code = code.trim().to_ascii_uppercase();
-        let value = r.rates.get(&code).map_or_else(|| "—".to_string(), |v| l.digits(format!("{v:.decimals$}")));
-        let (cw, ch) = m.measure(&code, &cs);
-        let (vw, vh) = m.measure(&value, &vs);
-        let row = px(ROW).max(ch).max(vh);
-        let (cx, vx) = if l.rtl { (width - cw, 0.0) } else { (0.0, width - vw) };
-        marks.push(Mark::new(MarkKind::Text { text: code, style: cs.clone(), x: cx, y: y + (row - ch) / 2.0, w: cw, h: ch }, InkRole::Fg));
-        marks.push(Mark::new(MarkKind::Text { text: value, style: vs.clone(), x: vx, y: y + (row - vh) / 2.0, w: vw, h: vh }, InkRole::Fg));
-        y += row + px(ROW_GAP);
-    }
-    let when = chrono::DateTime::from_timestamp(r.updated, 0).map(|t| l.date(&t.with_timezone(&Local).date_naive(), tk("%-d %b"))).unwrap_or_default();
-    let foot = l.word(tk("Rates by ExchangeRate-API · {date}")).replace("{date}", &when);
-    let fs = style(w.look.font, px(SMALL) * 0.9, face::MEDIUM);
-    let foot = fit(&foot, &fs, width, m);
-    let (fw, fh) = m.measure(&foot, &fs);
-    marks.push(Mark::new(MarkKind::Text { text: foot, style: fs, x: if l.rtl { width - fw } else { 0.0 }, y: y + px(GAP) / 2.0, w: fw, h: fh }, InkRole::Fg).dim(face::DIM));
-    let mut c = Composition::of(marks);
-    c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Refresh });
-    c
-}
-
-/// `1.2 M`, `840 K`, `512` tokens.
-pub fn tokens(n: u64, l: &Lingo) -> String {
-    let n = n as f64;
-    l.digits(if n >= MILLION {
-        format!("{:.1} M", n / MILLION)
-    } else if n >= THOUSAND {
-        format!("{:.0} K", n / THOUSAND)
-    } else {
-        format!("{n:.0}")
-    })
-}
-
-/// Claude Code's tokens: today big, the last days as bars, the week
-/// against a budget when there is one.
-pub fn ai_usage(w: &AiUsageWidget, id: &str, feed: &Feed<std::collections::BTreeMap<NaiveDate, DayTokens>>, l: &Lingo, k: f32, m: &mut dyn Measure) -> Composition {
-    let px = |v: f32| v * k;
-    let off = (!w.read_logs).then_some(tk("Allow reading Claude Code's local logs to see your tokens"));
-    if let Some(e) = status(feed, off, "sparkles", tk("AI usage"), id) {
-        return empty::layout(&e, w.look.font, l, k, m);
-    }
-    let per_day = feed.value.clone().unwrap_or_default();
-    let today = Local::now().date_naive();
-    let days = count(w.days, ranges::AI_DAYS) as i64;
-    let series: Vec<(NaiveDate, u64)> = (0..days).rev().map(|back| today - chrono::Duration::days(back)).map(|d| (d, per_day.get(&d).map_or(0, DayTokens::total))).collect();
-    let ls = tracked(style(w.look.font, px(SMALL), face::BOLD), TRACKING);
-    let label = caps(&l.word(tk("Claude Code today")));
-    let (lw, lh) = m.measure(&label, &ls);
-    let bs = style(w.look.font, px(BIG), face::SEMIBOLD);
-    let big = tokens(series.last().map_or(0, |s| s.1), l);
-    let (bw, bh) = m.measure(&big, &bs);
-    let n = series.len();
-    let width = (n as f32 * (px(BAR_W) + px(BAR_GAP))).max(lw).max(bw);
-    let ax = |w0: f32| if l.rtl { width - w0 } else { 0.0 };
-    let mut marks = vec![
-        Mark::new(MarkKind::Text { text: label, style: ls, x: ax(lw), y: 0.0, w: lw, h: lh }, InkRole::Accent),
-        Mark::new(MarkKind::Text { text: big, style: bs, x: ax(bw), y: lh, w: bw, h: bh }, InkRole::Fg),
-    ];
-    let y = lh + bh + px(GAP);
-    let most = series.iter().map(|s| s.1).max().unwrap_or(1).max(1) as f32;
-    for (i, (d, v)) in series.iter().enumerate() {
-        let x = i as f32 * (px(BAR_W) + px(BAR_GAP));
-        let h = (px(BAR_H) * *v as f32 / most).max(px(BAR_W) / 3.0);
-        marks.push(Mark::new(MarkKind::Rect { x, y, w: px(BAR_W), h: px(BAR_H), radius: px(BAR_W) / 3.0, width: 0.0 }, InkRole::Fg).dim(LEVEL_ALPHA[0]));
-        marks.push(Mark::new(MarkKind::Rect { x, y: y + px(BAR_H) - h, w: px(BAR_W), h, radius: px(BAR_W) / 3.0, width: 0.0 }, if *d == today { InkRole::Accent } else { InkRole::Fg }).dim(if *d == today { 1.0 } else { face::DIM }));
-    }
-    let mut bottom = y + px(BAR_H) + px(GAP);
-    let week: u64 = series.iter().rev().take(DAYS_PER_WEEK).map(|s| s.1).sum();
-    let ss = style(w.look.font, px(SMALL), face::MEDIUM);
-    let budget = within(w.budget_millions, ranges::AI_BUDGET_M, 0.0) as f64 * MILLION;
-    let line = if budget > 0.0 {
-        let f = (week as f64 / budget) as f32;
-        marks.push(Mark::new(MarkKind::Rect { x: 0.0, y: bottom, w: width, h: px(METER_H), radius: px(METER_H) / 2.0, width: 0.0 }, InkRole::Fg).dim(LEVEL_ALPHA[0]));
-        let fw = (width * f.clamp(0.0, 1.0)).max(px(METER_H));
-        marks.push(Mark::new(MarkKind::Rect { x: if l.rtl { width - fw } else { 0.0 }, y: bottom, w: fw, h: px(METER_H), radius: px(METER_H) / 2.0, width: 0.0 }, InkRole::Accent));
-        bottom += px(METER_H) + px(GAP) / 2.0;
-        l.word(tk("This week {used} of {budget} ({percent}%)")).replace("{used}", &tokens(week, l)).replace("{budget}", &tokens(budget as u64, l)).replace("{percent}", &l.digits(((f * PERCENT).round() as i32).to_string()))
-    } else {
-        l.word(tk("This week {used}")).replace("{used}", &tokens(week, l))
-    };
-    let (tw, th) = m.measure(&line, &ss);
-    marks.push(Mark::new(MarkKind::Text { text: line, style: ss, x: ax(tw), y: bottom, w: tw, h: th }, InkRole::Fg).dim(face::DIM));
-    Composition::of(marks)
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::layout::tests::Fixed;
@@ -221,7 +99,6 @@ mod tests {
         Lingo::of(&Default::default(), false)
     }
 
-    /// Every line a composition writes, joined (a wrapped hint reads whole).
     fn shown(c: &Composition) -> String {
         c.marks.iter().filter_map(|m| if let MarkKind::Text { text, .. } = &m.kind { Some(text.as_str()) } else { None }).collect::<Vec<_>>().join(" ")
     }
@@ -235,30 +112,19 @@ mod tests {
         let w = GithubWidget { user: "octocat".into(), online: true, ..Default::default() };
         let c = github(&w, "github-1", &Feed { value: Some(days), error: None, loading: false }, &l(), 1.0, &mut Fixed);
         assert!(c.size.0 > 100.0 && c.hits.len() == 1);
-        let rates = Rates { base: "USD".into(), rates: [("EGP".to_string(), 48.7), ("EUR".to_string(), 0.92)].into_iter().collect(), updated: 1_700_000_000 };
-        let c = currency(&CurrencyWidget { online: true, ..Default::default() }, "currency-1", &Feed { value: Some(rates), error: None, loading: false }, &l(), 1.0, &mut Fixed);
-        assert!(c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "48.70")));
-        assert_eq!(tokens(1_250_000, &l()), "1.2 M");
-        let usage: std::collections::BTreeMap<NaiveDate, DayTokens> = [(today, DayTokens { input: 10, output: 20, cache: 1_000_000 })].into_iter().collect();
-        let c = ai_usage(&AiUsageWidget { read_logs: true, budget_millions: 10.0, ..Default::default() }, "ai-1", &Feed { value: Some(usage), error: None, loading: false }, &l(), 1.0, &mut Fixed);
-        assert!(c.size.1 > 100.0);
     }
 
     #[test]
     fn empty_feeds_pick_the_state_that_fits() {
         let studio = |c: &Composition| c.hits.iter().find_map(|h| if let Action::Studio(t) = &h.action { Some(t.clone()) } else { None });
         let says = |c: &Composition, words: &str| shown(c).contains(words);
-        // Switched off: a button to the exact widget's settings.
         let c = github(&GithubWidget { user: "octocat".into(), ..Default::default() }, "github-2", &Feed::default(), &l(), 1.0, &mut Fixed);
         assert_eq!(studio(&c).as_deref(), Some("desktop/widgets/github-2"));
         assert!(says(&c, "Allow fetching from GitHub"));
-        assert_eq!(studio(&currency(&CurrencyWidget::default(), "currency-1", &Feed::default(), &l(), 1.0, &mut Fixed)).as_deref(), Some("desktop/widgets/currency-1"));
-        assert_eq!(studio(&ai_usage(&AiUsageWidget::default(), "ai-1", &Feed::default(), &l(), 1.0, &mut Fixed)).as_deref(), Some("desktop/widgets/ai-1"));
-        // On and waiting: no button; failed: the reason, and a click asks again.
-        let on = CurrencyWidget { online: true, ..Default::default() };
-        let loading = currency(&on, "c", &Feed { value: None, error: None, loading: true }, &l(), 1.0, &mut Fixed);
+        let on = GithubWidget { user: "octocat".into(), online: true, ..Default::default() };
+        let loading = github(&on, "g", &Feed { value: None, error: None, loading: true }, &l(), 1.0, &mut Fixed);
         assert!(studio(&loading).is_none() && says(&loading, "Loading…"));
-        let failed = currency(&on, "c", &Feed { value: None, error: Some("timed out".into()), loading: false }, &l(), 1.0, &mut Fixed);
+        let failed = github(&on, "g", &Feed { value: None, error: Some("timed out".into()), loading: false }, &l(), 1.0, &mut Fixed);
         assert!(says(&failed, "timed out") && says(&failed, "Couldn't load it"));
         assert_eq!(failed.hits.last().map(|h| &h.action), Some(&Action::Refresh));
     }

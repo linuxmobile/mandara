@@ -12835,3 +12835,9 @@
 "{speed} m/s" = "{speed} m/s"
 
 "“run” must list your config program and its arguments, like [\"cargo\", \"run\"]." = "“run” phải liệt kê chương trình cấu hình của bạn và các đối số, ví dụ [\"cargo\", \"run\"]."
+
+"Desktop calendar" = "Lịch màn hình nền"
+"Hero clocks on the desktop: an analog dial and stacked digits" = "Đồng hồ lớn trên màn hình nền: mặt analog và chữ số xếp chồng"
+"System stats, screen time and your GitHub year" = "Thống kê hệ thống, thời gian màn hình và năm GitHub của bạn"
+"The track on the desktop while a player is loaded" = "Bản nhạc trên màn hình nền khi trình phát được tải"
+"This month and this week on the desktop, with your events" = "Tháng này và tuần này trên màn hình nền, cùng các sự kiện của bạn"

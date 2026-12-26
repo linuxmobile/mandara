@@ -1,15 +1,13 @@
-//! What the information widgets show, gathered on the shell's side: the
-//! machine (read once, off the UI thread), screen time and the one thing
-//! worth knowing now.
+//! What the information widgets and the machine-readout plugin show,
+//! gathered on the shell's side: the machine (read once, off the UI
+//! thread) and screen time.
 
 use std::path::Path;
 
-use chrono::{Local, Timelike as _};
+use chrono::Local;
 use gpui::{App, Global};
-use mandara_i18n::tf;
 
-use crate::backdrop::widgets::actions::Action;
-use crate::backdrop::widgets::{FetchInfo, GlanceInfo, ScreenInfo};
+use crate::backdrop::widgets::{FetchInfo, ScreenInfo};
 
 /// What doesn't change while the shell runs.
 #[derive(Clone, Default)]
@@ -28,12 +26,6 @@ struct MachineCache {
     loading: bool,
 }
 impl Global for MachineCache {}
-
-/// A soon-starting event is worth knowing this long ahead, minutes; a
-/// battery below this share.
-const EVENT_SOON_MIN: i64 = 120;
-const BATTERY_LOW: f32 = 0.2;
-const PERCENT: f32 = 100.0;
 
 /// The first `key=` value of an os-release style file.
 fn field(text: &str, key: &str) -> Option<String> {
@@ -212,56 +204,4 @@ pub fn screen(days: u32, cx: &App) -> Option<ScreenInfo> {
         .collect();
     let top = store.top(today).into_iter().map(|(app, secs)| (crate::apps::name_for_app_id(&app).unwrap_or(app), secs)).collect();
     Some(ScreenInfo { days, top })
-}
-
-/// The one thing worth knowing now, most pressing first: an event soon,
-/// a low battery, unread notifications, what plays; else the day's
-/// progress.
-pub fn glance(cfg: &mandara_config::ShellConfig, cx: &App) -> GlanceInfo {
-    let now = Local::now();
-    if cfg.calendar.enabled
-        && let Some(store) = crate::calendar::store(cx)
-        && let Some(e) = store.read(cx).between(now, now + chrono::Duration::minutes(EVENT_SOON_MIN)).into_iter().find(|o| o.end > now && !o.all_day)
-    {
-        let mins = (e.start - now).num_minutes();
-        let text = if mins <= 0 { tf("{event} now", &[("event", &e.summary)]) } else { tf("{event} in {minutes} min", &[("event", &e.summary), ("minutes", &mins)]) };
-        return GlanceInfo { icon: "calendar", text: text.to_string(), action: Some(Action::Panel(crate::plugins::clock::ID.into())) };
-    }
-    if let Some(hub) = crate::hub::try_hub(cx) {
-        let hub = hub.read(cx);
-        let battery = crate::powerctl::battery::policy(cx).and_then(|p| p.read(cx).state.batteries().next().map(|b| (b.percentage as f32 / PERCENT, p.read(cx).state.on_battery)));
-        if let Some((level, on_battery)) = battery
-            && level < BATTERY_LOW
-            && on_battery
-        {
-            return GlanceInfo { icon: "battery", text: tf("Battery at {percent}%", &[("percent", &((level * PERCENT).round() as i32))]).to_string(), action: None };
-        }
-        let unread = hub.notifications.unread();
-        if unread > 0 {
-            return GlanceInfo { icon: "bell", text: tf("{count} unread notifications", &[("count", &unread)]).to_string(), action: Some(Action::Panel(crate::plugins::notifications::ID.into())) };
-        }
-        if let Some(m) = hub.media.as_ref().filter(|m| m.status == mandara_services::PlaybackStatus::Playing && !m.title.is_empty()) {
-            let text = if m.artist.is_empty() { m.title.clone() } else { format!("{} · {}", m.title, m.artist) };
-            return GlanceInfo { icon: "music", text, action: Some(Action::Panel(crate::plugins::media::ID.into())) };
-        }
-    }
-    let left = 1.0 - (now.num_seconds_from_midnight() as f32 / SECONDS_PER_DAY);
-    GlanceInfo { icon: "clock", text: tf("{percent}% of today left", &[("percent", &((left * PERCENT).round() as i32))]).to_string(), action: None }
-}
-
-const SECONDS_PER_DAY: f32 = 86_400.0;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pci_names_read_well() {
-        let db = "# comment\n1002  Advanced Micro Devices, Inc. [AMD/ATI]\n\t744c  Navi 31 [Radeon RX 7900 XT/7900 XTX]\n\t164e  Raphael\n10de  NVIDIA Corporation\n\t2684  AD102 [GeForce RTX 4090]\n";
-        assert_eq!(lookup_pci(db, "1002", "744c"), "AMD Radeon RX 7900 XT/7900 XTX");
-        assert_eq!(lookup_pci(db, "1002", "164e"), "AMD Raphael");
-        assert_eq!(lookup_pci(db, "10de", "2684"), "NVIDIA GeForce RTX 4090");
-        assert_eq!(lookup_pci(db, "10de", "0000"), "NVIDIA Corporation");
-        assert_eq!(field("NAME=\"Arch\"\nPRETTY_NAME=\"Arch Linux\"\n", "PRETTY_NAME").as_deref(), Some("Arch Linux"));
-    }
 }

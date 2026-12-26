@@ -48,9 +48,7 @@ pub fn copy(widget: &DesktopWidget) -> Option<DesktopWidget> {
     if let WidgetKind::Date(date) = &mut widget.kind {
         // Calendar accounts and event text are never exported.
         date.event_dots = false;
-        if date.layout == crate::widget_kinds::DateLayout::Agenda {
-            date.layout = crate::widget_kinds::DateLayout::Month;
-        }
+        date.layout = crate::widget_kinds::DateLayout::Month;
     }
     if let WidgetKind::Countdown(countdown) = &mut widget.kind {
         countdown.title.clear();
@@ -82,11 +80,11 @@ mod tests {
     /// Public copies reject personal content and strip agenda events without changing the desktop original.
     #[test]
     fn private_and_active_widgets_are_not_public_decorations() {
-        for kind in [WidgetKind::Fetch(FetchWidget::default()), WidgetKind::Media(MediaWidget::default()), WidgetKind::Github(GithubWidget::default())] {
+        for kind in [WidgetKind::Github(GithubWidget::default()), WidgetKind::Media(MediaWidget::default()), WidgetKind::Github(GithubWidget::default())] {
             assert!(copy(&DesktopWidget { kind, ..Default::default() }).is_none());
         }
-        let source = DesktopWidget { kind: WidgetKind::Date(crate::widget_kinds::DateWidget { layout: crate::widget_kinds::DateLayout::Agenda, event_dots: true, ..Default::default() }), ..Default::default() };
-        assert!(matches!(copy(&source).unwrap().kind, WidgetKind::Date(d) if d.layout == crate::widget_kinds::DateLayout::Month && !d.event_dots));
+        let source = DesktopWidget { kind: WidgetKind::Date(crate::widget_kinds::DateWidget { event_dots: true, ..Default::default() }), ..Default::default() };
+        assert!(matches!(copy(&source).unwrap().kind, WidgetKind::Date(d) if !d.event_dots));
         assert!(matches!(source.kind, WidgetKind::Date(d) if d.event_dots));
     }
 

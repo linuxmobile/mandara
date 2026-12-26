@@ -9,9 +9,8 @@
 //! flagged `live` go to the widget's second plane, the only one redrawn
 //! between minutes (seconds, a spinning record).
 
-use std::f32::consts::{FRAC_PI_2, TAU};
 
-use mandara_config::desktop_widgets::{ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, FontRole, RingProgress, Tone};
+use mandara_config::desktop_widgets::{ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, FontRole, Tone};
 use mandara_core::shape::Shape;
 
 /// What a text mark is set in.
@@ -502,32 +501,6 @@ pub(crate) mod face {
     /// trim already accounts for. Only the colon dots anchor to
     /// it; the digits themselves are painted, not placed by it.
     pub const STACKED_DIGIT_INK_TOP_FRAC: f32 = 0.085;
-    pub const RING_R: f32 = 140.0;
-    /// The progress arc's thickness, reference px: Material 3
-    /// Expressive's chunky circular indicator, not a hairline.
-    pub const RING_W: f32 = 14.0;
-    pub const RING_TRACK_ALPHA: f32 = 0.2;
-    /// Waves of the wavy progress line per full turn (Material 3
-    /// Expressive's wavy circular indicator), and how far it swings,
-    /// fraction of its own thickness.
-    pub const RING_WAVES: f32 = 18.0;
-    pub const RING_WAVE_AMP_FRAC: f32 = 0.35;
-    /// Points per full turn of the wavy progress line.
-    pub const RING_STEPS_PER_TURN: f32 = 180.0;
-    pub const RING_TIME: f32 = 76.0;
-    pub const RING_DATE: f32 = 24.0;
-    pub const RING_DATE_GAP: f32 = 26.0;
-    pub const MIN_TIME: f32 = 168.0;
-    pub const MIN_DATE: f32 = 24.0;
-    /// The percent under the time, the same size as the date over it.
-    pub const MIN_PERCENT: f32 = 24.0;
-    /// Gap between the stack's lines, fraction of the time's size
-    /// (negative: the big digits' line boxes carry leading the glyphs
-    /// don't need, as on the classic face, so the pill stays wide
-    /// and short instead of growing a tall oval).
-    pub const MIN_GAP: f32 = -0.12;
-    /// Letter spacing of the supporting date lines, em.
-    pub const MIN_TRACKING: f32 = 0.06;
     pub const DIM: f32 = 0.72;
     pub const SEPARATOR: &str = " · ";
     /// Weights.
@@ -537,62 +510,6 @@ pub(crate) mod face {
     pub const SEMIBOLD: u16 = 600;
     pub const MEDIUM: u16 = 500;
     pub const REGULAR: u16 = 400;
-    pub const LIGHT: u16 = 300;
-}
-
-/// One horizontal run of a line.
-pub(super) struct Run {
-    pub text: String,
-    pub style: TextStyle,
-    pub ink: InkRole,
-    pub opacity: f32,
-    pub live: bool,
-    /// Gap after the run, physical px.
-    pub gap: f32,
-}
-
-pub(super) fn run(text: impl Into<String>, style: TextStyle, ink: InkRole) -> Run {
-    Run { text: text.into(), style, ink, opacity: 1.0, live: false, gap: 0.0 }
-}
-
-/// Lays out runs left to right (right to left when `rtl`) with their
-/// baselines roughly aligned (bottoms of the line boxes), top at `y`.
-/// Returns the marks and the line's `(width, height)`.
-pub(super) fn line(runs: Vec<Run>, x: f32, y: f32, rtl: bool, m: &mut dyn Measure) -> (Vec<Mark>, (f32, f32)) {
-    let sized: Vec<(Run, (f32, f32))> = runs.into_iter().filter(|r| !r.text.is_empty()).map(|r| {
-        let s = m.measure(&r.text, &r.style);
-        (r, s)
-    }).collect();
-    let height = sized.iter().map(|(_, s)| s.1).fold(0.0, f32::max);
-    let width: f32 = sized.iter().enumerate().map(|(i, (r, s))| s.0 + if i + 1 < sized.len() { r.gap } else { 0.0 }).sum();
-    let mut cx = if rtl { x + width } else { x };
-    let mut out = Vec::new();
-    let n = sized.len();
-    for (i, (r, (w, h))) in sized.into_iter().enumerate() {
-        let gap = if i + 1 < n { r.gap } else { 0.0 };
-        let left = if rtl { cx - w } else { cx };
-        let mut mark = Mark::new(MarkKind::Text { text: r.text, style: r.style, x: left, y: y + height - h, w, h }, r.ink).dim(r.opacity);
-        mark.live = r.live;
-        out.push(mark);
-        cx = if rtl { left - gap } else { cx + w + gap };
-    }
-    (out, (width, height))
-}
-
-/// Stacks lines, each aligned by `align` (0 left, ½ centre, 1 right).
-pub(super) fn stack(lines: Vec<(Vec<Mark>, (f32, f32))>, gap: f32, align: f32) -> Vec<Mark> {
-    let width = lines.iter().map(|(_, s)| s.0).fold(0.0, f32::max);
-    let mut y = 0.0;
-    let mut out = Vec::new();
-    for (mut marks, (w, h)) in lines {
-        let dx = (width - w) * align;
-        for m in &mut marks {
-            m.shift(dx, y);
-        }
-        out.extend(marks);
-        y += h + gap;
-    }
-    out
 }
 
 pub(super) fn style(role: FontRole, size: f32, weight: u16) -> TextStyle {
@@ -935,11 +852,6 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
     let mut marks = Vec::new();
     match c.face {
         ClockFace::Classic => {
-            // Two tones in a checkerboard by place: the even places take
-            // the always-dark ink (the theme ink again when a colour is
-            // chosen, as on the other two-tone faces), the odd places a
-            // pale pastel of the accent. The pair reads in both themes,
-            // and the accent still reaches the middle of the face.
             let dark = if c.look.tone == Tone::Auto { InkRole::Dark } else { InkRole::Fg };
             marks.extend(stacked_digits(c, s, align, rtl, m, &StackedDigits {
                 digits: rounded(style(role, px(CLASSIC_DIGITS), HEAVY), c.face_options.rounded()),
@@ -956,16 +868,6 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
             }));
         }
         ClockFace::Headline => {
-            // Bare stacked digits (no plate in the preset): the hours
-            // over the minutes with no colon (or, horizontal, one
-            // row with an accent colon), no date, woven so the odd
-            // tone lies over its even neighbours.
-            // Even places take the foreground ink and odd places (and
-            // the superscript) the accent: unframed, both automatic
-            // colours are sampled against the wallpaper behind the
-            // widget (`inks_for`), so each reads over any wallpaper in
-            // either theme, where Classic's always-dark/always-pale
-            // pair can vanish against a like-toned wall.
             marks.extend(stacked_digits(c, s, align, rtl, m, &StackedDigits {
                 digits: rounded(style(role, px(HEADLINE_DIGITS), BLACK), c.face_options.rounded()),
                 small: style(role, px(HEADLINE_SMALL), SEMIBOLD),
@@ -980,101 +882,11 @@ pub fn clock(c: &ClockWidget, s: &ClockStrings, k: f32, align: f32, rtl: bool, m
                 horizontal: c.face_options.horizontal,
             }));
         }
-        ClockFace::Ring => {
-            let (r, w) = (px(RING_R), px(RING_W));
-            marks.extend(ring_face(c, s, k, role, (r + w, r + w), r, w, m));
-        }
-        ClockFace::Minimal => {
-            // The tonal pill: the date over a huge black time, the
-            // percent under it as one quiet accent line, centred as one
-            // stack (the generic plate — the preset's stadium — makes
-            // the pill). An explicit alignment still moves the stack
-            // within its box.
-            let align = if c.look.align == mandara_config::desktop_widgets::Align::Auto {
-                0.5
-            } else {
-                align
-            };
-            let mut lines = Vec::new();
-            if c.date {
-                let ds = tracked(style(role, px(MIN_DATE), MEDIUM), MIN_TRACKING);
-                let date = if s.day_month.is_empty() {
-                    s.weekday_short.clone()
-                } else {
-                    format!("{}{SEPARATOR}{}", s.weekday_short, s.day_month)
-                };
-                lines.push(line(vec![Run { opacity: DIM, ..run(date, ds, InkRole::Fg) }], 0.0, 0.0, rtl, m));
-            }
-            lines.push(line(vec![run(&s.time, style(role, px(MIN_TIME), BLACK), InkRole::Fg)], 0.0, 0.0, rtl, m));
-            if c.percent {
-                // The one accent moment in the pill, kept quiet: the
-                // date's size but a lighter weight, dimmed like it.
-                let ps = tracked(style(role, px(MIN_PERCENT), MEDIUM), MIN_TRACKING);
-                lines.push(line(vec![Run { opacity: DIM, ..run(&s.percent, ps, InkRole::Accent) }], 0.0, 0.0, rtl, m));
-            }
-            marks.extend(stack(lines, px(MIN_GAP * MIN_TIME), align));
-        }
         ClockFace::Analog => marks.extend(super::faces::analog_face(c, s, k, role, align, m)),
-        ClockFace::Shape => marks.extend(super::faces::shape_face(c, s, k, m)),
-        ClockFace::DotMatrix => marks.extend(super::faces::matrix_face(c, s, k, align, m)),
-        ClockFace::Boxes => marks.extend(super::faces::boxes_face(c, s, k, m)),
-        ClockFace::Hud => marks.extend(super::faces::hud_face(c, s, k, rtl, m)),
-        ClockFace::Numerals => marks.extend(super::faces::numerals_face(c, s, k, m)),
     }
     let mut comp = Composition { marks, ..Composition::default() };
     comp.normalize();
     comp
-}
-
-/// The ring face: a tonal disc (the theme's surface container) holding
-/// a faint track, the hour's or day's progress as a thick wavy accent
-/// line (Material 3 Expressive's wavy circular indicator) and the hero
-/// time inside, with the date under the disc when it is on. Automatic
-/// ink on the disc is the container pair ([`InkRole::OnContainer`]); a
-/// chosen colour puts the time on the foreground ink instead, as on the
-/// filled analog dial. The disc is [`InkRole::Container`], the same
-/// tone the preset's plate samples automatic ink against, so time,
-/// track and progress read on it in both themes.
-#[allow(clippy::too_many_arguments)]
-pub fn ring_face(c: &ClockWidget, s: &ClockStrings, k: f32, role: FontRole, centre: (f32, f32), r: f32, w: f32, m: &mut dyn Measure) -> Vec<Mark> {
-    use face::*;
-    let px = |v: f32| v * k;
-    let frac = match c.ring_progress {
-        RingProgress::Hour => s.hour_fraction,
-        RingProgress::Day => s.day_fraction,
-    }
-    .clamp(0.0, 1.0);
-    let mut marks = vec![Mark::new(MarkKind::Disc { c: centre, r: r + w }, InkRole::Container).flat()];
-    marks.push(Mark::new(MarkKind::Arc { c: centre, r, width: w, start: -FRAC_PI_2, sweep: TAU }, InkRole::OnContainer).dim(RING_TRACK_ALPHA));
-    if frac > 0.0 {
-        // The wavy progress: points round the circle from 12 o'clock,
-        // the radius swinging a little as the angle advances, so the
-        // line waves along its own path. Round caps and joins (the
-        // stroke painter's) keep its ends soft.
-        let sweep = TAU * frac;
-        let steps = ((sweep / TAU * RING_STEPS_PER_TURN).ceil() as usize).max(8);
-        let amp = w * RING_WAVE_AMP_FRAC;
-        let pts: Vec<(f32, f32)> = (0..=steps)
-            .map(|i| {
-                let travelled = sweep * i as f32 / steps as f32;
-                let a = -FRAC_PI_2 + travelled;
-                let rr = r + amp * (travelled * RING_WAVES).sin();
-                (centre.0 + rr * a.cos(), centre.1 + rr * a.sin())
-            })
-            .collect();
-        marks.push(Mark::new(MarkKind::Polyline { pts, width: w }, InkRole::Accent));
-    }
-    let ink = if c.look.tone == Tone::Auto { InkRole::OnContainer } else { InkRole::Fg };
-    let ts = style(role, px(RING_TIME), BOLD);
-    let (tw, th) = m.measure(&s.time, &ts);
-    marks.push(Mark::new(MarkKind::Text { text: s.time.clone(), style: ts, x: centre.0 - tw / 2.0, y: centre.1 - th / 2.0, w: tw, h: th }, ink));
-    if c.date {
-        let ds = style(role, px(RING_DATE), MEDIUM);
-        let date = if s.day_month.is_empty() { s.weekday.clone() } else { format!("{}{SEPARATOR}{}", s.weekday, s.day_month) };
-        let (dw, dh) = m.measure(&date, &ds);
-        marks.push(Mark::new(MarkKind::Text { text: date, style: ds, x: centre.0 - dw / 2.0, y: centre.1 + r + w + px(RING_DATE_GAP), w: dw, h: dh }, InkRole::Fg).dim(DIM));
-    }
-    marks
 }
 
 /// Puts `look`'s plate, outline, header and chrome around `comp` (see
@@ -1139,43 +951,13 @@ mod weather {
     /// Widest place, condition or detail value before it shrinks to fit
     /// its pane, reference px.
     pub const INFO_MAX_W: f32 = 320.0;
-    pub const GAP: f32 = 18.0;
-    pub const COMPACT_ICON: f32 = 40.0;
-    pub const COMPACT_TEMP: f32 = 40.0;
-    pub const COMPACT_TEXT: f32 = 22.0;
 }
 
 pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
-    use mandara_config::desktop_widgets::WeatherLayout;
     use weather::*;
     let px = |v: f32| v * k;
     let role = w.look.font;
     let mut marks = Vec::new();
-    match w.layout {
-        WeatherLayout::Compact => {
-            let icon = px(COMPACT_ICON);
-            let ts = style(role, px(COMPACT_TEMP), face::SEMIBOLD);
-            let (tw, th) = m.measure(&s.temp, &ts);
-            let cs = style(role, px(COMPACT_TEXT), face::MEDIUM);
-            let (cw, ch) = m.measure(&s.condition, &cs);
-            let h = icon.max(th).max(ch);
-            let gap = px(GAP) / 2.0;
-            let items = [(icon, 0), (tw, 1), (cw, 2)];
-            let total: f32 = items.iter().map(|(w, _)| w).sum::<f32>() + 2.0 * gap;
-            let mut x = if s.rtl { total } else { 0.0 };
-            for (iw, kind) in items {
-                let left = if s.rtl { x - iw } else { x };
-                match kind {
-                    0 => marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: left, y: (h - icon) / 2.0, size: icon }, InkRole::Accent)),
-                    1 => marks.push(Mark::new(MarkKind::Text { text: s.temp.clone(), style: ts.clone(), x: left, y: (h - th) / 2.0, w: tw, h: th }, InkRole::Fg)),
-                    _ => marks.push(Mark::new(MarkKind::Text { text: s.condition.clone(), style: cs.clone(), x: left, y: (h - ch) / 2.0, w: cw, h: ch }, InkRole::Fg).dim(face::DIM)),
-                }
-                x = if s.rtl { left - gap } else { x + iw + gap };
-            }
-        }
-        // Drawn from the whole forecast by `super::weather_more`.
-        WeatherLayout::Sentence | WeatherLayout::Disc | WeatherLayout::Hourly | WeatherLayout::Ribbon | WeatherLayout::Thermometer | WeatherLayout::HumidityRose => {}
-        WeatherLayout::Hero => {
             // Two panes under one rounded card, split by a straight seam
             // with no divider or gap: the temperature pane (the bar's
             // surface tone) holds the centred icon over the big
@@ -1269,8 +1051,6 @@ pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &We
                     gx += group_w(*vw) + if n + 1 < total { px(DETAIL_GROUP_GAP) } else { 0.0 };
                 }
             }
-        }
-    }
     let mut comp = Composition { marks, ..Composition::default() };
     comp.normalize();
     comp
@@ -1747,63 +1527,6 @@ pub(crate) mod tests {
         let wrapped = countdown(&widget(vec![CountdownMeasure::Week]), &long, 1.0, 0.0, &mut Fixed);
         assert!(inside(&wrapped));
         assert_eq!(wrapped.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Text { .. })).count(), 3, "label plus two wrapped lines: {:?}", wrapped.marks.iter().filter_map(|mk| match &mk.kind { MarkKind::Text { text, .. } => Some(text.clone()), _ => None }).collect::<Vec<_>>());
-    }
-
-    #[test]
-    fn the_minimal_clock_is_a_centered_date_time_percent_stack() {
-        use mandara_config::desktop_widgets::{Look, Plate, PlateShape};
-        let texts = |c: &Composition| {
-            c.marks.iter().filter_map(|m| match &m.kind {
-                MarkKind::Text { text, .. } => Some(text.clone()),
-                _ => None,
-            }).collect::<Vec<_>>()
-        };
-        let plain = widget(ClockFace::Minimal);
-        for rtl in [false, true] {
-            let s = ClockStrings { rtl, ..strings() };
-            let c = clock(&plain, &s, 1.0, 0.0, rtl, &mut Fixed);
-            assert_eq!(texts(&c), ["Sat · 22 August", "12:35", "25%"], "rtl={rtl}");
-            assert!(inside(&c), "rtl={rtl}");
-            // Centred (align Auto), whatever anchor alignment was passed.
-            for m in &c.marks {
-                let b = m.bounds();
-                assert!(((b.0 + b.2) / 2.0 - c.size.0 / 2.0).abs() < 0.01, "rtl={rtl}: {m:?}");
-            }
-            // Date over time over percent.
-            let ys: Vec<f32> = c.marks.iter().map(|m| m.bounds().1).collect();
-            assert!(ys[0] < ys[1] && ys[1] < ys[2], "rtl={rtl}: {ys:?}");
-            assert_eq!(c.marks[2].ink, InkRole::Accent, "the percent is the accent");
-            assert_eq!(c.marks[2].opacity, face::DIM, "the percent is the quiet line");
-            // The time is the one hero: the black weight at the huge size.
-            let time = c.marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).expect("the time");
-            assert!(matches!(&time.kind, MarkKind::Text { style, .. } if style.weight == face::BLACK && style.size == face::MIN_TIME), "hero time: {:?}", time.kind);
-            assert_eq!(time.ink, InkRole::Fg, "the time takes the foreground ink on the pill");
-        }
-        // The preset's stadium plate is drawn around the stack in the
-        // real layout (Minimal takes the generic plate now): framed by
-        // `lay_out`, not suppressed as an own face.
-        let preset = crate::desktop_plugins::clock_preset(ClockFace::Minimal);
-        assert!(!preset.face.own_face(), "minimal is no own face");
-        let framed = with_plate(clock(&preset, &strings(), 1.0, 0.0, false, &mut Fixed), &preset.look, 1.0, 0.0, &mut Fixed);
-        assert!(framed.marks.iter().any(|m| matches!(m.kind, MarkKind::Plate { shape: Shape::Stadium, .. })), "the stadium pill is drawn");
-        // No percent line / no date line: the stack shrinks to what's on.
-        let no_percent = ClockWidget { face: ClockFace::Minimal, percent: false, ..Default::default() };
-        assert_eq!(texts(&clock(&no_percent, &strings(), 1.0, 0.0, false, &mut Fixed)), ["Sat · 22 August", "12:35"]);
-        let no_date = ClockWidget { face: ClockFace::Minimal, date: false, ..Default::default() };
-        assert_eq!(texts(&clock(&no_date, &strings(), 1.0, 0.0, false, &mut Fixed)), ["12:35", "25%"]);
-        // On its stadium plate (the preset's look) every mark stays
-        // inside the pill, at any scale.
-        for k in [0.5, 1.0, 2.5] {
-            let look = Look { plate: Plate::Solid, plate_shape: PlateShape::Stadium, plate_padding: 26.0, ..Look::default() };
-            let comp = with_plate(clock(&plain, &strings(), k, 0.0, false, &mut Fixed), &look, k, 0.0, &mut Fixed);
-            let plate = comp.marks.iter().find(|m| matches!(m.kind, MarkKind::Plate { shape: Shape::Stadium, .. })).expect("a stadium plate");
-            assert_eq!(plate.ink, InkRole::Plate);
-            assert!(comp.size.0 > comp.size.1, "k={k}: a wide pill, got {:?}", comp.size);
-            for m in comp.marks.iter().filter(|m| !matches!(m.kind, MarkKind::Plate { .. })) {
-                let b = m.bounds();
-                assert!(b.0 >= -0.01 && b.1 >= -0.01 && b.2 <= comp.size.0 + 0.01 && b.3 <= comp.size.1 + 0.01, "k={k}: {m:?}");
-            }
-        }
     }
 
     #[test]
@@ -2346,60 +2069,6 @@ pub(crate) mod tests {
         // Without an id (a gallery picture) there is no button action.
         let c = world_clock(&world_widget(4, false), "", "World clock", &city_lines(), 1.0, false, &mut Fixed);
         assert!(c.hits.is_empty());
-    }
-
-    #[test]
-    fn ring_arc_follows_the_progress() {
-        // Centre (154, 154), radius 140, thickness 14: the disc fills
-        // centre ± (r + w).
-        let hour = ClockWidget { face: ClockFace::Ring, ring_progress: RingProgress::Hour, ..Default::default() };
-        let marks = ring_face(&hour, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
-        // The tonal disc first, then the faint full track.
-        assert!(matches!(marks[0].kind, MarkKind::Disc { r, .. } if (r - 154.0).abs() < 1e-3) && marks[0].ink == InkRole::Container, "the container disc: {:?}", marks[0]);
-        assert!(!marks[0].casts, "the disc casts no shadow of its own");
-        assert_eq!(marks.iter().filter(|m| matches!(m.kind, MarkKind::Arc { .. })).count(), 1, "one track arc");
-        assert!(marks.iter().any(|m| matches!(m.kind, MarkKind::Arc { start, sweep, .. } if (start + FRAC_PI_2).abs() < 1e-5 && (sweep - TAU).abs() < 1e-5) && m.ink == InkRole::OnContainer), "the full track on the disc");
-        // The progress is the wavy accent line: from 12 o'clock, a
-        // quarter of the way round at hour_fraction 0.25, its radius
-        // swinging by the wave's amplitude along the way.
-        let wave = marks.iter().find(|m| matches!(m.kind, MarkKind::Polyline { .. })).expect("the wavy progress");
-        assert_eq!(wave.ink, InkRole::Accent);
-        let MarkKind::Polyline { pts, width } = &wave.kind else { panic!("the wave") };
-        assert_eq!(*width, 14.0);
-        let first = pts.first().copied().expect("the wave's start");
-        assert!((first.0 - 154.0).abs() < 1e-3 && (first.1 - 14.0).abs() < 1e-3, "from 12 o'clock at radius r: {first:?}");
-        let last = pts.last().copied().expect("the wave's end");
-        assert!((last.0 - 294.0).abs() < 1e-3 && (last.1 - 154.0).abs() < 1e-3, "a quarter past, back on the circle: {last:?}");
-        let radii: Vec<f32> = pts.iter().map(|p| ((p.0 - 154.0).powi(2) + (p.1 - 154.0).powi(2)).sqrt()).collect();
-        let amp = 14.0 * face::RING_WAVE_AMP_FRAC;
-        assert!(radii.iter().all(|r| (*r - 140.0).abs() <= amp + 1e-3), "the wave swings within its amplitude: {radii:?}");
-        assert!(radii.iter().any(|r| (*r - 140.0).abs() > amp * 0.9), "the wave actually waves");
-        for (prog, frac) in [(RingProgress::Hour, 0.25), (RingProgress::Day, 0.5)] {
-            let w = ClockWidget { face: ClockFace::Ring, ring_progress: prog, ..Default::default() };
-            let m = ring_face(&w, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
-            let ends: Vec<(f32, f32)> = m.iter().filter_map(|mk| match &mk.kind { MarkKind::Polyline { pts, .. } => pts.last().copied(), _ => None }).collect();
-            assert_eq!(ends.len(), 1, "{prog:?}");
-            let want = -FRAC_PI_2 + TAU * frac;
-            assert!((ends[0].0 - (154.0 + 140.0 * want.cos())).abs() < 0.05 && (ends[0].1 - (154.0 + 140.0 * want.sin())).abs() < 0.05, "{prog:?}: {:?}", ends[0]);
-        }
-        let none = ring_face(&hour, &ClockStrings { hour_fraction: 0.0, ..strings() }, 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
-        assert!(!none.iter().any(|m| matches!(m.kind, MarkKind::Polyline { .. })), "no zero-length wave");
-        // The time is the hero centred in the disc, in the container
-        // ink; a chosen colour puts it on the foreground ink.
-        let time = marks.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).unwrap();
-        let tb = time.bounds();
-        assert!(((tb.0 + tb.2) / 2.0 - 154.0).abs() < 1e-3 && ((tb.1 + tb.3) / 2.0 - 154.0).abs() < 1e-3, "centred: {tb:?}");
-        assert_eq!(time.ink, InkRole::OnContainer);
-        let chosen = ClockWidget { look: mandara_config::desktop_widgets::Look { tone: Tone::Accent, ..Default::default() }, ..hour.clone() };
-        let picked = ring_face(&chosen, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
-        assert_eq!(picked.iter().find(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text == "12:35")).unwrap().ink, InkRole::Fg, "a chosen colour reaches the time");
-        assert!(picked.iter().any(|m| matches!(m.kind, MarkKind::Polyline { .. }) && m.ink == InkRole::Accent), "and the accent still reaches the wave");
-        // The date sits under the disc, and only when it is on.
-        let date = marks.last().unwrap().bounds();
-        assert!(date.1 > 154.0 + 140.0 + 14.0, "below the disc: {date:?}");
-        let no_date = ClockWidget { date: false, ..hour.clone() };
-        let bare = ring_face(&no_date, &strings(), 1.0, FontRole::Display, (154.0, 154.0), 140.0, 14.0, &mut Fixed);
-        assert!(!bare.iter().any(|m| matches!(&m.kind, MarkKind::Text { text, .. } if text.contains("Saturday"))), "no date when the date is off");
     }
 
     /// One unit per character.

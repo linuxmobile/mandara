@@ -437,7 +437,7 @@
   },
   {
     "id": "desktop-now-playing",
-    "name": "Now playing card",
+    "name": "Now playing",
     "palette": "twilight",
     "motif": "waves",
     "angle": 5,
@@ -446,7 +446,7 @@
   },
   {
     "id": "desktop-calendar",
-    "name": "Calendar card",
+    "name": "Desktop calendar",
     "palette": "corniche",
     "motif": "tiles",
     "angle": -5,
@@ -479,15 +479,6 @@
     "angle": 5,
     "panel": null,
     "scene": "desktop-countdown.jpg"
-  },
-  {
-    "id": "desktop-identity",
-    "name": "Desktop shortcuts and you",
-    "palette": "obsidian",
-    "motif": "tiles",
-    "angle": 4,
-    "panel": null,
-    "scene": "desktop-identity.jpg"
   },
   {
     "id": "desktop-info",
