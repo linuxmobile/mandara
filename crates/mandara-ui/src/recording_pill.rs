@@ -109,7 +109,9 @@ fn snap_corner(origin: (f32, f32), size: (f32, f32), area: Rect) -> RecordPillCo
 }
 
 /// Where the surface goes while dragged from `press` to `pointer`, kept
-/// inside `area`.
+/// inside `area`. `origin` is the surface origin the pointer coordinates are
+/// relative to, so callers pass the last origin committed to the compositor,
+/// not a requested one still waiting for the next frame.
 fn dragged_origin(origin: (f32, f32), pointer: (f32, f32), press: (f32, f32), size: (f32, f32), area: Rect) -> (f32, f32) {
     let want = (origin.0 + pointer.0 - press.0, origin.1 + pointer.1 - press.1);
     let (x, y) = geom::clamp_origin(want, size, area, 0.0);
@@ -242,7 +244,9 @@ struct RecordingPillView {
     screen: (f32, f32),
     /// Surface top-left on the display; springs back to its corner after a drag.
     origin: SpringValue<Point<gpui::Pixels>>,
-    /// Rounded origin last committed as layer margins.
+    /// Rounded origin last committed as layer margins. Pointer events are
+    /// relative to the surface at this origin, so drags advance it only on
+    /// the next frame, never inside a burst of motion events.
     applied: Option<(f32, f32)>,
     drag: Option<Drag>,
 }
@@ -305,9 +309,15 @@ impl RecordingPillView {
         cx.notify();
     }
 
-    fn pointer_moved(&mut self, e: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn pointer_moved(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         if e.pressed_button != Some(MouseButton::Left) {
-            self.finish_drag(cx);
+            // A synthetic enter can arrive with no button while the drag is
+            // live; only a real release (or a stale click with no travel)
+            // ends it, so the pill never snaps mid-drag.
+            if self.drag.as_ref().is_some_and(|drag| !drag.moved) {
+                self.drag = None;
+                cx.notify();
+            }
             return;
         }
         let Some(drag) = self.drag.as_mut() else { return };
@@ -319,9 +329,12 @@ impl RecordingPillView {
             drag.moved = true;
         }
         let press = drag.press;
+        // Measure from the last committed origin: several motion events can
+        // be read while the compositor has not moved the surface yet, and
+        // advancing the origin per event would count their travel repeatedly
+        // and fling the pill to a corner. `Render` commits the result.
         let next = dragged_origin(self.current_origin(), local, press, surface_size(), self.area(cx));
         self.origin.snap_to(point(px(next.0), px(next.1)));
-        self.place(window, next);
         cx.notify();
     }
 
@@ -329,7 +342,9 @@ impl RecordingPillView {
         let Some(drag) = self.drag.take() else { return };
         if drag.moved {
             let area = self.area(cx);
-            let corner = snap_corner(self.current_origin(), surface_size(), area);
+            let p = self.origin.value();
+            let at = (f32::from(p.x).round(), f32::from(p.y).round());
+            let corner = snap_corner(at, surface_size(), area);
             let (x, y) = corner_origin(corner, surface_size(), area);
             self.origin.set_target(point(px(x), px(y)));
             if corner != RecorderSettings::from_plugins(&config(cx).read(cx).get().plugins).pill_corner {
@@ -462,30 +477,28 @@ impl Render for RecordingPillView {
             .flex()
             .items_center()
             .justify_center();
-        if self.drag.is_some() {
-            let view = cx.entity().downgrade();
-            root = root.child(
-                canvas(
-                    |_, _, _| {},
-                    move |_, _, window, _| {
-                        let moves = view.clone();
-                        window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
-                            if phase == DispatchPhase::Capture {
-                                let _ = moves.update(cx, |this, cx| this.pointer_moved(e, window, cx));
-                            }
-                        });
-                        let ups = view.clone();
-                        window.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
-                            if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
-                                let _ = ups.update(cx, |this, cx| this.finish_drag(cx));
-                            }
-                        });
-                    },
-                )
-                .absolute()
-                .size_0(),
-            );
-        }
+        let view = cx.entity().downgrade();
+        let moves = view.clone();
+        let ups = view;
+        root = root.child(
+            canvas(
+                |_, _, _| {},
+                move |_, _, window, _| {
+                    window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                        if phase == DispatchPhase::Capture {
+                            let _ = moves.update(cx, |this, cx| this.pointer_moved(e, cx));
+                        }
+                    });
+                    window.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
+                        if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
+                            let _ = ups.update(cx, |this, cx| this.finish_drag(cx));
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_0(),
+        );
         root.child(pill).child(self.mask.commit()).into_any_element()
     }
 }
@@ -535,6 +548,21 @@ mod tests {
             dragged_origin(start, (5000.0, 5000.0), (50.0, 20.0), SIZE, a),
             (a.x + a.w - SIZE.0, a.y + a.h - SIZE.1)
         );
+    }
+
+    #[test]
+    fn batched_moves_measure_from_the_committed_origin() {
+        let a = area();
+        let committed = corner_origin(RecordPillCorner::TopRight, SIZE, a);
+        let press = (80.0, 18.0);
+        // Two motion events read before the next frame moved the surface:
+        // both positions stay relative to `committed`, so the last pointer
+        // wins instead of each move adding onto the previous requested one.
+        let first = dragged_origin(committed, (70.0, 18.0), press, SIZE, a);
+        let second = dragged_origin(committed, (40.0, 18.0), press, SIZE, a);
+        assert_eq!(first, (committed.0 - 10.0, committed.1));
+        assert_eq!(second, (committed.0 - 40.0, committed.1));
+        assert_ne!(second, dragged_origin(first, (40.0, 18.0), press, SIZE, a));
     }
 
     #[test]

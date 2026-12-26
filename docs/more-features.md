@@ -224,9 +224,10 @@ microphone. GPU Screen Recorder and the built-in encoder can pause, while
 wf-recorder can't. You can start a recording from the launcher or a keybind
 with no Screenshot chip in the bar, and _Recording indicator_ still shows it:
 a small floating pill on the display being recorded (time, pause and stop), or
-the chip coming out in the bar until the recording ends. Drag the pill to any
-corner of the screen and it snaps to the nearest one and stays there next
-time; Studio → Plugins → Screenshot → _Pill corner_ sets it too. The panel
+the chip coming out in the bar until the recording ends. Drag the pill — it
+follows the pointer until you release it, then snaps to the nearest corner and
+stays there next time; Studio → Plugins → Screenshot → _Pill corner_ sets it
+too. The panel
 lists your last recordings with their length and size, so you can play them,
 show them in the folder or move them to the Trash. Every action is a command
 (`record toggle`, `record pause-toggle`, `record window`, …) you can bind to
