@@ -36,17 +36,11 @@ fn priming_query(tab: PluginsTab, query: &str) -> &str {
 
 /// Typing pause before the marketplace is searched.
 const SEARCH_DEBOUNCE: Duration = Duration::from_millis(450);
-/// Community cards: corner radius, the initial-letter tile on the cover's
-/// edge (and its OKLCH lightness), and the pitch's line clamp.
+/// Community cards: corner radius and the pitch's line clamp.
 const LISTING_RADIUS_PX: f32 = 20.0;
-const LISTING_TILE_PX: f32 = 44.0;
-const LISTING_TILE_LIGHTNESS: f32 = 0.55;
 const LISTING_PITCH_LINES: usize = 2;
 /// Narrow cards use labelled tooltips so both source links fit in every language.
 const LINK_LABEL_MIN_W_PX: f32 = 320.0;
-/// A repository name hashed to a cover hue (FNV-style multiplier).
-const HASH_MULTIPLIER: u32 = 31;
-const FULL_TURN_DEG: u32 = 360;
 
 #[derive(Default)]
 pub struct Market {
@@ -426,8 +420,9 @@ impl StudioView {
         self.market_listings().map(|c| c.items.clone()).unwrap_or_default()
     }
 
-    /// A community plugin as a store card: a generated cover (no art is
-    /// downloaded), name, author and stars, pitch, and Get / Update / Remove.
+    /// A community plugin as a store card: a native sandboxed-package
+    /// preview (no art is downloaded), name, author and stars, pitch, and
+    /// Get / Update / Remove.
     pub(super) fn listing_card(&mut self, scope: &str, l: &Listing, card_w: f32, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let installed = self.market.installed.get(&l.full_name).cloned();
         let update = self.updates.plugins.iter().find(|u| u.repo == l.full_name && installed.as_ref().is_some_and(|(dir, tag)| u.available_for(dir, tag))).map(|u| (u.id.clone(), u.latest.clone()));
@@ -471,10 +466,6 @@ impl StudioView {
             (None, None, Some(flag)) => self.install_anyway(key.clone(), flag, p, cx, move |this, cx| this.market_job(repo_i.clone(), true, true, cx)).into_any_element(),
             (None, None, None) => store::pill(format!("mk-in-{key}"), Some("plus"), t("Get"), Tone::Primary, ButtonSize::Small, p).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.market_job(repo_i.clone(), true, false, cx); })).into_any_element(),
         };
-        let cover_h = (card_w * STORE_COVER_ASPECT).floor();
-        // A stable hue per repository, so each community card has its own color.
-        let hue = l.full_name.bytes().fold(0u32, |h, b| h.wrapping_mul(HASH_MULTIPLIER).wrapping_add(u32::from(b))) % FULL_TURN_DEG;
-        let tone = p.primary.rotate_hue(hue as f32);
         // Where its code lives and where to report a problem, always in
         // view on the card.
         let link = |what: &str, glyph: &'static str, label: &'static str, url: String| {
@@ -487,11 +478,11 @@ impl StudioView {
                 .items_center()
                 .gap(px(SPACE_4_PX))
                 .cursor_pointer()
-                .bg(p.surface_base.with_alpha(ALPHA_72).hsla())
+                .bg(p.surface_container_high.hsla())
                 .text_size(px(TEXT_11_PX))
                 .font_weight(FontWeight::MEDIUM)
-                .hover(|s| s.bg(p.surface_container_high.hsla()))
-                .child(icon(glyph, ICON_11_PX, p.on_surface))
+                .hover(|s| s.bg(p.primary.with_alpha(ALPHA_10).hsla()))
+                .child(icon(glyph, ICON_11_PX, p.on_surface_variant))
                 .when(card_w >= LINK_LABEL_MIN_W_PX, |d| d.child(label))
                 .tooltip(super::compositor_page::tip(label, p))
                 .on_click(move |_, _, cx| {
@@ -501,18 +492,15 @@ impl StudioView {
         };
         let repo_url = l.html_url.trim_end_matches('/').to_string();
         let github = div()
-            .absolute()
-            .top(px(SPACE_10_PX))
-            .inset_start(px(SPACE_10_PX))
-            .inset_end(px(SPACE_10_PX))
             .row()
             .flex_wrap()
-            .justify_end()
+            .items_center()
             .gap(px(SPACE_6_PX))
             .child(link("source", "git-branch", t("Source code"), repo_url.clone()))
             .child(link("issues", "bug", t("Report an issue"), format!("{repo_url}/issues")));
         let (name, description) = l.plugin.as_ref().map(|m| m.text(mandara_i18n::language().code())).unwrap_or((&l.name, l.description.as_deref().unwrap_or_default()));
-        let initial = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+        let mockup_w = (card_w - 2.0 * store::CARD_MOCKUP_PAD_PX).max(0.0);
+        let mockup = super::plugin_mockup::community_mockup(name, mockup_w, store::CARD_MOCKUP_H_PX, SHAPE_LG_PX, p);
         div()
             .id(SharedString::from(format!("market-card-{key}")))
             .relative()
@@ -523,34 +511,17 @@ impl StudioView {
             .bg(p.surface_container_low.hsla())
             .row()
             .flex_col()
-            .child(store::cover_placeholder("grid", tone, card_w, cover_h, p))
-            .child(
-                div()
-                    .absolute()
-                    .top(px(cover_h - LISTING_TILE_PX / 2.0))
-                    .inset_start(px(SPACE_14_PX))
-                    .size(px(LISTING_TILE_PX))
-                    .rounded(px(RADIUS_14_PX))
-                    .row()
-                    .items_center()
-                    .justify_center()
-                    .bg(tone.with_lightness(LISTING_TILE_LIGHTNESS).hsla())
-                    .text_color(p.on_primary.hsla())
-                    .text_size(px(TEXT_18_PX))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(initial),
-            )
-            .child(github)
+            .child(div().p(px(store::CARD_MOCKUP_PAD_PX)).child(mockup))
             .child(
                 div()
                     .flex_1()
                     .px(px(SPACE_14_PX))
-                    .pt(px(LISTING_TILE_PX / 2.0 + SPACE_8_PX))
+                    .pt(px(SPACE_4_PX))
                     .pb(px(SPACE_14_PX))
                     .row()
                     .flex_col()
                     .gap(px(SPACE_4_PX))
-                    .child(div().id(SharedString::from(format!("mk-name-{key}"))).text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::SEMIBOLD).child(name.to_owned()))
+                    .child(div().id(SharedString::from(format!("mk-name-{key}"))).text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(name.to_owned()))
                     .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).truncate().child(tf("by {author} · {stars} stars", &[("author", &l.owner.login), ("stars", &l.stargazers_count)])))
                     // A flagged release's warning takes the pitch's place (same height).
                     .child(
@@ -573,6 +544,8 @@ impl StudioView {
                             .when_some(installed.as_ref(), |el, (_, tag)| el.child(store::badge(tf("Installed {version}", &[("version", tag)]), p.success_emerald)))
                             .when(l.archived, |d| d.child(store::badge(t("Archived"), p.on_surface_variant)))
                             .when_some(flag.as_ref(), |d, f| d.child(store::badge(f.class.label(), p.urgent_coral)))
+                            .child(div().flex_1())
+                            .child(github),
                     )
                     .child(div().pt(px(SPACE_8_PX)).w_full().row().flex_wrap().justify_end().gap(px(SPACE_6_PX)).child(buttons)),
             )

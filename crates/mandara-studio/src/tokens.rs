@@ -397,11 +397,9 @@ pub struct CardGrid {
 
 /// Plugins → Installed tiles and Marketplace results.
 pub const PLUGIN_GRID: CardGrid = CardGrid { min_w: 300.0, max_w: 480.0, gap: SPACE_12_PX };
-/// Plugins → Discover / Community: store cards (cover art, name, pitch,
-/// Get / On button).
-pub const STORE_CARD_GRID: CardGrid = CardGrid { min_w: 220.0, max_w: 360.0, gap: SPACE_14_PX };
-/// Height of a store card's cover per unit of its width (16:9 art).
-pub const STORE_COVER_ASPECT: f32 = 9.0 / 16.0;
+/// Plugins → Discover / Community: compact store cards (native preview,
+/// Dux icon tile, name, pitch, Get / On button).
+pub const STORE_CARD_GRID: CardGrid = CardGrid { min_w: 210.0, max_w: 336.0, gap: SPACE_12_PX };
 /// Plugins → Installed → "Removed Mandara plugins" rows.
 pub const REMOVED_GRID: CardGrid = CardGrid { min_w: 260.0, max_w: 420.0, gap: SPACE_10_PX };
 /// Artwork tile on a removed-plugin row.

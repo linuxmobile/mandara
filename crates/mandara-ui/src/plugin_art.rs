@@ -1,22 +1,21 @@
-//! Full-color artwork for built-in plugins (Studio tiles and detail modals):
-//! a 128 px and a 256 px icon and a 960×540 cover per plugin, embedded in
-//! the binary. `cargo xtask art` builds them from `assets/plugins/<id>/`
-//! into `assets/plugin-art/` (committed: they are build inputs) together
-//! with the table below.
+//! Full-color Dux icon tiles for built-in plugins (Studio tiles, cards,
+//! heroes, gates and detail modals): a 128 px and a 256 px icon per plugin,
+//! embedded in the binary. `cargo xtask art` builds them from
+//! `assets/plugins/<id>/` into `crates/mandara-ui/assets/plugin-art/`
+//! (committed: they are build inputs) together with the table below.
 //!
-//! The bytes are embedded compressed (icons as lossless WebP, covers as
-//! JPEG, or lossless WebP when transparent); each image is wrapped in
-//! one shared `Arc<Image>` on first use, so GPUI decodes it once and its
-//! image cache keeps serving the same texture.
+//! The bytes are embedded as pixel-exact lossless WebP; each image is
+//! wrapped in one shared `Arc<Image>` on first use, so GPUI decodes it once
+//! and its image cache keeps serving the same texture.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui::{Image, ImageFormat, RenderImage};
+use gpui::{Image, ImageFormat};
 
-/// (id, 1× icon, 2× icon, cover, cover format), generated.
-type Entry = (&'static str, &'static [u8], &'static [u8], &'static [u8], ImageFormat);
+/// (id, 1× icon, 2× icon), generated.
+type Entry = (&'static str, &'static [u8], &'static [u8]);
 const ART: &[Entry] = include!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/plugin-art/index.rs"));
 
 /// Side of the 1× icon in pixels; the 2× icon is twice that.
@@ -26,7 +25,6 @@ pub const ICON_PX: f32 = 128.0;
 enum Variant {
     Icon,
     Icon2x,
-    Cover,
 }
 
 thread_local! {
@@ -43,12 +41,11 @@ fn cached(id: &str, variant: Variant) -> Option<Arc<Image>> {
     if let Some(hit) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
         return Some(hit);
     }
-    let (bytes, format) = match variant {
-        Variant::Icon => (e.1, ImageFormat::Webp),
-        Variant::Icon2x => (e.2, ImageFormat::Webp),
-        Variant::Cover => (e.3, e.4),
+    let bytes = match variant {
+        Variant::Icon => e.1,
+        Variant::Icon2x => e.2,
     };
-    let image = Arc::new(Image::from_bytes(format, bytes.to_vec()));
+    let image = Arc::new(Image::from_bytes(ImageFormat::Webp, bytes.to_vec()));
     CACHE.with(|c| c.borrow_mut().insert(key, image.clone()));
     Some(image)
 }
@@ -73,22 +70,14 @@ pub fn icon(id: &str, scale: f32) -> Option<Arc<Image>> {
     cached(id, if scale > 1.0 { Variant::Icon2x } else { Variant::Icon })
 }
 
-/// A built-in plugin's 16:9 cover.
-pub fn cover(id: &str) -> Option<Arc<Image>> {
-    cached(id, Variant::Cover)
-}
-
-/// Whether built-in `id` has embedded artwork (icon and cover).
+/// Whether built-in `id` has embedded icon artwork.
 pub fn has_art(id: &str) -> bool {
     entry(id).is_some()
 }
 
-/// Bytes per decoded RGBA / BGRA pixel.
-const BGRA_CHANNELS: usize = 4;
-
-/// Releases the art handed out so far: each icon and cover decode and its
-/// texture (see `gpui::ImageSource::evict`) and the embedded bytes' copies.
-/// The next draw decodes again. Studio calls it, from `App::defer`, when it
+/// Releases the art handed out so far: each icon decode and its texture
+/// (see `gpui::ImageSource::evict`) and the embedded bytes' copies. The
+/// next draw decodes again. Studio calls it, from `App::defer`, when it
 /// leaves the pages that show plugin art.
 pub fn release(cx: &mut gpui::App) {
     for image in take_handed_out() {
@@ -106,35 +95,6 @@ pub fn release_brand(cx: &mut gpui::App) {
     gpui::ImageSource::Image(brand_icon()).evict(cx);
 }
 
-/// Built-in `id`'s cover cropped to fill `w × h` pixels, ready to draw
-/// (BGRA): decoded at the size it is shown, never upscaled past the
-/// source (a larger box keeps the aspect at the source's resolution).
-/// Blocking: call it off the UI thread.
-pub fn cover_thumb(id: &str, w: u32, h: u32) -> Option<Arc<RenderImage>> {
-    let picture = image::load_from_memory(entry(id)?.3).ok()?;
-    Some(fill(picture, w, h))
-}
-
-/// [`cover_thumb`] for an image file (a third-party plugin's `cover.png`).
-pub fn file_thumb(path: &std::path::Path, w: u32, h: u32) -> Option<Arc<RenderImage>> {
-    let picture = image::open(path).ok()?;
-    Some(fill(picture, w, h))
-}
-
-fn fill(picture: image::DynamicImage, w: u32, h: u32) -> Arc<RenderImage> {
-    let (w, h) = (w.max(1), h.max(1));
-    // Never upscale: shrink the box until it fits inside the source.
-    let k = (picture.width() as f32 / w as f32).min(picture.height() as f32 / h as f32).min(1.0);
-    let (w, h) = (((w as f32 * k).round() as u32).max(1), ((h as f32 * k).round() as u32).max(1));
-    // Cropped and shrunk in place: no float copy of the whole cover.
-    let mut rgba = crate::wallpaper::cover(&picture, w, h).into_rgba8();
-    drop(picture);
-    for px in rgba.as_chunks_mut::<BGRA_CHANNELS>().0 {
-        px.swap(0, 2);
-    }
-    Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(rgba)]))
-}
-
 /// The 1× icon (kept for existing callers).
 pub fn plugin_art(id: &str) -> Option<Arc<Image>> {
     icon(id, 1.0)
@@ -147,7 +107,7 @@ pub fn ids() -> impl Iterator<Item = &'static str> {
 
 /// Total embedded bytes (diagnostics, tests).
 pub fn embedded_bytes() -> usize {
-    ART.iter().map(|e| e.1.len() + e.2.len() + e.3.len()).sum()
+    ART.iter().map(|e| e.1.len() + e.2.len()).sum()
 }
 
 #[cfg(test)]
@@ -164,22 +124,19 @@ mod tests {
     #[test]
     fn every_entry_decodes_at_its_size() {
         assert!(ART.len() >= 24, "built-in art missing — run `cargo xtask art`");
-        for (id, small, large, cover, format) in ART {
+        for (id, small, large) in ART {
             assert_eq!(dimensions(small), (128, 128), "{id}");
             assert_eq!(dimensions(large), (256, 256), "{id}");
-            assert_eq!(dimensions(cover), (960, 540), "{id}");
-            let guessed = image::guess_format(cover).unwrap();
-            assert_eq!(*format == ImageFormat::Jpeg, guessed == image::ImageFormat::Jpeg, "{id}");
         }
     }
 
     #[test]
     fn art_is_cached_and_within_budget() {
         assert!(embedded_bytes() < BUDGET_BYTES, "{} bytes", embedded_bytes());
-        let a = cover("weather").unwrap();
-        let b = cover("weather").unwrap();
+        let a = icon("weather", 1.0).unwrap();
+        let b = icon("weather", 1.0).unwrap();
         assert!(Arc::ptr_eq(&a, &b));
-        assert!(!Arc::ptr_eq(&icon("weather", 1.0).unwrap(), &icon("weather", 2.0).unwrap()));
+        assert!(!Arc::ptr_eq(&a, &icon("weather", 2.0).unwrap()));
         assert!(icon("no-such-plugin", 1.0).is_none());
     }
 
@@ -188,7 +145,7 @@ mod tests {
     #[test]
     fn released_art_is_handed_over_and_rebuilt_on_use() {
         let before = icon("weather", 1.0).unwrap();
-        let _ = cover("weather").unwrap();
+        let _ = icon("weather", 2.0).unwrap();
         let taken: Vec<_> = take_handed_out().collect();
         assert!(taken.len() >= 2 && taken.iter().any(|i| Arc::ptr_eq(i, &before)));
         assert!(CACHE.with(|c| c.borrow().is_empty() && c.borrow().capacity() == 0));
@@ -196,15 +153,4 @@ mod tests {
         assert!(!Arc::ptr_eq(&before, &after));
         assert_eq!(before.id(), after.id(), "same bytes, same decode key");
     }
-
-    #[test]
-    fn thumbs_fill_the_box_without_upscaling() {
-        let small = cover_thumb("weather", 320, 180).unwrap();
-        assert_eq!((small.size(0).width.0, small.size(0).height.0), (320, 180));
-        // A wide hero crop keeps its aspect at the source's resolution.
-        let wide = cover_thumb("weather", 3000, 1000).unwrap();
-        assert_eq!((wide.size(0).width.0, wide.size(0).height.0), (960, 320));
-        assert!(cover_thumb("no-such-plugin", 10, 10).is_none());
-    }
-
 }

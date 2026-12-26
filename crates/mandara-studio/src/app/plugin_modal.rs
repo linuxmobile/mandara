@@ -1,10 +1,10 @@
 //! Studio → Plugins: the plugin detail and settings modals.
 //!
 //! Clicking a plugin card opens its **product page** over Studio, the M3E
-//! detail pattern: a hero over the plugin's blurred cover (icon, name,
-//! maker and the Get / On / Update action), a tonal info strip (category,
-//! version, access, where it fits), the cover with "more like this" as a
-//! small shelf, then eyebrow-headed tonal sections for the description,
+//! detail pattern: a tonal hero with the plugin's Dux icon tile, name,
+//! maker, native mini preview and the Get / On / Update action, a tonal
+//! info strip (category, version, access, where it fits), "more like this"
+//! as a small shelf, then eyebrow-headed tonal sections for the description,
 //! what's new (an update), what it may access (built-ins: the system
 //! services they use; third-party: their manifest permissions), its
 //! settings, where it fits (add to the bar or sidebar) and managing it
@@ -28,9 +28,11 @@ use std::collections::HashMap;
 
 use super::designer::{Lane, bar_capable, place};
 use super::market_page::reload_plugins;
+use super::plugin_mockup::{plugin_mockup, shape_box};
 use super::store_page as store;
 use super::sheet_header::Strip;
 use super::{PLUGIN_CATEGORIES, StudioView, expressive, grid, plugin_icon, plugin_tile};
+use mandara_ui::components::shapes::Shape;
 use crate::registry::{self, Control, Section, Setting};
 use crate::tokens::*;
 use gpui::{
@@ -143,8 +145,6 @@ const CARD_SHADOW_ALPHA: f32 = 0.38;
 const CARD_SHADOW_Y: f32 = 24.0;
 const CARD_SHADOW_BLUR: f32 = 60.0;
 const CARD_SHADOW_INSET: f32 = 8.0;
-/// Gradient angle: top-to-bottom (the art melts into the page below it).
-const GRADIENT_VERTICAL_DEG: f32 = 180.0;
 /// Artwork tile corner radius, as a fraction of its side.
 const TILE_RADIUS: f32 = 0.3;
 /// The hero tile's drop shadow: offset, blur and inward spread.
@@ -155,21 +155,20 @@ const HERO_SHADOW_INSET: f32 = 4.0;
 const BUTTON_HOVER_LIGHTEN: f32 = 0.04;
 /// A declared number setting without a step slides in this many steps.
 const DEFAULT_SLIDER_STEPS: f64 = 100.0;
-/// Product page hero: its height (the blurred cover behind the title), the
-/// icon tile and its ring, the title size, and how much of the art shows
-/// through the wash at the top.
-const PRODUCT_HERO_H: f32 = 236.0;
+/// Product page hero: the icon tile and its ring, the title size, the
+/// native preview frame and the decorative M3E shape shares.
 const PRODUCT_TILE: f32 = 96.0;
 const HERO_RING: f32 = 5.0;
 const PRODUCT_TITLE_PX: f32 = 30.0;
-const HERO_WASH_TOP_ALPHA: f32 = 0.1;
+const MODAL_PREVIEW_W_PX: f32 = DIM_260_PX;
+const MODAL_PREVIEW_H_PX: f32 = DIM_150_PX;
+const MODAL_PREVIEW_RADIUS_PX: f32 = RADIUS_20_PX;
+const PRODUCT_HERO_BIG_SHAPE_SHARE: f32 = 0.34;
+const PRODUCT_HERO_SMALL_SHAPE_PX: f32 = DIM_120_PX;
 /// Info strip cells, permission cards.
 const INFO_GRID: CardGrid = CardGrid { min_w: 140.0, max_w: 1000.0, gap: SPACE_8_PX };
 const PERMISSION_GRID: CardGrid = CardGrid { min_w: 300.0, max_w: 1000.0, gap: SPACE_8_PX };
-/// The cover preview: its corner radius, its tallest draw, and how many
-/// "more like this" tiles the shelf holds.
-const PREVIEW_RADIUS: f32 = 20.0;
-const PREVIEW_MAX_H: f32 = 300.0;
+/// How many "more like this" tiles the shelf holds.
 const RELATED_MAX: usize = 2;
 /// A shelf tile's icon seat and its least width.
 const RELATED_TILE: f32 = 34.0;
@@ -822,25 +821,18 @@ impl StudioView {
         cx.notify();
     }
 
-    /// Frees the pictures only the modal was keeping, once it is gone:
-    /// leaving a page frees that page's own, so the store's covers go
-    /// unless the Plugins page is underneath, and plugin art unless the page
-    /// underneath draws it too. Deferred past this window update, so they
-    /// leave Studio's atlas as well; then the freed pages go back to the
-    /// system, off the UI thread.
+    /// Frees the Dux icon art the modal was keeping, once it is gone:
+    /// leaving a page frees that page's own, so plugin art goes unless the
+    /// page underneath draws it too. Deferred past this window update, so
+    /// it leaves Studio's atlas as well; then the freed pages go back to
+    /// the system, off the UI thread.
     fn release_modal_art(&self, cx: &mut Context<Self>) {
-        let covers = self.section != Section::Plugins;
         let art = !super::shows_plugin_art(self.section);
-        if !covers && !art {
+        if !art {
             return;
         }
         cx.defer(move |cx| {
-            if covers {
-                store::covers_release(cx);
-            }
-            if art {
-                mandara_ui::plugin_art::release(cx);
-            }
+            mandara_ui::plugin_art::release(cx);
             mandara_services::memory::request_trim();
         });
     }
@@ -1020,19 +1012,17 @@ impl StudioView {
         )
     }
 
-    /// The product page (the M3E detail pattern): a hero over the plugin's
-    /// blurred cover with the icon, name, maker and Get / On / Update; a
-    /// tonal info strip; the cover with "more like this" as a shelf; then
+    /// The product page (the M3E detail pattern): a tonal hero with the
+    /// Dux icon tile, name, maker, native preview and Get / On / Update
+    /// action; a tonal info strip; "more like this" as a shelf; then
     /// eyebrow-headed tonal sections for the description, what's new,
     /// privacy and system access, settings, where it fits and managing it.
     fn plugin_detail_body(&mut self, m: &PluginManifest, width: f32, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
-        store::covers_begin(cx.entity().downgrade());
         let enabled = cx.global::<PluginRegistry>().is_enabled(&m.id, &cfg.plugins);
         let rtl = mandara_i18n::language().is_rtl();
         let fonts = mandara_ui::fonts::fonts(cx);
         let scale = self.modal.scale;
         let inner_w = width - BODY_PAD * 2.0;
-        let art = store::art_of(m);
         let builtin = m.origin == PluginOrigin::Builtin;
         let essential = if builtin { mandara_plugins::lifecycle::essential_reason(&m.id) } else { None };
         let unsupported = if builtin { mandara_plugins::lifecycle::platform_reason(&m.id) } else { None };
@@ -1042,8 +1032,6 @@ impl StudioView {
         let byline = if m.version.is_empty() { tf("by {author}", &[("author", &author)]) } else { tf("by {author} · v{version}", &[("author", &author), ("version", &m.version)]) };
         let has_settings = has_settings(m);
 
-        let wash = || div().size_full().bg(p.primary.with_alpha(ALPHA_45).hsla()).into_any_element();
-        let backdrop = store::art_box(art.clone(), width, PRODUCT_HERO_H, scale, store::Detail::Ambient, wash());
         let get = self.get_button("modal", m, enabled, store::ButtonSize::Large, cfg, p, cx);
         let settings_btn = has_settings.then(|| {
             let id = m.id.clone();
@@ -1056,47 +1044,66 @@ impl StudioView {
             .bg(p.surface_container_low.hsla())
             .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(ALPHA_28), offset: gpui::point(px(0.0), px(HERO_SHADOW_Y)), blur_radius: px(HERO_SHADOW_BLUR), spread_radius: px(-HERO_SHADOW_INSET), inset: false }])
             .child(plugin_tile(m, PRODUCT_TILE, true, scale, p));
+        let hero_chip = |text: String, ink: Color| expressive::badge(text, p.surface_base.with_alpha(ALPHA_72), ink);
         let chips = div()
             .row()
             .flex_wrap()
             .gap(px(SPACE_6_PX))
-            .child(expressive::badge(tr(origin_label), p.primary_container, p.primary))
-            .child(expressive::badge(tr(category(m)), p.surface_container_high, p.on_surface_variant))
+            .child(hero_chip(tr(origin_label).to_string(), p.primary))
+            .child(hero_chip(tr(category(m)).to_string(), p.on_surface_variant))
             .when(removed, |el| el.child(expressive::badge(t("Removed"), p.urgent_coral.with_alpha(ALPHA_15), p.urgent_coral)))
-            .when(!enabled && !removed, |el| el.child(expressive::badge(t("Off"), p.surface_container_high, p.on_surface_variant)));
+            .when(!enabled && !removed, |el| el.child(hero_chip(t("Off").to_string(), p.on_surface_variant)));
+        let preview_w = MODAL_PREVIEW_W_PX.min((width - 2.0 * BODY_PAD).max(DIM_120_PX));
+        let preview_h = (preview_w * MODAL_PREVIEW_H_PX / MODAL_PREVIEW_W_PX).floor();
+        let preview = div()
+            .flex_none()
+            .w(px(preview_w))
+            .h(px(preview_h))
+            .rounded(px(MODAL_PREVIEW_RADIUS_PX))
+            .overflow_hidden()
+            .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+            .child(plugin_mockup(m, preview_w, preview_h, MODAL_PREVIEW_RADIUS_PX, scale, p))
+            .child(store::rim_overlay(MODAL_PREVIEW_RADIUS_PX, p));
+        let big = width * PRODUCT_HERO_BIG_SHAPE_SHARE;
+        let small = PRODUCT_HERO_SMALL_SHAPE_PX;
         let hero = div()
             .relative()
             .w(px(width))
-            .h(px(PRODUCT_HERO_H))
             .overflow_hidden()
-            .child(backdrop)
-            // The art melts into the page below it.
-            .child(div().absolute().top_0().left_0().size_full().bg(mandara_core::oklab_gradient(GRADIENT_VERTICAL_DEG, p.surface_container_low.with_alpha(HERO_WASH_TOP_ALPHA), p.surface_container_low)))
+            .bg(p.primary_container.hsla())
+            .child(shape_box(Shape::Flower, big, p.primary.with_alpha(ALPHA_12)).absolute().top(px(-big * 0.30)).inset_end(px(-big * 0.18)))
+            .child(shape_box(Shape::Cookie, small, p.tertiary.with_alpha(ALPHA_25)).absolute().bottom(px(-small * 0.35)).inset_start(px(-small * 0.15)))
             .child(mandara_core::grain_overlay())
             .child(
                 div()
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .bottom(px(SPACE_4_PX))
-                    .px(px(BODY_PAD))
+                    .relative()
+                    .p(px(BODY_PAD))
                     .row()
                     .flex_wrap()
-                    .items_end()
+                    .items_center()
                     .gap(px(SPACE_18_PX))
                     .child(tile)
                     .child(
                         div()
                             .flex_1()
-                            .min_w(px(DIM_200_PX))
+                            .min_w(px(DIM_240_PX))
                             .row()
                             .flex_col()
                             .gap(px(SPACE_6_PX))
                             .child(chips)
-                            .child(div().font_family(fonts.display.clone()).text_size(px(PRODUCT_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(m.display_name()))
-                            .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(byline)),
+                            .child(
+                                div()
+                                    .font_family(fonts.display.clone())
+                                    .text_size(px(PRODUCT_TITLE_PX))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(p.on_surface.hsla())
+                                    .truncate()
+                                    .child(m.display_name()),
+                            )
+                            .child(div().text_size(px(TEXT_12_5_PX)).text_color(p.on_surface.with_alpha(ALPHA_80).hsla()).font_features(mandara_ui::fonts::tabular_nums()).child(byline))
+                            .child(div().pt(px(SPACE_6_PX)).row().flex_wrap().items_center().gap(px(SPACE_8_PX)).children(settings_btn).child(get)),
                     )
-                    .child(div().row().items_center().gap(px(SPACE_8_PX)).pb(px(SPACE_6_PX)).children(settings_btn).child(get)),
+                    .child(preview),
             );
 
         let bar_capable = bar_capable(&m.id);
@@ -1166,81 +1173,59 @@ impl StudioView {
 
         let related: Vec<PluginManifest> = if builtin {
             let mine = category(m);
-            cx.global::<PluginRegistry>().manifests().filter(|o| o.id != m.id && o.origin == PluginOrigin::Builtin && category(o) == mine && store::art_of(o).is_some()).take(RELATED_MAX).cloned().collect()
+            cx.global::<PluginRegistry>().manifests().filter(|o| o.id != m.id && o.origin == PluginOrigin::Builtin && category(o) == mine).take(RELATED_MAX).cloned().collect()
         } else {
             Vec::new()
         };
-        let cover_h = (inner_w * STORE_COVER_ASPECT).floor().min(PREVIEW_MAX_H);
-        let preview = div()
-            .relative()
-            .flex_none()
-            .w_full()
-            .min_w(px(0.0))
-            .rounded(px(PREVIEW_RADIUS))
-            .overflow_hidden()
-            .child(store::art_box(art, inner_w, cover_h, scale, store::Detail::Sharp, store::plugin_placeholder(m, inner_w, cover_h, p)))
-            .child(store::rim_overlay(PREVIEW_RADIUS, p));
-        let mut band = div().row().flex_col().gap(px(SPACE_12_PX)).child(preview);
-        if !related.is_empty() {
-            // A small shelf, not a second cover: each related plugin is one
-            // tonal row with its symbol, name and category.
-            let mut shelf = div().row().flex_wrap().gap(px(SPACE_8_PX));
-            for o in &related {
-                let id = o.id.clone();
-                shelf = shelf.child(
-                    div()
-                        .id(SharedString::from(format!("plugin-modal-related-{}", o.id)))
-                        .flex_1()
-                        .min_w(px(RELATED_MIN_W))
-                        .p(px(SPACE_10_PX))
-                        .rounded(px(SHAPE_LG_PX))
-                        .bg(p.surface_container.hsla())
-                        .row()
-                        .items_center()
-                        .gap(px(SPACE_10_PX))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(p.surface_container_high.hsla()))
-                        .child(
-                            div()
-                                .flex_none()
-                                .size(px(RELATED_TILE))
-                                .rounded(px(SHAPE_SM_PX))
-                                .bg(p.primary.with_alpha(ALPHA_12).hsla())
-                                .row()
-                                .items_center()
-                                .justify_center()
-                                .child(icon(plugin_icon(&o.id), ICON_17_PX, p.primary)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .row()
-                                .flex_col()
-                                .gap(px(SPACE_3_PX))
-                                .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(o.display_name()))
-                                .child(div().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(tr(category(o)))),
-                        )
-                        .child(icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_14_PX, p.on_surface_variant))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx))),
-                );
-            }
-            band = band.child(
+        // A small shelf of related plugins as tonal rows, not another
+        // cover: each carries its symbol, name and category.
+        let mut shelf = div().row().flex_wrap().gap(px(SPACE_8_PX));
+        for o in &related {
+            let id = o.id.clone();
+            shelf = shelf.child(
                 div()
+                    .id(SharedString::from(format!("plugin-modal-related-{}", o.id)))
+                    .flex_1()
+                    .min_w(px(RELATED_MIN_W))
+                    .p(px(SPACE_10_PX))
+                    .rounded(px(SHAPE_LG_PX))
+                    .bg(p.surface_container.hsla())
                     .row()
-                    .flex_col()
-                    .gap(px(SPACE_8_PX))
+                    .items_center()
+                    .gap(px(SPACE_10_PX))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(p.surface_container_high.hsla()))
+                    .child(plugin_tile(o, RELATED_TILE, true, scale, p))
                     .child(
                         div()
-                            .px(px(SPACE_4_PX))
-                            .text_size(px(M3_EYEBROW_PX))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(p.primary.hsla())
-                            .child(t("More like this")),
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .row()
+                            .flex_col()
+                            .gap(px(SPACE_3_PX))
+                            .child(div().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(o.display_name()))
+                            .child(div().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).truncate().child(tr(category(o)))),
                     )
-                    .child(shelf),
+                    .child(icon(mandara_ui::bidi::dir_icon("chevron-right"), ICON_14_PX, p.on_surface_variant))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&id, ModalView::Detail, window, cx))),
             );
         }
+        let band = (!related.is_empty()).then(|| {
+            div()
+                .row()
+                .flex_col()
+                .gap(px(SPACE_8_PX))
+                .child(
+                    div()
+                        .px(px(SPACE_4_PX))
+                        .text_size(px(M3_EYEBROW_PX))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.primary.hsla())
+                        .child(t("More like this")),
+                )
+                .child(shelf)
+                .into_any_element()
+        });
 
         let access_rows = if access.is_empty() { vec![(Access::Sandboxed, tk("Needs no system access beyond drawing its own view"))] } else { access };
         let permission_cards: Vec<AnyElement> = access_rows
@@ -1447,7 +1432,7 @@ impl StudioView {
                     .children(unsupported_note)
                     .children(flag_note)
                     .children(message)
-                    .child(band)
+                    .children(band)
                     .child(
                         section("note", t("About"), p).child(
                             panel(p).child(

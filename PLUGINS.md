@@ -24,8 +24,8 @@ once.
 front), **Installed** (your library), **Updates** (marketplace plugin
 updates), **Community** (the GitHub marketplace), and **Develop** (the
 author's handbook). Every card opens the plugin's **product page**, with its
-cover and icon, what it may access, its settings, where it fits in the bar
-and sidebar, and its homepage and folder.
+Dux icon tile and native preview, what it may access, its settings, where it
+fits in the bar and sidebar, and its homepage and folder.
 
 **Studio → Plugins → Develop** (`mandara studio plugins --tab develop`)
 puts this guide inside Mandara, built from your system. It shows your plugin
@@ -76,7 +76,7 @@ sed -i 's/^name = "moon-phase"/name = "my-plugin"/' Cargo.toml
 cargo build --release --target wasm32-wasip2
 mkdir -p ~/.local/share/mandara/plugins-dev/my-plugin
 cp plugin.toml ~/.local/share/mandara/plugins-dev/my-plugin/
-cp -r locales assets icon.png cover.png ~/.local/share/mandara/plugins-dev/my-plugin/ 2>/dev/null
+cp -r locales assets icon.png ~/.local/share/mandara/plugins-dev/my-plugin/ 2>/dev/null
 cp target/wasm32-wasip2/release/my_plugin.wasm ~/.local/share/mandara/plugins-dev/my-plugin/plugin.wasm
 ```
 
@@ -102,8 +102,7 @@ my-plugin/
 │   ├── ar.toml
 │   └── es.toml
 ├── assets/            # images the plugin draws, through asset-image (optional)
-├── icon.png           # 256×256 rounded-square tile: Studio cards and product page (optional)
-└── cover.png          # 16:9 cover (1600×900) on top of the product page (optional)
+└── icon.png           # 256×256 rounded-square tile: Studio cards and product page (optional)
 ```
 
 Its source project is an ordinary Rust crate with the WIT contract beside
@@ -116,12 +115,11 @@ my-plugin/
 ├── src/lib.rs
 ├── wit/plugin.wit     # copied from crates/mandara-plugins/wit/
 ├── locales/
-├── icon.png
-└── cover.png
+└── icon.png
 ```
 
 See [`assets/README.md`](assets/README.md) for the grid, palette and style the
-built-in icons and covers use; matching it makes a plugin feel native.
+built-in Dux icon tiles use; matching it makes a plugin feel native.
 
 ### `plugin.toml`
 
@@ -850,7 +848,7 @@ and no review queue.
    mkdir -p dist/moon-phase
    cp plugin.toml dist/moon-phase/
    cp target/wasm32-wasip2/release/moon_phase.wasm dist/moon-phase/plugin.wasm
-   cp -r locales assets icon.png cover.png dist/moon-phase/ 2>/dev/null || true
+   cp -r locales assets icon.png dist/moon-phase/ 2>/dev/null || true
    tar -czf moon-phase.mandara.tar.gz -C dist moon-phase
    gh release create v0.1.0 moon-phase.mandara.tar.gz --title "v0.1.0" --notes "First release"
    ```
@@ -988,7 +986,7 @@ jobs:
           ID=$(grep '^id' plugin.toml | cut -d'"' -f2)
           mkdir -p dist/$ID && cp plugin.toml dist/$ID/
           cp target/wasm32-wasip2/release/*.wasm dist/$ID/plugin.wasm
-          cp -r locales assets icon.png cover.png dist/$ID/ 2>/dev/null || true
+          cp -r locales assets icon.png dist/$ID/ 2>/dev/null || true
           tar -czf $ID.mandara.tar.gz -C dist $ID
       # Optional: delta updates. Users on the previous version download a
       # small patch for plugin.wasm instead of the whole archive (Mandara

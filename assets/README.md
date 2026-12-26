@@ -176,7 +176,7 @@ SVGs store sRGB values for desktop renderer compatibility. Use the OKLCH anchors
 | —                                                                 | [Generation prompts and art notes](artwork/prompts.json) | Three original background prompts; glyph, motif and panel notes for the added plugins                                                                                                                |
 | —                                                                 | [Cover catalog](catalog.json)                            | Names, palettes, motifs, angles, original panel paths and crop bounds                                                                                                                                |
 | —                                                                 | [Cover compositor](../xtask/src/art.rs)                  | `cargo xtask art --compose`: deterministic composition; NeuQuant 256-color PNG with Floyd–Steinberg dithering                                                                                        |
-| —                                                                 | [Artwork checks](../xtask/src/art.rs)                    | `cargo xtask art --check` (also `cargo test -p xtask`): brand and icon sources and exports, cover dimensions, budget and provenance, panel masks, motif renders, this file list and the embedded set |
+| —                                                                 | [Artwork checks](../xtask/src/art.rs)                    | `cargo xtask art --check` (also `cargo test -p xtask`): brand and icon sources and exports, cover dimensions, budget and provenance, panel masks, motif renders, this file list and the embedded icon set |
 | —                                                                 | [Complete file list](FILES.txt)                          | Every file in this artwork delivery                                                                                                                                                                  |
 
 The backgrounds were generated separately with the built-in image generation tool. Icons and cover linework are hand-authored vectors. Screenshot sources stay in `../docs/screenshots/`; their interiors are preserved before final color optimization. Studio captures informed the family styling.
@@ -185,13 +185,13 @@ The whole pipeline is Rust (`xtask/src/art.rs`): SVGs render with [resvg](https:
 
 ## Embedded in the binary
 
-`cargo xtask art` turns every built-in plugin's art into the compact set the shell and Studio embed, in [`crates/mandara-ui/assets/plugin-art/<id>/`](../crates/mandara-ui/assets/plugin-art): `icon.webp` (128 px, rendered from the SVG), `icon@2x.webp` (256 px) and `cover.jpg` (960×540, JPEG quality 82; lossless `cover.webp` when the cover has transparency), plus the generated `index.rs` table. The generated files are committed — they are build inputs. Example plugins in `plugins/examples/` ship their own `icon.png` / `cover.png` inside their package instead.
+`cargo xtask art` turns every built-in plugin's Dux icon tile into the compact set the shell and Studio embed, in [`crates/mandara-ui/assets/plugin-art/<id>/`](../crates/mandara-ui/assets/plugin-art): `icon.webp` (128 px, rendered from the SVG) and `icon@2x.webp` (256 px), plus the generated `index.rs` table. Covers stay source artwork for the marketplace and this catalog; Studio draws native M3 Expressive previews from the palette and icons instead of embedding them. The generated files are committed — they are build inputs. Example plugins in `plugins/examples/` ship their own `icon.png` inside their package instead.
 
-The embedded-art ceiling is **8,900,000 bytes (8.49 MiB)**, rounded to 50,000 bytes. Icons are embedded as pixel-exact lossless WebP and covers as 960×540 JPEG. The 94 artwork sets use **7,637,762 bytes (7.28 MiB)**, leaving **1,262,238 bytes (1.20 MiB)** of headroom. New artwork must fit this budget or raise it explicitly.
+The embedded-art ceiling is **2,500,000 bytes (2.38 MiB)**, rounded to 50,000 bytes. Icons are embedded as pixel-exact lossless WebP. The 94 icon sets use **1,223,662 bytes (1.17 MiB)**, leaving **1,276,338 bytes (1.22 MiB)** of headroom. New artwork must fit this budget or raise it explicitly.
 
 ```sh
 cargo xtask art --compose            # render source icons and compose covers (--only ID)
 cargo xtask art --compose --out /tmp/mandara-covers  # preview covers without source changes
-cargo xtask art                      # rebuild the embedded icons and covers
+cargo xtask art                      # rebuild the embedded icons
 cargo xtask art --check              # validate everything
 ```

@@ -6,9 +6,8 @@
 //! (`cursor import` / `icons import` underneath; a link has no checksum,
 //! so it is marked unverified and asks before installing).
 //!
-//! Leaving a tab or the page calls [`release`]: previews, springs, the
-//! cover art of the plugin gates and the search fields all go; installs
-//! and imports that are running keep going.
+//! Leaving a tab or the page calls [`release`]: previews, springs and the
+//! search fields all go; installs and imports that are running keep going.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -102,7 +101,6 @@ fn st(cx: &mut App) -> &mut Galleries {
 pub(super) fn release(cx: &mut App) {
     super::cursor_page::release(cx);
     super::icons_page::release(cx);
-    super::plugin_gate::release(cx);
     let s = st(cx);
     s.lifts = HashMap::new();
     s.clock = None;

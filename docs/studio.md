@@ -469,14 +469,16 @@ divider lines, and expressive controls.
   names the app it finds.
 - **Plugins**: a plugin store with five places and one search. **Discover**
   is the store front: a featured hero that rotates through the plugins'
-  cover art (paused under the pointer, stopped whenever Studio or the tab
-  isn't on screen), filter chips, and curated shelves built from the
-  categories: _Essentials_, _For your desk_, _Productivity_, _Media &
-  capture_, _System tools_, plus _New & updated_ and _Community picks_
-  when there are any, each with _See all_. Every card has its cover art,
-  name, one-line pitch, a Mandara / third-party badge and a one-click
-  **Get / On** button that shows its state (off, on, removed → _Add back_,
-  update available → _Update_, core → _Always on_). **Installed** is the
+  Dux icon tiles and native mini previews (paused under the pointer, stopped
+  whenever Studio or the tab isn't on screen), filter chips, and curated
+  shelves built from the categories: _Essentials_, _For your desk_,
+  _Productivity_, _Media & capture_, _System tools_, plus _New & updated_
+  and _Community picks_ when there are any, each with _See all_. Every card
+  has a small native M3 Expressive preview drawn from the palette and icons
+  (no banner images), its Dux icon tile, name, one-line pitch, a Mandara /
+  third-party badge and a one-click **Get / On** button that shows its state
+  (off, on, removed → _Add back_, update available → _Update_, core →
+  _Always on_). **Installed** is the
   library: on / off / third-party / updates counts, filter chips, grouped
   cards with switches and Settings, and the removed built-ins with
   **Restore**. **Updates** checks and applies marketplace plugin updates,
@@ -509,14 +511,14 @@ divider lines, and expressive controls.
   architecture with its real time budgets, the WIT contract, copyable
   quick-start commands, and a validator that lists every local plugin with
   its load status and actual error, and can test-load one. Click a plugin
-  for its **product page**: a hero over its blurred cover with the icon,
-  name, maker, Get / On and Settings; an info strip (category, version,
-  access, where it fits); the cover art with _More like this_; the full
-  description; _What's new_ when an update waits; what it may access
-  (network, D-Bus services, files, compositor, …); its settings; the bar
-  zones it fits with add to bar or sidebar; and remove / restore /
-  uninstall. Cover art is decoded off the UI thread at the size it is
-  drawn, only for cards on screen. Its **settings modal** gathers every setting it
+  for its **product page**: a tonal hero with its Dux icon tile, name,
+  maker, native preview, Get / On and Settings; an info strip (category,
+  version, access, where it fits); _More like this_; the full description;
+  _What's new_ when an update waits; what it may access (network, D-Bus
+  services, files, compositor, …); its settings; the bar zones it fits with
+  add to bar or sidebar; and remove / restore / uninstall. Every preview is
+  drawn natively from the palette and icons, with no cover image decoded.
+  Its **settings modal** gathers every setting it
   owns, from its own options to the shell sections it drives (Weather:
   place, units, animation; Screenshot: copy, save, timer, countdown, text
   recognition, toolbar position and size, and the screen recorder: which
@@ -546,7 +548,8 @@ divider lines, and expressive controls.
   notifications.
 - **Sound themes** (Themes → Sounds, `mandara studio themes/sounds`; the
   opt-in `sound-themes` plugin, switched off, the tab shows the plugin's
-  cover, what it touches and _Enable_, and nothing is read or written):
+  native preview, Dux icon tile, what it touches and _Enable_, and nothing
+  is read or written):
   - **Your sound theme**: the theme playing now with a level outline that
     plays along with every preview, the shell-sound settings (_Shell
     sounds_, _Volume_, _Quiet in do not disturb_, _Quiet while media

@@ -196,7 +196,6 @@ pub(super) fn release(cx: &mut gpui::App) {
     for i in images {
         cx.drop_image(i, None);
     }
-    super::plugin_gate::release(cx);
 }
 
 fn rgb(c: Color) -> [u8; 3] {

@@ -111,7 +111,12 @@ impl DragChip {
 }
 
 impl Render for DragChip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tile = cx.global::<PluginRegistry>().manifest(&self.id).map(|m| {
+            let p = mandara_core::theme_entity(cx).read(cx).target().clone();
+            plugin_tile(m, DIM_20_PX, true, window.scale_factor(), &p)
+        });
+        let fallback = tile.is_none();
         div()
             .h(px(DIM_32_PX))
             .px(px(SPACE_12_PX))
@@ -124,7 +129,8 @@ impl Render for DragChip {
             .text_size(px(TEXT_12_5_PX))
             .font_weight(FontWeight::MEDIUM)
             .shadow_lg()
-            .child(icon(self.icon, ICON_14_PX, self.fg))
+            .when_some(tile, |el, tile| el.child(tile))
+            .when(fallback, |el| el.child(icon(self.icon, ICON_14_PX, self.fg)))
             .child(self.label.clone())
     }
 }

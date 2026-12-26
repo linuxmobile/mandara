@@ -775,13 +775,16 @@ impl StudioView {
         let height = MENU_HEAD_H_PX + rows_h + 2.0 * SPACE_6_PX;
         let rtl = mandara_i18n::language().is_rtl();
         let anchor = Anchor::place((menu.at.0, menu.at.1, 0.0, 0.0), height, f32::from(window.viewport_size().height), rtl);
+        let menu_tile = cx.global::<PluginRegistry>().manifest(&menu.id).map(|m| plugin_tile(m, DIM_20_PX, true, window.scale_factor(), p));
+        let menu_glyph = menu_tile.is_none();
         let head = div()
             .h(px(MENU_HEAD_H_PX))
             .px(px(SPACE_10_PX))
             .row()
             .items_center()
             .gap(px(SPACE_8_PX))
-            .child(icon(plugin_icon(&menu.id), ICON_14_PX, p.primary))
+            .when_some(menu_tile, |el, tile| el.child(tile))
+            .when(menu_glyph, |el| el.child(icon(plugin_icon(&menu.id), ICON_14_PX, p.primary)))
             .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(TEXT_13_PX)).font_weight(FontWeight::SEMIBOLD).child(menu.name.clone()))
             .when(placed, |el| el.child(div().flex_none().text_size(px(TEXT_11_PX)).text_color(p.on_surface_variant.hsla()).child(tr(zone_title(menu.from, vertical)))));
         // (Drawn outside the page, so it takes the reading direction's text

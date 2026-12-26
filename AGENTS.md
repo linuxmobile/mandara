@@ -160,7 +160,7 @@ the plugin guard and PAM conversation use `catch_unwind`, so never switch to
 `cargo xtask` holds all project tooling:
 
 - `cargo xtask sandbox up|shot|msg|studio|down`: private headless demo desktop.
-- `cargo xtask art [--check]`: regenerate or validate embedded plugin artwork.
+- `cargo xtask art [--check]`: regenerate or validate embedded plugin Dux icons.
 - `cargo xtask resource-check target/release/mandara`: idle resource budget.
 - `cargo xtask timings [--top N] [--json]`: rank the newest build timings.
 - `cargo xtask bump --dry-run`: show what a release would bump. Do not edit

@@ -11,6 +11,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
 
 ### New
 
+- **Native plugin previews.** Studio's plugin cards, Discover hero, product pages, gates and Community cards no longer show painted cover banners: each shows a small M3 Expressive preview drawn from your palette and its Dux icon tile. The binary no longer embeds plugin cover images.
 - **Jay and Pinnacle join the supported compositors.** Jay is followed over Wayland protocols, with setup lines for its config and a private config check; Pinnacle is followed over its gRPC socket, including tags, windows, shortcuts and reconnect after config reloads. Both are available in `mandara setup` and `mandara install`.
 - **Six more plugin switches.** On-screen displays, Displays, Input devices, Default apps & startup, Automations and Users can now each be switched off in Studio or with `plugins`, and the shell releases what they hold while their settings remain available where they still apply. Their artwork and Studio pages come with them.
 - **Bar extras.** A right-click shortcuts menu in the bar, hover menus on bar edges, capsules under individual bar items without turning on the whole group, and a profile switcher switchable from behind the user chip.

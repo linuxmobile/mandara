@@ -4,7 +4,7 @@ Everything in Mandara is a plugin. Bar items, panels, and sidebar cards all come
 
 You will meet two kinds. Mandara plugins are first-party: bundled with Mandara and updated when Mandara updates. Third-party plugins come from the marketplace, from a folder of your own, or from your distribution, and they run sandboxed.
 
-Studio → Plugins is the storefront for both kinds. **Discover** opens on a featured hero over the plugins' cover art and curated shelves (Essentials, For your desk, Productivity, Media & capture, System tools, New & updated, Community picks), with one search box and filter chips. Every card carries a one-click **Get / On** button. Open a card for its product page: its art, what it may access, its settings, and where it fits in the bar and sidebar. **Installed**, **Updates**, **Community** (the GitHub marketplace), and **Develop** (the authoring handbook) sit beside Discover.
+Studio → Plugins is the storefront for both kinds. **Discover** opens on a featured hero with the plugin's Dux icon tile and a small native preview, then curated shelves (Essentials, For your desk, Productivity, Media & capture, System tools, New & updated, Community picks), with one search box and filter chips. Cards draw compact M3 Expressive previews from the palette and icons instead of banner images; every card carries a one-click **Get / On** button. Open a card for its product page: its icon, preview, what it may access, its settings, and where it fits in the bar and sidebar. **Installed**, **Updates**, **Community** (the GitHub marketplace), and **Develop** (the authoring handbook) sit beside Discover.
 
 A few plugins keep data in memory while they are on, and the rules differ by plugin. Home Assistant and Phone Connect keep their data cached while enabled. Feeds keeps only unread counts in the bar, and loads its history while its panel is open. Reddit keeps posts and comments while its panel is open and for a minute and a half after it closes, and its pictures go as soon as it closes.
 
@@ -12,8 +12,8 @@ Switching a plugin off clears its snapshots, and a late refresh cannot bring the
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="screenshots/studio-marketplace.webp" alt="Plugins → Discover filtered to Desktop widgets: Calendar card, Countdown, Desktop clocks, Desktop info and Desktop shortcuts and you, each with its painted cover" width="100%"/><br/><sub><b>Discover</b>: the desktop widget plugins and their painted covers</sub></td>
-<td width="50%" valign="top"><img src="screenshots/studio-plugin-detail.webp" alt="The Desktop clocks product page: its icon, info strip, painted cover, more like this and what it does" width="100%"/><br/><sub><b>Product page</b>: art, more like this, permissions and settings</sub></td>
+<td width="50%" valign="top"><img src="screenshots/studio-marketplace.webp" alt="Plugins → Discover filtered to Desktop widgets: Calendar card, Countdown, Desktop clocks, Desktop info and Desktop shortcuts and you, each with a Dux icon tile and a native preview" width="100%"/><br/><sub><b>Discover</b>: the desktop widget plugins with Dux icons and native previews</sub></td>
+<td width="50%" valign="top"><img src="screenshots/studio-plugin-detail.webp" alt="The Desktop clocks product page: its Dux icon tile, native preview, info strip, more like this and what it does" width="100%"/><br/><sub><b>Product page</b>: icon, preview, more like this, permissions and settings</sub></td>
 </tr>
 </table>
 
@@ -122,7 +122,7 @@ See [Connected plugins](integrations.md) for setup, API keys and privacy.
 The desktop widget plugins draw nothing until you place one of their
 widgets (Studio → Desktop → Widgets, or right-click the desktop → Add
 widget); switching one off hides its widgets until you switch it back on.
-Each has its own logo and a painted store cover; screenshots of the
+Each has its own Dux icon tile and a native store preview; screenshots of the
 widgets themselves are in [Your desktop](desktop.md#desktop-widgets).
 
 **Sidebar cards** come from Quick settings, Weather, Notifications, Media,
@@ -533,8 +533,8 @@ There are two ways to get a plugin to people.
 2. Add the repository topic **`mandara-plugin`** (repository → About → ⚙ →
    Topics). That topic is the only thing the marketplace searches for.
 3. Publish a **release** with one asset named **`<id>.mandara.tar.gz`**: a
-   folder holding `plugin.toml`, `plugin.wasm` and, optionally, `locales/`, `assets/`,
-   `icon.png` and `cover.png`.
+   folder holding `plugin.toml`, `plugin.wasm` and, optionally, `locales/`, `assets/`
+   and `icon.png`.
 
 If the store policy permits it, your plugin is listed in **Studio → Plugins → Community**
 (and Discover's _Community picks_), ranked by stars, as soon as GitHub's search picks up the topic.

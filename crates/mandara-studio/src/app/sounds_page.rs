@@ -1,8 +1,9 @@
 //! Studio → Themes → Sounds: the sound theme gallery, Mandara's own event
 //! sounds and how they play (the opt-in `sound-themes` plugin).
 //!
-//! * **Off** — the tab still shows: the plugin's cover, one line on what it
-//!   does, what it touches, and Enable. Nothing is read from disk.
+//! * **Off** — the tab still shows: the plugin's native preview and Dux icon
+//!   tile, one line on what it does, what it touches, and Enable. Nothing is
+//!   read from disk.
 //! * **Your sounds** — the theme playing now, the shell-sound settings
 //!   (on, volume, quiet in do not disturb or under media, apply to apps)
 //!   and every event with its switch, the file this theme plays for it and
@@ -28,8 +29,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, RenderImage, SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, prelude::FluentBuilder as _, px};
+use gpui::{AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder as _, px};
 use mandara_config::ShellConfig;
+use mandara_plugins::PluginRegistry;
 use mandara_core::ToGpui;
 use mandara_i18n::{t, tf, tr};
 use mandara_services::sound_themes::catalog::{CATALOG, SIGNATURE, SoundTheme};
@@ -77,10 +79,11 @@ const PREVIEW_TAIL: Duration = Duration::from_millis(400);
 const PREVIEW_MIN_VOLUME: f32 = 0.3;
 const PERMILLE: f32 = 1000.0;
 const PERCENT_PER_PERMILLE: u32 = 10;
-/// The gate's cover, decoded at this size once (16:9).
-const GATE_COVER: (u32, u32) = (960, 540);
-const GATE_COVER_MAX_W_PX: f32 = 560.0;
-const GATE_COVER_ASPECT: f32 = 9.0 / 16.0;
+/// The gate's native preview: its widest and height per unit of width, and
+/// the Dux icon tile in its heading.
+const GATE_PREVIEW_MAX_W_PX: f32 = 560.0;
+const GATE_PREVIEW_ASPECT: f32 = 9.0 / 16.0;
+const GATE_TILE_PX: f32 = DIM_56_PX;
 /// Archives the file picker offers.
 const ARCHIVE_GLOBS: [&str; 7] = ["*.tar.gz", "*.tgz", "*.tar.xz", "*.txz", "*.tar.bz2", "*.tar.zst", "*.zip"];
 const ARCHIVE_MIME: [&str; 5] = ["application/x-compressed-tar", "application/x-xz-compressed-tar", "application/x-bzip-compressed-tar", "application/zstd", "application/zip"];
@@ -136,8 +139,6 @@ struct SoundStudio {
     confirm_url: Option<String>,
     import: Option<Job>,
     import_note: Option<Result<String, String>>,
-    cover: Option<Arc<RenderImage>>,
-    cover_loading: bool,
 }
 impl Global for SoundStudio {}
 
@@ -160,11 +161,6 @@ pub(super) fn release(cx: &mut gpui::App) {
     s.search = None;
     s.url = None;
     s.query.clear();
-    let cover = s.cover.take();
-    s.cover_loading = false;
-    if let Some(cover) = cover {
-        cx.drop_image(cover, None);
-    }
 }
 
 fn swatch(rgb: u32) -> Color {
@@ -569,35 +565,22 @@ impl StudioView {
     /// The plugin is off: what it is, what it touches, and Enable.
     fn sounds_gate(&mut self, p: &MandaraPalette, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         let fonts = mandara_ui::fonts::fonts(cx);
-        if st(cx).cover.is_none() && !st(cx).cover_loading {
-            st(cx).cover_loading = true;
-            let scale = window.scale_factor();
-            let (w, h) = ((GATE_COVER.0 as f32 * scale.min(1.0)) as u32, (GATE_COVER.1 as f32 * scale.min(1.0)) as u32);
-            let task = cx.background_executor().spawn(async move { mandara_ui::plugin_art::cover_thumb(ID, w.max(1), h.max(1)) });
-            cx.spawn(async move |this, cx| {
-                let cover = task.await;
-                let _ = this.update(cx, |_, cx| {
-                    let s = st(cx);
-                    // Left meanwhile: not kept.
-                    if s.cover_loading {
-                        s.cover_loading = false;
-                        s.cover = cover;
-                    } else if let Some(c) = cover {
-                        cx.drop_image(c, None);
-                    }
-                    cx.notify();
-                });
-            })
-            .detach();
-        }
-        let cover_w = (self.page.column_w - 2.0 * SPACE_22_PX).min(GATE_COVER_MAX_W_PX);
-        let cover = div()
-            .w(px(cover_w))
-            .h(px(cover_w * GATE_COVER_ASPECT))
-            .rounded(px(RADIUS_18_PX))
-            .overflow_hidden()
-            .bg(p.surface_container_high.hsla())
-            .children(st(cx).cover.clone().map(|c| img(c).size_full().object_fit(gpui::ObjectFit::Cover)));
+        let manifest = cx.global::<PluginRegistry>().manifest(ID).cloned();
+        let scale = window.scale_factor();
+        let preview_w = (self.page.column_w - 2.0 * SPACE_22_PX).min(GATE_PREVIEW_MAX_W_PX);
+        let preview_h = (preview_w * GATE_PREVIEW_ASPECT).floor();
+        let preview = match &manifest {
+            Some(m) => div()
+                .w(px(preview_w))
+                .h(px(preview_h))
+                .flex_none()
+                .rounded(px(RADIUS_20_PX))
+                .overflow_hidden()
+                .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+                .child(super::plugin_mockup::plugin_mockup(m, preview_w, preview_h, RADIUS_20_PX, scale, p)),
+            None => div().w(px(preview_w)).h(px(preview_h)).flex_none().rounded(px(RADIUS_20_PX)).bg(p.surface_container_high.hsla()),
+        };
+        let tile = manifest.as_ref().map(|m| super::plugin_tile(m, GATE_TILE_PX, true, scale, p));
         let touch = |glyph: &'static str, text: String| {
             div()
                 .row()
@@ -616,15 +599,22 @@ impl StudioView {
             .flex_col()
             .items_center()
             .gap(px(SPACE_18_PX))
-            .child(cover)
+            .child(preview)
             .child(
                 div()
-                    .max_w(px(GATE_COVER_MAX_W_PX))
+                    .max_w(px(GATE_PREVIEW_MAX_W_PX))
                     .w_full()
                     .row()
                     .flex_col()
                     .gap(px(SPACE_12_PX))
-                    .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_24_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Sound themes")))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_12_PX))
+                            .children(tile)
+                            .child(div().font_family(fonts.display.clone()).text_size(px(TEXT_24_PX)).font_weight(FontWeight::SEMIBOLD).child(t("Sound themes"))),
+                    )
                     .child(div().text_size(px(TEXT_14_PX)).line_height(px(LEADING_21_PX)).text_color(p.on_surface.hsla()).child(mandara_ui::bidi::paragraph(t("Install, preview and apply desktop sound themes: the chimes for notifications, warnings, volume, devices and logging in, for Mandara and your apps."))))
                     .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.primary.hsla()).child(t("What it touches")))
                     .child(touch("folder", t("Installs themes you pick into ~/.local/share/sounds, and removes only those.").to_string()))

@@ -3,9 +3,10 @@
 //! One page, five places ([`PluginsTab`]):
 //!
 //! * **Discover** — the store front: a featured hero that rotates over the
-//!   plugins' cover art, curated shelves built from the plugin categories
-//!   ("Essentials", "For your desk", …), "New & updated" and community
-//!   picks from the marketplace, and a "make your own" band.
+//!   plugins' Dux icon tile and native previews, curated shelves built from
+//!   the plugin categories ("Essentials", "For your desk", …), "New &
+//!   updated" and community picks from the marketplace, and a "make your
+//!   own" band.
 //! * **Installed** — the library: everything on the system with its on /
 //!   off switch and settings, removed built-ins (restore) and third-party
 //!   plugins.
@@ -18,32 +19,32 @@
 //! the plugin's product page (`plugin_modal.rs`) and carries a one-click
 //! Get / On button that shows its state (on, off, removed, update).
 //!
-//! Cost on a 144 Hz desktop: cover art is decoded off the UI thread at the
-//! size it is drawn, only once a card is actually on screen, and kept in a
-//! small byte-budgeted cache; the hero's timer only runs while Discover is
-//! showing in a visible window, and its crossfade only requests frames
-//! while it moves.
+//! Cost on a 144 Hz desktop: cards draw small native previews from the
+//! palette and icons, with no cover image decoded at all; the hero's timer
+//! only runs while Discover is showing in a visible window, and its
+//! crossfade only requests frames while it moves.
 
 use mandara_ui::bidi::Bidi as _;
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, Div, Entity, FontWeight, ImageSource, InteractiveElement, IntoElement,
-    ObjectFit, ParentElement, Pixels, RenderImage, SharedString, Stateful, StatefulInteractiveElement, Styled, StyledImage as _, Subscription,
-    Task, WeakEntity, Window, canvas, div, img, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, Task, Window, div, px,
+    prelude::FluentBuilder as _,
 };
 use mandara_config::ShellConfig;
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui};
 use mandara_i18n::{t, tf, tk, tr};
 use mandara_plugins::{PluginManifest, PluginOrigin, PluginRegistry};
 use mandara_theme::{Color, MandaraPalette};
+use mandara_ui::components::shapes::Shape;
 use mandara_ui::icons::icon;
 use mandara_ui::plugins::lifecycle::Action;
+
+use super::plugin_mockup::{plugin_mockup, shape_box};
 
 use super::plugin_modal::{self, ModalView};
 use super::plugins_local::{LocalSection, PluginsTab};
@@ -93,7 +94,7 @@ const SHELVES: &[Shelf] = &[
     Shelf { key: "third-party", title: tk("Third-party"), line: tk("Sandboxed WebAssembly plugins from the marketplace, your plugin folders or your distribution."), categories: &[tk("Third-party")] },
 ];
 
-/// Featured on the Discover hero, in order (built-ins with cover art).
+/// Featured on the Discover hero, in order (built-ins with previews).
 const FEATURED: &[&str] = &["media", "wallpaper", "weather", "clipboard", "screenshot", "soundscapes"];
 
 /// The store's inset search field: one M3 search bar.
@@ -101,24 +102,29 @@ const SEARCH_FIELD_H_PX: f32 = M3_SEARCH_H_PX;
 /// From this page width the tabs fit in one row; narrower, they scroll.
 const STORE_TABS_FIT_FROM_PX: f32 = 900.0;
 /// Hero: height per unit of the column width, within these bounds.
-const HERO_ASPECT: f32 = 0.36;
-const HERO_MIN_H_PX: f32 = 300.0;
-const HERO_MAX_H_PX: f32 = 380.0;
-const HERO_RADIUS_PX: f32 = 28.0;
-const HERO_PAD_PX: f32 = 32.0;
-/// The hero's text column needs this much beside the framed cover;
-/// narrower heroes drop the frame and keep the blurred backdrop.
-const HERO_TEXT_MIN_W_PX: f32 = 320.0;
-/// The framed cover: corner radius and drop shadow.
-const HERO_FRAME_RADIUS_PX: f32 = 20.0;
+const HERO_ASPECT: f32 = 0.33;
+const HERO_MIN_H_PX: f32 = 280.0;
+const HERO_MAX_H_PX: f32 = 310.0;
+const HERO_RADIUS_PX: f32 = SHAPE_XL_PX;
+const HERO_PAD_PX: f32 = SPACE_24_PX;
+/// The hero's text column needs this much beside the framed preview;
+/// narrower heroes drop the frame and keep the tonal card.
+const HERO_TEXT_MIN_W_PX: f32 = 280.0;
+const HERO_GAP_PX: f32 = SPACE_24_PX;
+/// The framed preview: its corner radius, aspect (width per unit of height)
+/// and drop shadow.
+const HERO_FRAME_RADIUS_PX: f32 = RADIUS_20_PX;
+const HERO_FRAME_ASPECT: f32 = 1.35;
 const HERO_FRAME_SHADOW_Y_PX: f32 = 14.0;
 const HERO_FRAME_SHADOW_BLUR_PX: f32 = 36.0;
-const HERO_TITLE_PX: f32 = M3_DISPLAY_PX;
-const HERO_PITCH_LINES: usize = 3;
-/// The scrim behind the hero text: the dim surface at this opacity on the
-/// text side, fading out across the art.
-const HERO_SCRIM_ALPHA: f32 = 0.88;
-const HERO_SCRIM_END_ALPHA: f32 = 0.35;
+/// The featured plugin's Dux icon tile in the hero title row.
+const HERO_TILE_PX: f32 = DIM_56_PX;
+const HERO_TITLE_PX: f32 = 28.0;
+const HERO_TITLE_LEADING: f32 = 1.14;
+const HERO_PITCH_LINES: usize = 2;
+/// Decorative M3E shapes behind the hero content, as shares of its height.
+const HERO_BIG_SHAPE_SHARE: f32 = 1.05;
+const HERO_SMALL_SHAPE_SHARE: f32 = 0.52;
 /// Page dots: a dot, and the stretched dot of the current slide.
 const DOT_PX: f32 = 7.0;
 const DOT_ACTIVE_W_PX: f32 = 24.0;
@@ -128,18 +134,17 @@ const HERO_INTERVAL: Duration = Duration::from_secs(7);
 const HERO_MIN_WAIT: Duration = Duration::from_millis(500);
 /// Hero crossfade: critically damped, so neither slide flashes back.
 const HERO_FADE_STIFFNESS: f32 = 120.0;
-/// Angle of a reading-direction gradient (start → end) and its mirror.
-const GRADIENT_START_TO_END_DEG: f32 = 90.0;
-const GRADIENT_END_TO_START_DEG: f32 = 270.0;
 /// Store cards.
-const CARD_RADIUS_PX: f32 = 20.0;
-const CARD_PAD_PX: f32 = 14.0;
+const CARD_RADIUS_PX: f32 = RADIUS_20_PX;
+const CARD_PAD_PX: f32 = SPACE_14_PX;
+/// Inset around a card's native preview stage.
+pub(super) const CARD_MOCKUP_PAD_PX: f32 = SPACE_10_PX;
+/// Height of the native preview stage on a store card.
+pub(super) const CARD_MOCKUP_H_PX: f32 = 104.0;
 /// The icon tile beside a card's name.
-const CARD_TILE_PX: f32 = 36.0;
+const CARD_TILE_PX: f32 = DIM_36_PX;
 /// A card's pitch is clamped to this many lines (cards stay one height).
 const CARD_PITCH_LINES: usize = 2;
-/// Placeholder glyph on a cover without art, as a share of its height.
-const COVER_GLYPH: f32 = 0.32;
 /// Store buttons: compact (cards) and large (hero, product page).
 const BUTTON_SMALL_H_PX: f32 = 30.0;
 const BUTTON_LARGE_H_PX: f32 = 40.0;
@@ -162,244 +167,11 @@ const STAT_VALUE_PX: f32 = 26.0;
 const PLUGIN_TILE_PX: f32 = 40.0;
 /// Tile corner radius and glyph size, as fractions of its side.
 const PLUGIN_TILE_RADIUS: f32 = 0.3;
-const PLUGIN_TILE_GLYPH: f32 = 0.48;
-
-/// Decode widths snap up to this many device pixels, so resizing the
-/// window re-decodes a cover only now and then.
-const COVER_BUCKET_PX: f32 = 64.0;
-/// Width an ambient (blurred) backdrop is decoded at: the GPU's filtering
-/// of a tiny image stretched over the hero is the blur.
-const AMBIENT_PX: f32 = 40.0;
-/// Decoded covers kept at most (least recently shown go first).
-const COVER_BUDGET_BYTES: usize = 24 * 1024 * 1024;
-const BGRA_BYTES: usize = 4;
-/// Cover aspect ratios are snapped to hundredths.
-const RATIO_STEPS: f32 = 100.0;
-
-/// Where a plugin's cover comes from.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(super) enum Art {
-    /// A built-in's embedded cover (`mandara_ui::plugin_art`).
-    Builtin(String),
-    /// A third-party plugin's `cover.png`.
-    File(PathBuf),
-}
-
-/// How a cover is drawn.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub(super) enum Detail {
-    /// Crisp, at the drawn size.
-    Sharp,
-    /// A tiny decode stretched over the box: a soft, blurred backdrop.
-    Ambient,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-struct CoverKey {
-    art: Art,
-    w: u32,
-    h: u32,
-}
-
-enum CoverState {
-    Loading,
-    Ready(Arc<RenderImage>),
-    Missing,
-}
-
-struct CoverSlot {
-    state: CoverState,
-    /// Frame tick it was last on screen.
-    used: u64,
-    bytes: usize,
-}
-
-#[derive(Default)]
-struct Covers {
-    slots: HashMap<CoverKey, CoverSlot>,
-    tick: u64,
-    bytes: usize,
-    /// Repainted when a decode lands.
-    view: Option<WeakEntity<StudioView>>,
-}
-
-impl Covers {
-    /// Stores a finished decode in its slot, then trims to the budget;
-    /// returns the view to repaint and the evicted covers for the atlas. A
-    /// slot that is gone (evicted, or the pages were left) drops the result.
-    fn landed(&mut self, key: &CoverKey, image: Option<Arc<RenderImage>>) -> (Option<WeakEntity<StudioView>>, Vec<Arc<RenderImage>>) {
-        if let Some(slot) = self.slots.get_mut(key) {
-            let bytes = image.as_ref().map_or(0, |i| {
-                let size = i.size(0);
-                size.width.0.max(0) as usize * size.height.0.max(0) as usize * BGRA_BYTES
-            });
-            slot.bytes = bytes;
-            slot.state = match image {
-                Some(i) => CoverState::Ready(i),
-                None => CoverState::Missing,
-            };
-            self.bytes += bytes;
-        }
-        (self.view.clone(), self.evict())
-    }
-
-    /// Drops the least recently shown covers until the cache fits its
-    /// budget (never one shown this frame); returns them for the atlas.
-    fn evict(&mut self) -> Vec<Arc<RenderImage>> {
-        let mut out = Vec::new();
-        while self.bytes > COVER_BUDGET_BYTES {
-            let oldest = self.slots.iter().filter(|(_, s)| s.used < self.tick && matches!(s.state, CoverState::Ready(_))).min_by_key(|(_, s)| s.used).map(|(k, _)| k.clone());
-            let Some(key) = oldest else { break };
-            if let Some(slot) = self.slots.remove(&key) {
-                self.bytes = self.bytes.saturating_sub(slot.bytes);
-                if let CoverState::Ready(image) = slot.state {
-                    out.push(image);
-                }
-            }
-        }
-        out
-    }
-}
-
-thread_local! {
-    static COVERS: RefCell<Covers> = RefCell::default();
-    /// Third-party artwork files found (or not) in plugin folders: checked
-    /// once per page visit rather than with a `stat` per card per frame.
-    static ART_FILES: RefCell<HashMap<PathBuf, bool>> = RefCell::default();
-}
-
-/// Starts a frame of cover drawing (the store page and the product page
-/// call it before laying out covers).
-pub(super) fn covers_begin(view: WeakEntity<StudioView>) {
-    COVERS.with(|c| {
-        let mut c = c.borrow_mut();
-        c.tick += 1;
-        c.view = Some(view);
-    });
-}
-
-/// Leaving the plugin pages: every decoded cover leaves the cache and the
-/// atlas (call it outside window updates), with the cache's spare capacity.
-/// A decode still running finds its slot gone and drops its picture; the
-/// next visit decodes what it shows again.
-pub(super) fn covers_release(cx: &mut App) {
-    for image in take_covers() {
-        cx.drop_image(image, None);
-    }
-}
-
-/// Empties the cover cache, handing over its decoded covers.
-fn take_covers() -> impl Iterator<Item = Arc<RenderImage>> {
-    let covers = COVERS.with(|c| std::mem::take(&mut *c.borrow_mut()));
-    covers.slots.into_values().filter_map(|slot| match slot.state {
-        CoverState::Ready(image) => Some(image),
-        CoverState::Loading | CoverState::Missing => None,
-    })
-}
-
-/// A plugin's cover, when it has one.
-pub(super) fn art_of(m: &PluginManifest) -> Option<Art> {
-    match &m.origin {
-        PluginOrigin::Builtin => mandara_ui::plugin_art::has_art(&m.id).then(|| Art::Builtin(m.id.clone())),
-        PluginOrigin::ThirdParty { path } => third_party_art(path, PLUGIN_COVER_FILE).map(Art::File),
-    }
-}
-
-fn cover_key(art: Art, w: f32, h: f32, scale: f32, detail: Detail) -> CoverKey {
-    // Snapped too, so a box whose height rounds differently reuses the decode.
-    let ratio = (h / w.max(1.0) * RATIO_STEPS).round() / RATIO_STEPS;
-    let dw = match detail {
-        Detail::Sharp => ((w * scale) / COVER_BUCKET_PX).ceil().max(1.0) * COVER_BUCKET_PX,
-        Detail::Ambient => AMBIENT_PX,
-    };
-    CoverKey { art, w: dw as u32, h: (dw * ratio).round().max(1.0) as u32 }
-}
-
-/// Draws `art` filling a `w × h` box: decoded at the drawn size the first
-/// time the box is on screen, `fallback` until then (or without art).
-pub(super) fn art_box(art: Option<Art>, w: f32, h: f32, scale: f32, detail: Detail, fallback: AnyElement) -> AnyElement {
-    let Some(art) = art else { return fallback };
-    let key = cover_key(art, w, h, scale, detail);
-    let ready = COVERS.with(|c| match c.borrow().slots.get(&key) {
-        Some(CoverSlot { state: CoverState::Ready(image), .. }) => Some(image.clone()),
-        _ => None,
-    });
-    let content = match ready {
-        Some(image) => img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Cover).into_any_element(),
-        None => fallback,
-    };
-    div()
-        .relative()
-        .w(px(w))
-        .h(px(h))
-        .flex_none()
-        .overflow_hidden()
-        .child(content)
-        .child(canvas(move |bounds, window, cx| want_cover(key, bounds, window, cx), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
-        .into_any_element()
-}
-
-/// Called while a cover box is laid out: starts its decode once it is
-/// actually inside the visible area.
-fn want_cover(key: CoverKey, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-    if !bounds.intersects(&window.content_mask().bounds) {
-        return;
-    }
-    let fresh = COVERS.with(|c| {
-        let mut c = c.borrow_mut();
-        let tick = c.tick;
-        match c.slots.get_mut(&key) {
-            Some(slot) => {
-                slot.used = tick;
-                false
-            }
-            None => {
-                c.slots.insert(key.clone(), CoverSlot { state: CoverState::Loading, used: tick, bytes: 0 });
-                true
-            }
-        }
-    });
-    if !fresh {
-        return;
-    }
-    let job = key.clone();
-    let task = cx.background_executor().spawn(async move {
-        match &job.art {
-            Art::Builtin(id) => mandara_ui::plugin_art::cover_thumb(id, job.w, job.h),
-            Art::File(path) => mandara_ui::plugin_art::file_thumb(path, job.w, job.h),
-        }
-    });
-    cx.spawn(async move |cx| {
-        let image = task.await;
-        let (view, evicted) = COVERS.with(|c| c.borrow_mut().landed(&key, image));
-        cx.update(|cx| {
-            for image in evicted {
-                cx.drop_image(image, None);
-            }
-            if let Some(view) = view {
-                let _ = view.update(cx, |_, cx| cx.notify());
-            }
-        });
-    })
-    .detach();
-}
-
-/// A third-party plugin's own artwork file.
-pub(crate) const PLUGIN_ICON_FILE: &str = "icon.png";
-/// A third-party plugin's own cover file.
-pub(crate) const PLUGIN_COVER_FILE: &str = "cover.png";
-
-/// Forgets which plugin artwork files exist (on page navigation).
-pub(crate) fn plugin_art_cache_clear() {
-    ART_FILES.with(|files| files.borrow_mut().clear());
-}
-
-/// `dir/file` when that artwork file exists.
-pub(crate) fn third_party_art(dir: &std::path::Path, file: &str) -> Option<PathBuf> {
-    let path = dir.join(file);
-    let exists = ART_FILES.with(|files| *files.borrow_mut().entry(path.clone()).or_insert_with(|| path.is_file()));
-    exists.then_some(path)
-}
+const PLUGIN_TILE_GLYPH: f32 = 0.50;
+/// Dux tile finish: gradient angle and the top/bottom lightness shifts.
+const DUX_TILE_GRADIENT_DEG: f32 = 180.0;
+const DUX_TILE_TOP_LIGHTEN: f32 = 0.04;
+const DUX_TILE_BOTTOM_LIGHTEN: f32 = -0.06;
 
 /// Choose a bundled fallback symbol when a store tile has no dedicated artwork.
 pub(crate) fn plugin_icon(id: &str) -> &'static str {
@@ -463,103 +235,67 @@ pub(crate) fn plugin_icon(id: &str) -> &'static str {
         "breaks" => "eye",
         "presentation" => "monitor",
         "reddit" => "messages",
+        "brightness" => "sun",
+        "translator" => "translate",
+        "feeds" => "rss",
+        "launcher" => "search",
+        "fetch" => "image",
+        "moon-phase" => "moon",
+        "sound-themes" => "volume-high",
+        "desktop-clocks" => "clock",
+        "desktop-now-playing" => "music",
+        "desktop-calendar" => "calendar",
+        "desktop-weather" => "cloud-sun",
+        "desktop-world-clock" => "globe",
+        "desktop-countdown" => "hourglass",
+        "desktop-identity" => "user",
+        "desktop-info" => "info",
+        "opencode-go" => "terminal",
+        "home-assistant" => "home",
+        "phone-connect" => "phone",
+        "radio" => "waves",
+        "privacy-center" => "shield",
+        "window-switcher" => "window",
+        "profiles" => "user",
+        "performance" => "gauge",
+        "maintenance" => "sliders",
+        "typography" => "note",
+        "motion" => "refresh",
+        "date-time" => "calendar",
+        "shortcuts" => "keyboard",
+        "bubble" => "message",
+        "keystroke" => "keyboard",
+        "osd" => "monitor",
+        "displays" => "monitor",
+        "input-devices" => "keyboard",
+        "default-apps" => "grid",
+        "automations" => "bolt",
+        "users" => "user",
         _ => "grid",
     }
 }
 
-/// A plugin's artwork tile: the built-in's color icon (the 256 px variant
-/// when `side` × `scale` needs it), a third-party plugin's own `icon.png`,
-/// or a tinted symbol.
-pub(crate) fn plugin_tile(m: &PluginManifest, side: f32, enabled: bool, scale: f32, p: &MandaraPalette) -> AnyElement {
+/// A plugin's Dux icon tile, painted natively from the current palette:
+/// a squircle in the primary container with the plugin's M3E glyph on top.
+/// No bitmap or plugin folder icon is loaded.
+pub(crate) fn plugin_tile(m: &PluginManifest, side: f32, enabled: bool, _scale: f32, p: &MandaraPalette) -> AnyElement {
     let radius = side * PLUGIN_TILE_RADIUS;
-    let art: Option<ImageSource> = match &m.origin {
-        PluginOrigin::Builtin => mandara_ui::plugin_art::icon(&m.id, side * scale / mandara_ui::plugin_art::ICON_PX).map(ImageSource::from),
-        PluginOrigin::ThirdParty { path } => third_party_art(path, PLUGIN_ICON_FILE).map(ImageSource::from),
-    };
-    match art {
-        Some(src) => img(src).size(px(side)).flex_none().rounded(px(radius)).when(!enabled, |el| el.opacity(ALPHA_45)).into_any_element(),
-        None => div()
-            .size(px(side))
-            .flex_none()
-            .rounded(px(radius))
-            .row()
-            .items_center()
-            .justify_center()
-            .bg(if enabled { p.primary.with_alpha(ALPHA_14).hsla() } else { p.surface_container_high.hsla() })
-            .child(icon(plugin_icon(&m.id), side * PLUGIN_TILE_GLYPH, if enabled { p.primary } else { p.on_surface_variant }))
-            .into_any_element(),
-    }
-}
-
-/// A cover stand-in: a flat OKLCH tint around `tone` with a glyph.
-pub(super) fn cover_placeholder(glyph: &'static str, tone: Color, w: f32, h: f32, p: &MandaraPalette) -> AnyElement {
+    let tile = if enabled { p.primary_container } else { p.surface_container_high };
+    let top = tile.lighten(DUX_TILE_TOP_LIGHTEN);
+    let bottom = tile.lighten(DUX_TILE_BOTTOM_LIGHTEN);
     div()
-        .relative()
-        .w(px(w))
-        .h(px(h))
+        .size(px(side))
         .flex_none()
-        .overflow_hidden()
-        .bg(tone.with_alpha(ALPHA_55).hsla())
+        .rounded(px(radius))
         .row()
         .items_center()
         .justify_center()
-        .child(mandara_core::grain_overlay())
-        .child(icon(glyph, h * COVER_GLYPH, p.on_primary.with_alpha(ALPHA_90)))
+        .bg(mandara_core::oklab_gradient(DUX_TILE_GRADIENT_DEG, top, bottom))
+        .shadow(mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow))
+        .when(!enabled, |el| el.opacity(ALPHA_45))
+        .child(icon(plugin_icon(&m.id), side * PLUGIN_TILE_GLYPH, if enabled { p.primary } else { p.on_surface_variant }))
         .into_any_element()
 }
-
-/// A built-in's cover when it has no art: in the style of the drawn
-/// covers — a flat glass tint in a hue of its own, its name in the corner
-/// and its symbol on a lit tile.
-pub(super) fn plugin_placeholder(m: &PluginManifest, w: f32, h: f32, p: &MandaraPalette) -> AnyElement {
-    let hue = m.id.bytes().fold(0u32, |acc, b| acc.wrapping_mul(HASH_MULTIPLIER).wrapping_add(u32::from(b))) % FULL_TURN_DEG;
-    let tone = p.primary.rotate_hue(hue as f32);
-    let tile = (h * PLACEHOLDER_TILE_SHARE).floor();
-    // Label and glyph take whichever of the theme's ink and paper reads best.
-    let label = tone.with_lightness((PLACEHOLDER_DARK_L + PLACEHOLDER_LIGHT_L) / 2.0).best_on(p.on_surface, p.surface_base);
-    let glyph = tone.with_lightness((PLACEHOLDER_TILE_TOP_L + PLACEHOLDER_TILE_BOTTOM_L) / 2.0).best_on(p.on_surface, p.surface_base);
-    div()
-        .relative()
-        .w(px(w))
-        .h(px(h))
-        .flex_none()
-        .overflow_hidden()
-        .bg(tone.with_lightness(PLACEHOLDER_DARK_L).hsla())
-        .row()
-        .items_center()
-        .justify_center()
-        .child(mandara_core::grain_overlay())
-        .child(div().absolute().top(px(h * PLACEHOLDER_INSET_SHARE)).inset_start(px(h * PLACEHOLDER_INSET_SHARE)).text_size(px(TEXT_14_PX)).font_weight(FontWeight::MEDIUM).text_color(label.with_alpha(ALPHA_90).hsla()).child(m.display_name()))
-        .child(
-            div()
-                .size(px(tile))
-                .rounded(px(tile * PLUGIN_TILE_RADIUS))
-                .row()
-                .items_center()
-                .justify_center()
-                .bg(tone.with_lightness(PLACEHOLDER_TILE_TOP_L).hsla())
-                .shadow({
-                    let mut s = mandara_core::glass_rim(p.specular_rim_light, p.specular_rim_shadow);
-                    s.push(gpui::BoxShadow { color: gpui::black().opacity(ALPHA_30), offset: gpui::point(px(0.0), px(tile * PLACEHOLDER_SHADOW_SHARE)), blur_radius: px(tile * PLACEHOLDER_SHADOW_SHARE * 2.0), spread_radius: px(0.0), inset: false });
-                    s
-                })
-                .child(icon(plugin_icon(&m.id), tile * PLUGIN_TILE_GLYPH, glyph)),
-        )
-        .into_any_element()
-}
-
-/// Placeholder covers: the tile's share of the height, the label inset,
-/// OKLCH lightness of the backdrop and tile stops, and the tile's shadow.
-const PLACEHOLDER_TILE_SHARE: f32 = 0.42;
-const PLACEHOLDER_INSET_SHARE: f32 = 0.11;
-const PLACEHOLDER_DARK_L: f32 = 0.3;
-const PLACEHOLDER_LIGHT_L: f32 = 0.5;
-const PLACEHOLDER_TILE_TOP_L: f32 = 0.72;
-const PLACEHOLDER_TILE_BOTTOM_L: f32 = 0.52;
-const PLACEHOLDER_SHADOW_SHARE: f32 = 0.08;
-/// A plugin id hashed to a placeholder hue.
-const HASH_MULTIPLIER: u32 = 31;
-const FULL_TURN_DEG: u32 = 360;
 
 /// The 1px specular rim drawn above a card's art (insets paint under
 /// children, so the rim gets its own top layer).
@@ -867,7 +603,6 @@ pub(super) fn matches(m: &PluginManifest, terms: &[String]) -> bool {
 impl StudioView {
     /// The Plugins page: store navigation + search, then the current place.
     pub(super) fn store_page(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        covers_begin(cx.entity().downgrade());
         self.updates_prime(cx);
         if self.store.visibility.is_none() {
             // Back on screen: render again (which restarts the hero's
@@ -1162,17 +897,17 @@ impl StudioView {
             .into_any_element()
     }
 
-    /// A store card: cover art, icon tile with name and category, a
-    /// two-line pitch, maker badge, state and the Get / On button. A click
-    /// opens the product page.
+    /// A store card: a small native preview stage, the Dux icon tile with
+    /// name and category, a two-line pitch, maker badge, state and the
+    /// Get / On button. A click opens the product page.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn store_card(&mut self, scope: &str, enabled: bool, m: &PluginManifest, card_w: f32, cfg: &ShellConfig, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         if let Some(listing) = self.marketplace_listing(m) {
             return self.listing_card(scope, &listing, card_w, p, cx);
         }
         let scale = self.modal.scale;
-        let cover_h = (card_w * STORE_COVER_ASPECT).floor();
-        let cover = art_box(art_of(m), card_w, cover_h, scale, Detail::Sharp, plugin_placeholder(m, card_w, cover_h, p));
+        let mockup_w = (card_w - 2.0 * CARD_MOCKUP_PAD_PX).max(0.0);
+        let mockup = plugin_mockup(m, mockup_w, CARD_MOCKUP_H_PX, SHAPE_LG_PX, scale, p);
         let (badge_text, badge_color) = origin_badge(m, p);
         let removed = m.origin == PluginOrigin::Builtin && cfg.plugins.is_removed(&m.id);
         let state = if removed {
@@ -1196,11 +931,13 @@ impl StudioView {
             .active(|s| s.rounded(px(SHAPE_LG_PX)))
             .row()
             .flex_col()
-            .child(cover)
+            .child(div().p(px(CARD_MOCKUP_PAD_PX)).child(mockup))
             .child(
                 div()
                     .flex_1()
-                    .p(px(CARD_PAD_PX))
+                    .px(px(CARD_PAD_PX))
+                    .pt(px(SPACE_4_PX))
+                    .pb(px(CARD_PAD_PX))
                     .row()
                     .flex_col()
                     .gap(px(SPACE_8_PX))
@@ -1225,7 +962,7 @@ impl StudioView {
                     .child(div().flex_1())
                     .child(
                         div()
-                            .pt(px(SPACE_8_PX))
+                            .pt(px(SPACE_4_PX))
                             .row()
                             .flex_wrap()
                             .items_center()
@@ -1323,12 +1060,12 @@ impl StudioView {
         div().row().flex_col().gap(px(SPACE_16_PX)).child(shelf_head(title.into(), line.into(), None, p)).child(body).children(community.map(|c| div().row().child(c))).into_any_element()
     }
 
-    /// The featured hero: the plugin's cover across the whole width, its
-    /// name and pitch over a soft scrim, Get / On and Details, page dots.
-    /// Rotates while Discover is on screen (paused under the pointer).
+    /// The featured hero: one tonal M3E card with a Dux icon tile, name,
+    /// pitch, Get / On and Details on the reading side and a native mini
+    /// preview on the end side, plus page controls. Rotates while Discover
+    /// is on screen (paused under the pointer).
     fn discover_hero(&mut self, featured: &[(bool, PluginManifest)], cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let count = featured.len();
-        let rtl = mandara_i18n::language().is_rtl();
         let scale = self.modal.scale;
         {
             let h = &mut self.store.hero;
@@ -1347,71 +1084,33 @@ impl StudioView {
         let (index, prev, fade) = (self.store.hero.index, self.store.hero.prev.filter(|i| *i < count), self.store.hero.fade.value().clamp(0.0, 1.0));
         let w = self.page.column_w;
         let h = (w * HERO_ASPECT).clamp(HERO_MIN_H_PX, HERO_MAX_H_PX);
-        // The whole cover, framed on the end side (covers carry their own
-        // lettering, so they are never cropped), over a blurred copy of it.
-        let frame_h = h - HERO_PAD_PX * 2.0;
-        let frame_w = (frame_h / STORE_COVER_ASPECT).floor();
-        let framed = w - frame_w - HERO_PAD_PX >= HERO_TEXT_MIN_W_PX;
-        let text_w = if framed { w - frame_w - HERO_PAD_PX } else { w };
-        let backdrop = |m: &PluginManifest| art_box(art_of(m), w, h, scale, Detail::Ambient, plugin_placeholder(m, w, h, p));
-        let cover = |m: &PluginManifest| art_box(art_of(m), frame_w, frame_h, scale, Detail::Sharp, plugin_placeholder(m, frame_w, frame_h, p));
+        let frame_h = h - 2.0 * HERO_PAD_PX;
+        let frame_w = (frame_h * HERO_FRAME_ASPECT).floor();
+        let framed = w - frame_w - 2.0 * HERO_PAD_PX - HERO_GAP_PX >= HERO_TEXT_MIN_W_PX;
         let (enabled, m) = featured[index].clone();
-        let layer = || div().absolute().top_0().left_0().size_full();
-        let mut art = layer();
-        let mut frame = div().relative().size_full();
-        if let Some(prev) = prev {
-            art = art.child(layer().child(backdrop(&featured[prev].1)));
-            frame = frame.child(layer().child(cover(&featured[prev].1)));
-        }
-        let top_alpha = if prev.is_some() { fade } else { 1.0 };
-        art = art.child(layer().opacity(top_alpha).child(backdrop(&m)));
-        frame = frame.child(layer().opacity(top_alpha).child(cover(&m)));
+        let get = self.get_button("hero", &m, enabled, ButtonSize::Large, cfg, p, cx);
+        let detail_id = m.id.clone();
+        let details = pill("store-hero-details", None, t("Details"), Tone::Glass, ButtonSize::Large, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&detail_id, ModalView::Detail, window, cx)));
+        let preview = |m: &PluginManifest| plugin_mockup(m, frame_w, frame_h, HERO_FRAME_RADIUS_PX, scale, p);
         let frame = framed.then(|| {
+            let mut layers = div().relative().size_full();
+            if let Some(prev) = prev {
+                layers = layers.child(div().absolute().top_0().left_0().size_full().child(preview(&featured[prev].1)));
+            }
+            let top_alpha = if prev.is_some() { fade } else { 1.0 };
+            layers = layers.child(div().absolute().top_0().left_0().size_full().opacity(top_alpha).child(preview(&m)));
             div()
-                .absolute()
-                .top(px(HERO_PAD_PX))
-                .inset_end(px(HERO_PAD_PX))
+                .flex_none()
                 .w(px(frame_w))
                 .h(px(frame_h))
                 .rounded(px(HERO_FRAME_RADIUS_PX))
                 .overflow_hidden()
                 .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(ALPHA_35), offset: gpui::point(px(0.0), px(HERO_FRAME_SHADOW_Y_PX)), blur_radius: px(HERO_FRAME_SHADOW_BLUR_PX), spread_radius: px(0.0), inset: false }])
-                .child(frame)
+                .child(layers)
                 .child(rim_overlay(HERO_FRAME_RADIUS_PX, p))
+                .into_any_element()
         });
-        let scrim = layer().bg(mandara_core::oklab_gradient(
-            if rtl { GRADIENT_END_TO_START_DEG } else { GRADIENT_START_TO_END_DEG },
-            p.surface_dim.with_alpha(HERO_SCRIM_ALPHA),
-            p.surface_dim.with_alpha(HERO_SCRIM_END_ALPHA),
-        ));
-        let get = self.get_button("hero", &m, enabled, ButtonSize::Large, cfg, p, cx);
-        let detail_id = m.id.clone();
-        let details = pill("store-hero-details", None, t("Details"), Tone::Glass, ButtonSize::Large, p).on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.open_plugin(&detail_id, ModalView::Detail, window, cx)));
-        let text = div()
-            .absolute()
-            .top_0()
-            .bottom_0()
-            .inset_start(px(0.0))
-            .w(px(text_w))
-            .p(px(HERO_PAD_PX))
-            .pb(px(HERO_PAD_PX + DIM_32_PX))
-            .row()
-            .flex_col()
-            .justify_center()
-            .gap(px(SPACE_12_PX))
-            .opacity(if prev.is_some() { fade } else { 1.0 })
-            .child(
-                div()
-                    .row()
-                    .items_center()
-                    .gap(px(SPACE_8_PX))
-                    .child(super::expressive::badge(t("Featured"), p.primary_container, p.primary))
-                    .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface_variant.hsla()).child(tr(plugin_modal::category(&m)))),
-            )
-            .child(div().font_family(mandara_ui::fonts::fonts(cx).display.clone()).text_size(px(HERO_TITLE_PX)).font_weight(FontWeight::SEMIBOLD).text_color(p.on_surface.hsla()).line_height(px(HERO_TITLE_PX * HERO_TITLE_LEADING)).line_clamp(2).child(m.display_name()))
-            .child(div().text_size(px(TEXT_14_PX)).line_height(px(LEADING_21_PX)).text_color(p.on_surface.with_alpha(ALPHA_86).hsla()).line_clamp(HERO_PITCH_LINES).text_ellipsis().child(mandara_ui::bidi::paragraph(m.display_description())))
-            .child(div().pt(px(SPACE_6_PX)).row().items_center().gap(px(SPACE_10_PX)).child(get).child(details));
-        // Page dots and arrows under the text, on one tonal control bar.
+        // Page dots and arrows live under the copy, on one tonal control bar.
         let dots = (0..count).map(|i| {
             let active = i == index;
             div()
@@ -1455,9 +1154,8 @@ impl StudioView {
             .font_features(mandara_ui::fonts::tabular_nums())
             .child(mandara_ui::bidi::ltr_isolate(&format!("{} / {}", index + 1, count)));
         let controls = div()
-            .absolute()
-            .bottom(px(SPACE_18_PX))
-            .inset_start(px(HERO_PAD_PX))
+            .flex_none()
+            .self_start()
             .px(px(SPACE_6_PX))
             .py(px(SPACE_3_PX))
             .rounded_full()
@@ -1470,6 +1168,68 @@ impl StudioView {
             .child(div().row().items_center().gap(px(SPACE_6_PX)).children(dots))
             .child(arrow("store-hero-next", mandara_ui::bidi::dir_icon("chevron-right")).on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.hero_go((index + 1) % count, cx))))
             .child(counter);
+        let text_alpha = if prev.is_some() { fade } else { 1.0 };
+        let fonts = mandara_ui::fonts::fonts(cx);
+        let text = div()
+            .flex_1()
+            .min_w(px(0.0))
+            .row()
+            .flex_col()
+            .justify_center()
+            .gap(px(SPACE_10_PX))
+            .child(
+                div()
+                    .opacity(text_alpha)
+                    .row()
+                    .flex_col()
+                    .gap(px(SPACE_8_PX))
+                    .child(
+                        div()
+                            .row()
+                            .items_center()
+                            .gap(px(SPACE_12_PX))
+                            .child(plugin_tile(&m, HERO_TILE_PX, true, scale, p))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .row()
+                                    .flex_col()
+                                    .gap(px(SPACE_4_PX))
+                                    .child(
+                                        div()
+                                            .row()
+                                            .items_center()
+                                            .gap(px(SPACE_8_PX))
+                                            .child(super::expressive::badge(t("Featured"), p.primary, p.on_primary))
+                                            .child(div().text_size(px(TEXT_12_PX)).font_weight(FontWeight::MEDIUM).text_color(p.on_surface.with_alpha(ALPHA_75).hsla()).child(tr(plugin_modal::category(&m)))),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_family(fonts.display.clone())
+                                            .text_size(px(HERO_TITLE_PX))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(p.on_surface.hsla())
+                                            .line_height(px(HERO_TITLE_PX * HERO_TITLE_LEADING))
+                                            .line_clamp(2)
+                                            .child(m.display_name()),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(TEXT_13_5_PX))
+                            .line_height(px(LEADING_19_PX))
+                            .text_color(p.on_surface.with_alpha(ALPHA_80).hsla())
+                            .line_clamp(HERO_PITCH_LINES)
+                            .text_ellipsis()
+                            .child(mandara_ui::bidi::paragraph(m.display_description())),
+                    )
+                    .child(div().pt(px(SPACE_3_PX)).row().items_center().gap(px(SPACE_10_PX)).child(get).child(details)),
+            )
+            .when(count > 1, |el| el.child(controls));
+        let big = h * HERO_BIG_SHAPE_SHARE;
+        let small = h * HERO_SMALL_SHAPE_SHARE;
         div()
             .id("store-hero")
             .relative()
@@ -1477,14 +1237,22 @@ impl StudioView {
             .h(px(h))
             .rounded(px(HERO_RADIUS_PX))
             .overflow_hidden()
-            .bg(p.surface_container.hsla())
+            .bg(p.primary_container.hsla())
             .on_hover(cx.listener(|this, hovered: &bool, _, _| this.store.hero.hovered = *hovered))
-            .child(art)
-            .child(scrim)
+            .child(
+                shape_box(Shape::Flower, big, p.primary.with_alpha(ALPHA_12))
+                    .absolute()
+                    .top(px(-h * 0.22))
+                    .inset_end(px(-big * 0.24)),
+            )
+            .child(
+                shape_box(Shape::Cookie, small, p.tertiary.with_alpha(ALPHA_25))
+                    .absolute()
+                    .bottom(px(-small * 0.30))
+                    .inset_start(px(-small * 0.18)),
+            )
             .child(mandara_core::grain_overlay())
-            .children(frame)
-            .child(text)
-            .when(count > 1, |el| el.child(controls))
+            .child(div().relative().size_full().p(px(HERO_PAD_PX)).row().items_center().gap(px(HERO_GAP_PX)).child(text).children(frame))
             .child(rim_overlay(HERO_RADIUS_PX, p))
             .into_any_element()
     }
@@ -1594,7 +1362,7 @@ impl StudioView {
     pub(super) fn mandara_suggestions(&mut self, p: &MandaraPalette, cx: &mut Context<Self>) -> AnyElement {
         let cfg = mandara_ui::state::config(cx).read(cx).snapshot();
         let mut bundled: Vec<(bool, PluginManifest)> = listed(&cfg, cx).into_iter().filter(|(_, m)| m.origin == PluginOrigin::Builtin && !cfg.plugins.is_removed(&m.id)).collect();
-        bundled.sort_by_key(|(on, m)| (*on, art_of(m).is_none()));
+        bundled.sort_by_key(|(on, _)| *on);
         let fit = grid::fit(self.page.column_w, STORE_CARD_GRID);
         let cards: Vec<AnyElement> = bundled.iter().take(fit.cols).map(|(on, m)| self.store_card("suggest", *on, m, fit.card_w, &cfg, p, cx)).collect();
         let more = see_all("store-see-discover", None, p).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.store_tab(PluginsTab::Discover, cx)));
@@ -2181,9 +1949,6 @@ pub(super) fn quiet_hint(glyph: &'static str, text: impl Into<SharedString>, p: 
         .into_any_element()
 }
 
-/// Line height of the hero title, per unit of its size.
-const HERO_TITLE_LEADING: f32 = 1.15;
-
 /// Why a built-in plugin shows a chip in place of its switch and Get
 /// button, the same on every card and its detail page.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -2218,35 +1983,6 @@ impl Locked {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn cover_image(side: u32) -> Arc<RenderImage> {
-        Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(image::RgbaImage::new(side, side))]))
-    }
-
-    /// Leaving the plugin pages empties the cover cache; a decode that lands
-    /// afterwards is dropped instead of refilling it.
-    #[test]
-    fn released_covers_stay_released() {
-        let key = |id: &str| CoverKey { art: Art::Builtin(id.into()), w: 64, h: 36 };
-        COVERS.with(|c| {
-            let mut c = c.borrow_mut();
-            c.slots.insert(key("shown"), CoverSlot { state: CoverState::Loading, used: 0, bytes: 0 });
-            c.slots.insert(key("pending"), CoverSlot { state: CoverState::Loading, used: 0, bytes: 0 });
-        });
-        let (_, evicted) = COVERS.with(|c| c.borrow_mut().landed(&key("shown"), Some(cover_image(4))));
-        assert!(evicted.is_empty());
-        assert_eq!(COVERS.with(|c| c.borrow().bytes), 4 * 4 * BGRA_BYTES);
-
-        let released: Vec<_> = take_covers().collect();
-        assert_eq!(released.len(), 1, "the decoded cover goes to the atlas release");
-        COVERS.with(|c| {
-            let c = c.borrow();
-            assert!(c.slots.is_empty() && c.slots.capacity() == 0 && c.bytes == 0);
-        });
-        let (view, evicted) = COVERS.with(|c| c.borrow_mut().landed(&key("pending"), Some(cover_image(4))));
-        assert!(view.is_none() && evicted.is_empty());
-        assert!(COVERS.with(|c| c.borrow().slots.is_empty()), "a late decode doesn't refill the cache");
-    }
 
     #[test]
     fn every_category_lands_on_a_shelf() {
@@ -2289,7 +2025,7 @@ mod tests {
     }
 
     #[test]
-    fn featured_plugins_have_cover_art() {
+    fn featured_plugins_have_dux_icons() {
         for id in FEATURED {
             assert!(mandara_ui::plugin_art::has_art(id), "{id}");
             assert!(PLUGIN_CATEGORIES.iter().any(|(_, ids)| ids.contains(id)), "{id}");
@@ -2302,16 +2038,6 @@ mod tests {
         assert!(matches(&m, &terms("weath BAR")));
         assert!(matches(&m, &terms("")));
         assert!(!matches(&m, &terms("weather music")));
-    }
-
-    #[test]
-    fn cover_keys_snap_to_buckets() {
-        let a = cover_key(Art::Builtin("media".into()), 230.0, 129.0, 1.5, Detail::Sharp);
-        let b = cover_key(Art::Builtin("media".into()), 236.0, 133.0, 1.5, Detail::Sharp);
-        assert_eq!((a.w, a.w % COVER_BUCKET_PX as u32), (384, 0));
-        assert_eq!(a, b, "a few pixels of resize reuse the decode");
-        let ambient = cover_key(Art::Builtin("media".into()), 1000.0, 360.0, 2.0, Detail::Ambient);
-        assert_eq!(ambient.w, AMBIENT_PX as u32);
     }
 
     /// The Installed tab's cards follow Discover and the detail page: a

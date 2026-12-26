@@ -28,7 +28,7 @@ mod motion_page;
 mod nav;
 mod recorder_row;
 mod store_page;
-pub(crate) use store_page::{HIDDEN_PLUGINS, PLUGIN_CATEGORIES, plugin_art_cache_clear, plugin_icon, plugin_tile};
+pub(crate) use store_page::{HIDDEN_PLUGINS, PLUGIN_CATEGORIES, plugin_icon, plugin_tile};
 mod about_links;
 mod anchor;
 mod about_page;
@@ -102,6 +102,7 @@ mod plugin_folder_grants;
 mod plugin_folders;
 mod market_catalog;
 pub mod plugin_modal;
+mod plugin_mockup;
 mod plugin_offer;
 pub mod plugins_local;
 pub(crate) mod power_page;
@@ -372,10 +373,8 @@ impl StudioView {
             }
             // The recorder's device and display lists are read afresh.
             self.recorder_row.new_visit();
-            plugin_art_cache_clear();
             let leaving = self.section;
             let modal = self.modal.showing();
-            let covers = leaving == Section::Plugins && !modal;
             let art = shows_plugin_art(leaving) && !shows_plugin_art(section) && !modal;
             // Deferred past this window update, so the pictures leave
             // Studio's own atlas too (an updating window is out of reach).
@@ -395,9 +394,6 @@ impl StudioView {
                     Section::Desktop => desktop_page::release(cx),
                     Section::Compositor => compositor_page::release(cx),
                     _ => {}
-                }
-                if covers {
-                    store_page::covers_release(cx);
                 }
                 if art {
                     mandara_ui::plugin_art::release(cx);
