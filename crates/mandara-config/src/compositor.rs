@@ -3461,7 +3461,8 @@ fn sway_binds_in(text: &str, vars: &mut Vec<(String, String)>, blocks: &mut Vec<
         let body = line.trim_end_matches('{').trim_end();
         let in_bind_block = blocks.last().is_some_and(|b| b.split_whitespace().next() == Some("bindsym")) && blocks.len() == 1;
         if opens_block {
-            let header = if body.split_whitespace().next() == Some("bindsym") { body } else { body.split_whitespace().next().unwrap_or_default() };
+            // A mode's name is kept for the files included in it.
+            let header = if matches!(body.split_whitespace().next(), Some("bindsym" | "mode")) { body } else { body.split_whitespace().next().unwrap_or_default() };
             *retained = retained.checked_add(header.len())
                 .and_then(|bytes| bytes.checked_add(std::mem::size_of::<String>()))
                 .filter(|bytes| *bytes <= crate::keybinds::MAX_TOTAL_BYTES)
@@ -3934,8 +3935,10 @@ fn seed_sway_config(path: &Path, system: &Path) -> Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     }
-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(path).with_context(|| format!("creating {}", path.display()))?;
-    std::io::Write::write_all(&mut file, text.as_bytes()).with_context(|| format!("writing {}", path.display()))
+    // Whole or not at all: a part of one would replace the system's config.
+    let lock = mandara_theme::templates::WriteLock::new(path)?;
+    crate::store::write_atomic_checked(&lock, None, text.as_bytes()).with_context(|| format!("creating {}", path.display()))?;
+    Ok(())
 }
 
 /// The comment above Mandara's include line (`#` dialects).
@@ -5476,6 +5479,7 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
         let user = dir.path().join("sway/config");
         seed_sway_config(&user, &system).unwrap();
         assert!(seed_sway_config(&user, &system).is_err(), "an existing config is never overwritten");
+        assert_eq!(std::fs::read_dir(user.parent().unwrap()).unwrap().flatten().filter(|entry| entry.file_name().to_string_lossy().ends_with(".tmp")).count(), 0);
         assert!(install_include_at(Target::Sway, &user).unwrap());
         let text = std::fs::read_to_string(&user).unwrap();
         assert!(text.starts_with("set $mod Mod4\ninclude /etc/sway/config.d/*\n"), "{text}");

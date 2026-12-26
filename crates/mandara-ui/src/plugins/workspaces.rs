@@ -1193,8 +1193,10 @@ pub fn register(r: &mut PluginRegistry) {
                     .child(icon(glyph, SMALL_ICON_PX * (LAYOUT_GLYPH_MIN + (1.0 - LAYOUT_GLYPH_MIN) * pop), palette.on_surface_variant))
                     .child(name);
                 let layout_pill = if switches {
-                    layout_pill.cursor_pointer().on_click(|_, _, cx| {
-                        let _ = dispatch(cx, |b| b.cycle_layout(""));
+                    // Of the display this bar is on, focused or not.
+                    let monitor = monitor.clone();
+                    layout_pill.cursor_pointer().on_click(move |_, _, cx| {
+                        let _ = dispatch(cx, |b| b.cycle_layout(&monitor));
                     })
                 } else {
                     layout_pill
