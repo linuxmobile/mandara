@@ -156,9 +156,12 @@ glow. The stacked digits and classic faces round their numerals' corners by
 how much you set in Studio (**Rounded numerals**); a font without a roundness
 axis keeps its square corners.
 
-Beyond clocks, you can place the weather as a two-pane card (the temperature
-and its icon in one pane, the place, condition, humidity and wind in the
-other), a world clock listing your cities with their times, a countdown built
+Beyond clocks, you can place the weather in 44 Material 3 Expressive styles:
+the two-pane hero card, clock bar, vertical forecast tower, weekly and hourly
+forecasts, weekly calendar strip, air quality and UV gauges, sunrise and
+sunset cards, moonphase, wind compass, thermometer, pressure, rain and bento
+grids. Each scales with its size setting and fits long text. A world clock
+lists your cities with their times, a countdown built
 from tiles (minutes left today, days to the weekend, the month, the year, or
 your date), a painted month calendar or week strip with your events, the
 player card (cover and transport while music plays), system stats as separate

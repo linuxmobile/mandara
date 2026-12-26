@@ -92,6 +92,8 @@
 5K
 5h
 6 digits
+8-Leaf Clover Air Quality
+8-Leaf Clover UV Index
 8K
 8–63 characters; default: the saved or a generated one
 90°
@@ -306,6 +308,7 @@ AM
 API key
 APP
 APPS
+AQI
 AUR helper
 AUR packages
 AUR packages are for Arch Linux
@@ -491,6 +494,8 @@ Afternoon
 Agenda events
 Agenda length
 Agent worker activity and installed model files
+Air Quality Bars
+Air quality
 Airy
 Album art and transport in a pill at the dock's end while music plays
 Album ring
@@ -1593,6 +1598,7 @@ Compositor window animations
 Computed shortcuts must be edited in their source configuration.
 Concave curve where the edge frame or the notch meets the screen, panels and the sidebar
 Conditional access; the native rule decides at app startup.
+Conditions Bento
 Config
 Config doctor
 Config doctor: check the compositor's config with its own checker; problems with file, line, explanation and fixes
@@ -1906,6 +1912,7 @@ DDC/CI
 DIMM {n}
 DNS
 DNS servers, e.g. 1.1.1.1, 9.9.9.9 (empty = automatic)
+Daily Range Strip
 Daily limits per app
 Daily reminder
 Daily screen time reached
@@ -2254,6 +2261,7 @@ Dux icons
 Dwell time
 Dwindle
 Dynamic island
+E
 E-mail
 Each app runs in app-mandara-<app>.scope: tracked resources, survives shell restarts
 Each character pops in as a random shape then morphs into a dot, stays a shape, or uses plain dots
@@ -2524,6 +2532,7 @@ Extra distance from the top / bottom edge (centre: moves it down)
 Extra space between the bar and your windows (the bar keeps it free)
 Extra third-party app icons that extend the elementary set; no longer maintained
 Extracting…
+Extreme
 Eye breaks
 Eye breaks are off
 Facets
@@ -2559,6 +2568,8 @@ Feeds · History
 Feeds · Reading
 Feeds · Refreshing
 Feeds · Sidebar card
+Feels Like Tile
+Feels like
 Feels like {feels} · Humidity {humidity}
 Feels like {feels} · Humidity {humidity} · {sun} {time}
 Felucca drift
@@ -2655,6 +2666,7 @@ First display
 First event at {time}
 First frame only
 First match wins: when the same id is in several folders, the one higher in this list is used and the others are skipped.
+First quarter
 Fit
 Fit & effects
 Fits in
@@ -2822,6 +2834,7 @@ Force kill
 Force kill ×{count}
 Force tiled state
 Force-killed {count} × {name}
+Forecast Timeline
 Forest
 Forget
 Forget a saved network
@@ -2844,6 +2857,7 @@ Formats
 Formats, tonal ramp and WCAG contrast of a color
 Found
 Found by: {evidence}
+Four-Hour Strip
 Frame rate
 Frame rate limit
 Frame thickness
@@ -2895,6 +2909,10 @@ Full color
 Full history
 Full in {time}
 Full log
+Full moon
+Full moon in 1 day
+Full moon in {n} days
+Full moon today
 Full name
 Full name, e.g. Salma Adel
 Full snapshot id from backups list
@@ -3083,6 +3101,7 @@ Hard
 Hard disk
 Hardware (VA-API)
 Hardware decode uses the GPU when VA-API can; each frame is still painted on the CPU
+Hazardous
 Header
 Header bar
 Header position
@@ -3199,6 +3218,7 @@ Hottest core
 Hour
 Hour marks
 Hour numbers
+Hourly Curve
 Hours ahead or behind
 Hours between automatic checks
 Hours; 0 keeps them until you clear them
@@ -3309,6 +3329,7 @@ How wide each item is across the side bar
 How wide each side bar is
 How windows open, close, move and switch workspaces; written only to Mandara's drop-in, never to your own config
 Hue shift
+Humidity
 Hybrid
 Hyper
 Hyprland
@@ -3756,6 +3777,7 @@ Largest image
 Largest text
 Last 60 s
 Last 7 days
+Last quarter
 Last signed in on {date}
 Last update
 Last {count} lines
@@ -4252,7 +4274,18 @@ Matches every notification
 Matching icons
 Material
 Material 3: outlined toggles, filled fields, tinted choices
+Material Air Quality
 Material Design sounds, packaged for the desktop
+Material Sunrise
+Material Sunrise-Sunset
+Material Sunset
+Material UV Index
+Material Weather Bar
+Material Weather Card
+Material Weather Compact
+Material Weather Forecast 4 Days
+Material Weather Pill
+Material Weather Rounded
 Material You
 Material You seed colors extracted from an image (default: the wallpaper)
 Material You variant used for wallpaper themes
@@ -4358,6 +4391,7 @@ Models
 Models for copying text from screenshots. From Hugging Face, all Apache-2.0.
 Models loaded in memory with their VRAM share and unload time (JSON)
 Models run offline on your CPU. Closing the launcher, removing !, or 15 seconds without a new query releases the inference worker.
+Moderate
 Moderator
 Modern, melodic and airy, with a full set of device and battery cues
 Modes
@@ -4383,6 +4417,8 @@ Month
 Month and weekday names: auto follows the interface, or a locale such as en_GB, ar_EG, de_DE
 Monthly window
 Moon
+Moonphase
+Moonrise Card
 More
 More OpenType tags, comma-separated: frac, sups, subs, ordn, dlig, pnum, lnum… a leading - or a =0 turns one off
 More actions
@@ -4468,10 +4504,13 @@ Mute the recorded microphone
 Muted
 My command
 My recipe, new layout
+N
+NE
 NEXT LONG BREAK
 NSFW
 NSFW posts
 NVMe {n}
+NW
 Name
 Name (empty uses the address)
 Name (empty uses the feed's own)
@@ -4562,6 +4601,7 @@ New command
 New icons grow in, removed ones shrink out and the others slide over, also when you reorder them
 New keyring
 New layout (shuffle the seed)
+New moon
 New name
 New password
 New shelf
@@ -5717,6 +5757,8 @@ Press keys…
 Press play for your usual station
 Press play to listen
 Press, drag and release
+Pressure
+Pressure Card
 Preview
 Preview after download
 Preview generated file
@@ -5813,6 +5855,7 @@ Qaitbay Citadel
 Qt (qt5ct / qt6ct)
 Qt 5 / 6 (qt6ct, qt5ct)
 Quality
+Quatrefoil Night
 Queried once when the panel opens; must answer with the address as plain text
 Queued
 Queues a Mandara command, the same ones as mandara msg.
@@ -5854,6 +5897,7 @@ Radio · {shelf}
 Radius
 Rail
 Rain
+Rain Forecast
 Rain chance
 Rainbow
 Raindrop
@@ -6380,11 +6424,14 @@ Runs the commands you add when their events happen, each with a time limit
 Runs updates and the resource monitor; empty detects one
 Runtime
 Rust crate
+S
 SD card
+SE
 SKIPPED TODAY
 SSH agent
 STORAGE
 SVG, PNG, JPEG or WebP
+SW
 Safely remove
 Safely remove a drive: unmount and lock its volumes, then eject or power it off
 Same as items
@@ -7270,7 +7317,9 @@ Sun position
 Sun size
 Sunday
 Sunrise
+Sunrise Arc
 Sunset
+Sunset Arc
 Sunset to sunrise
 Sunset to sunrise at your location (Date, time & location, else the weather location), fixed times, or always while on
 Super
@@ -8297,6 +8346,8 @@ Trash item
 Tray
 Tray items (role, status, icons, menus)
 Treble boost
+Tri-Cell Ribbon
+Tri-Hour Square
 Tries before giving up on a station that dropped
 Trigger size
 Trim is unavailable for this filesystem or mount.
@@ -8423,6 +8474,8 @@ UPower is not running
 URL or path
 USB controller
 USB drive
+UV Dial
+UV index
 Ubuntu's classic sounds, with a drum-led login
 Ubuntu's default before Yaru
 Ultrawide
@@ -8453,6 +8506,8 @@ Unexpected weather data: {error}
 Unfocused
 Unfocused opacity
 Unfocused window opacity
+Unhealthy
+Unhealthy for sensitive groups
 Unify words
 Uninstall
 Uninstall an app with its own package manager (system packages ask polkit); leftovers go to the Trash only with --purge-data
@@ -8577,6 +8632,7 @@ Updated 1 package
 Updated to {version} with a binary patch: {sizes}
 Updated to {version} with the full download: {sizes}
 Updated {count} packages
+Updated {time}
 Updates
 Updates install as small binary patches against the version you have, checked byte for byte. If a patch can't be used, Mandara falls back to the full download automatically. Mandara's own plugins are built in and update with the shell.
 Updates: Studio → About → Update now
@@ -8691,11 +8747,14 @@ Version {version} isn't recommended: {reason}
 Version, updates and what's new
 Versions, compositor and your changed settings with personal values removed.
 Vertical
+Vertical Forecast Tower
 Vertical deck
 Vertical grid
 Vertical offset
 Vertical scroller
 Vertical tile
+Very high
+Very unhealthy
 Vesktop / Vencord
 Vesper
 Vibrant
@@ -8732,6 +8791,7 @@ Volume per station
 Volume step
 Volume up
 Volume, brightness and the other pop-up indicators
+W
 WASM plugins
 WHAT IT CHANGES
 WIDTHxHEIGHT in pixels (default 2560x1440)
@@ -8772,6 +8832,8 @@ Wallpapers from
 Wallpapers in plain searches
 Wallpapers prefix
 Wallpapers, generated art, online galleries and cursor themes
+Waning crescent
+Waning gibbous
 Warm
 Warm from
 Warm now
@@ -8792,10 +8854,22 @@ Wave at night, Lotus in daylight.
 Wave detail
 Waves
 Waviness
+Waxing crescent
+Waxing gibbous
 Weak
 Weather
 Weather & sky
+Weather Bento
+Weather Card 3
+Weather Clock Bar
+Weather Forecast 4 Days
+Weather Forecast 7 Days
+Weather Forecast Hourly
+Weather Forecast Weekly
+Weather Mosaic
+Weather Summary
 Weather always follows this location, even when it has its own
+Weather and Calendar
 Weather request failed: {error}
 Weather unavailable
 Weather, world clocks and more at a glance
@@ -8943,6 +9017,8 @@ Width of the screen frame's border
 Width when attached
 Wiggle
 Wind
+Wind Compass
+Wind Speed-Direction
 Wind ripples
 Wind speed
 Window
@@ -9197,6 +9273,7 @@ all (default: system sources), system, aur, flatpak or cargo
 all, pinned, a kind (code, color, …) or a collection id or name
 already recording
 also paste with Ctrl+V
+am
 an archive or folder path, or an https:// link
 an excluded app is focused
 an exported settings file
@@ -9405,6 +9482,8 @@ kdeglobals General font keys
 keep yours
 kernel {kernel}
 key=value pairs, or a TOML recipe
+km/h
+kn
 labwc has no standalone configuration checker. Theme colours use a private headless check.
 labwc has no window animations to set
 labwc keeps its settings in ~/.config/labwc. Mandara follows its workspaces, windows and outputs over Wayland protocols. Edit native bindings in Keyboard shortcuts → Compositor. To start Mandara with labwc, add “mandara &” to ~/.config/labwc/autostart.
@@ -9435,6 +9514,7 @@ look id (see look list)
 look to switch to (leave out to show the current one)
 lookup failed
 m
+m/s
 macOS- and Material-inspired icons with soft gradients
 malformed IPC reply
 masked
@@ -9455,6 +9535,7 @@ model id from `models list` (default: all)
 month
 motion preset id
 move
+mph
 n/a
 name or language, e.g. arabic
 name, command line or PID
@@ -9561,6 +9642,7 @@ plugin view too large
 plugin with bar chips
 plugin.toml can't be read: {error}
 plugin.toml is invalid: {error}
+pm
 port number
 post id or address
 power-profiles-daemon is not running

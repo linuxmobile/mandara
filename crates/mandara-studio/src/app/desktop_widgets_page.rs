@@ -146,7 +146,7 @@ impl EditorTab {
 }
 
 enum PaintJob {
-    Layer { id: String, key: u64, widget: DesktopWidget, frame: (u32, u32), primary: mandara_theme::Color },
+    Layer { id: String, key: u64, widget: DesktopWidget, frame: (u32, u32), palette: MandaraPalette },
     Tile { tile: String, key: u64, widgets: Vec<DesktopWidget>, size: (u32, u32), palette: MandaraPalette },
 }
 
@@ -564,7 +564,7 @@ impl StudioView {
     }
 
     fn refresh_layers(&mut self, painted: &[DesktopWidget], frame: (u32, u32), cx: &mut Context<Self>) {
-        let primary = mandara_core::theme_entity(cx).read(cx).target().primary;
+        let palette = mandara_core::theme_entity(cx).read(cx).target().clone();
         let fonts = fonts(cx);
         let minute = chrono::Local::now().timestamp().div_euclid(SECS_PER_MINUTE);
         let lang = mandara_i18n::language();
@@ -578,13 +578,18 @@ impl StudioView {
             keep
         });
         for w in painted {
-            let k = key((mandara_ui::backdrop::widgets::content_key(w), primary.to_rgba8(), &fonts, lang, frame, minute));
+            let k = key((
+                mandara_ui::backdrop::widgets::content_key(w),
+                (palette.primary.to_rgba8(), palette.surface_container.to_rgba8(), palette.on_surface.to_rgba8()),
+                (palette.primary_container.to_rgba8(), palette.surface_container_low.to_rgba8(), palette.surface_container_high.to_rgba8()),
+                (&fonts, lang, frame, minute),
+            ));
             if s.layers.get(&w.id).is_some_and(|l| l.key == k) {
                 continue;
             }
             let mine = format!("layer:{}", w.id);
             if !s.inflight.contains(&mine) && !s.queue.iter().any(|j| job_dedupe(j) == mine) {
-                s.queue.push(PaintJob::Layer { id: w.id.clone(), key: k, widget: w.clone(), frame, primary });
+                s.queue.push(PaintJob::Layer { id: w.id.clone(), key: k, widget: w.clone(), frame, palette: palette.clone() });
             }
         }
         // Replaced pictures leave the GPU atlas at once.
@@ -613,8 +618,8 @@ impl StudioView {
             for job in jobs {
                 text.set_arabic_font(&fonts.arabic);
                 match job {
-                    PaintJob::Layer { id, key, widget, frame, primary } => {
-                        let picture = mandara_ui::backdrop::widgets::preview_layer(&widget, frame, &fonts, primary, text);
+                    PaintJob::Layer { id, key, widget, frame, palette } => {
+                        let picture = mandara_ui::backdrop::widgets::preview_layer(&widget, frame, &fonts, &palette, text);
                         painted.push(Painted::Layer { id, key, picture });
                     }
                     PaintJob::Tile { tile, key, widgets, size, palette } => {
@@ -626,7 +631,7 @@ impl StudioView {
                                 widget.id = format!("{tile}-{i}");
                                 widget
                             }).collect();
-                            mandara_ui::backdrop::widgets::preview(&shown, size, &fonts, palette.primary, text).map(|(rgba, _)| rgba)
+                            mandara_ui::backdrop::widgets::preview(&shown, size, &fonts, &palette, text).map(|(rgba, _)| rgba)
                         };
                         painted.push(Painted::Tile { tile, key, picture });
                     }

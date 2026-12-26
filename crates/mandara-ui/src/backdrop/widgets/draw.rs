@@ -58,13 +58,20 @@ const LIGHT_SURFACE_L: f32 = 0.5;
 /// How much darker than the surface a dark theme's always-dark pane sits:
 /// a step of tone below the container beside it, never a pale flip.
 const DARK_PANE_L_SCALE: f32 = 0.55;
-
 /// The resolved colours of one widget.
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Inks {
     pub fg: Color,
     pub accent: Color,
     pub on_accent: Color,
+    /// Theme primary and its on-colour (weather panels, suns).
+    pub primary: Color,
+    pub on_primary: Color,
+    /// Tonal accent container (weather pastel chips).
+    pub primary_container: Color,
+    /// Elevated surface tones (weather cards and inner tiles).
+    pub surface_low: Color,
+    pub surface_high: Color,
     /// Shadow colour (the opposite of the ink's lightness).
     pub shadow: Color,
     /// The plate behind the widget (the theme's surface).
@@ -83,6 +90,8 @@ pub struct Inks {
     /// so a two-tone card keeps its dark half dark in both themes.
     pub dark: Color,
     pub on_dark: Color,
+    /// The theme's warning amber (the sun).
+    pub warning: Color,
 }
 
 impl Inks {
@@ -106,13 +115,23 @@ impl Inks {
             InkRole::Pastel(turn) => {
                 Color::oklch(PASTEL_L, PASTEL_C, self.accent.hue() + f32::from(turn))
             }
+            InkRole::Panel => self.primary,
+            InkRole::OnPanel => self.on_primary,
+            InkRole::Tint(_) => self.surface_low,
+            InkRole::Soft(_) => self.primary_container,
+            InkRole::Mist(_) => self.primary_container.mix(self.surface_high, 0.35),
+            InkRole::Deep(_) => self.on_container,
+            InkRole::Cloud => self.surface_high,
+            InkRole::Warning => self.warning,
+            InkRole::Sun => self.warning,
+            InkRole::Fluff => Color::oklch(0.985, 0.004, self.primary.hue()),
             InkRole::Rgb(v) => Color::from_rgba8((v >> 16) as u8, (v >> 8) as u8, v as u8, u8::MAX),
         }
     }
 
     /// Every role in one colour (the flat shadow / glow passes).
     fn flat(color: Color, accent: Color) -> Self {
-        Inks { fg: color, accent, on_accent: color, shadow: color, plate: color, outline: color, chrome: color, drop: color, on_plate: color, container: color, on_container: color, dark: color, on_dark: color }
+        Inks { fg: color, accent, on_accent: color, primary: color, on_primary: color, primary_container: color, surface_low: color, surface_high: color, shadow: color, plate: color, outline: color, chrome: color, drop: color, on_plate: color, container: color, on_container: color, dark: color, on_dark: color, warning: color }
     }
 }
 
@@ -145,10 +164,20 @@ fn on_accent(acc: Color) -> Color {
     if acc.lightness() > ON_ACCENT_SWITCH { Color::oklch(ON_ACCENT_DARK, acc.chroma() * 0.3, acc.hue()) } else { Color::oklch(ON_ACCENT_LIGHT, acc.chroma() * 0.2, acc.hue()) }
 }
 
+/// The theme colours the weather cards draw from.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct ThemeColors {
+    pub primary: Color,
+    pub on_primary: Color,
+    pub primary_container: Color,
+    pub surface_low: Color,
+    pub surface_high: Color,
+}
+
 /// Colours for `look` over a backdrop that gave `auto` (light ink over
 /// dark wallpaper and vice versa, or over the plate when it has one);
 /// `surface` is the theme's surface (the plate's colour).
-pub fn inks(look: &Look, auto: &Ink, on_surface: Color, surface: Color) -> Inks {
+pub fn inks(look: &Look, auto: &Ink, on_surface: Color, surface: Color, warning: Color, theme: ThemeColors) -> Inks {
     let pick = |tone: Tone, custom: &str, fallback: Color| match tone {
         Tone::Auto => fallback,
         Tone::OnSurface => on_surface,
@@ -177,7 +206,7 @@ pub fn inks(look: &Look, auto: &Ink, on_surface: Color, surface: Color) -> Inks 
     } else {
         (Color::oklch(surface.lightness() * DARK_PANE_L_SCALE, surface.chroma(), surface.hue()).gamut_mapped(), on_surface)
     };
-    Inks { fg, accent: acc, on_accent, shadow, plate: surface, outline, chrome, drop, on_plate: on_surface, container, on_container: on_surface, dark, on_dark }
+    Inks { fg, accent: acc, on_accent, primary: theme.primary, on_primary: theme.on_primary, primary_container: theme.primary_container, surface_low: theme.surface_low, surface_high: theme.surface_high, shadow, plate: surface, outline, chrome, drop, on_plate: on_surface, container, on_container: on_surface, dark, on_dark, warning }
 }
 
 /// The font family of a role (`fonts.custom` holds the widget's own).
@@ -278,7 +307,7 @@ pub fn paint(pm: &mut PixmapMut<'_>, text: &mut TextPainter, comp: &Composition,
     // Shapes on paper or a plate don't cast their own shadow: only what
     // stands on the desktop does.
     let casts = |m: &Mark| {
-        !matches!(m.ink, InkRole::OnAccent | InkRole::OnAccentAlt(_) | InkRole::OnPaper | InkRole::OnPlate | InkRole::OnDark)
+        !matches!(m.ink, InkRole::OnAccent | InkRole::OnAccentAlt(_) | InkRole::OnPaper | InkRole::OnPlate | InkRole::OnDark | InkRole::OnPanel)
     };
     let drops = |m: &&&Mark| casts(m) && m.casts;
     if let Some(d) = st.drop {

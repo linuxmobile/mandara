@@ -30,6 +30,7 @@ pub mod productivity;
 pub mod progress;
 pub mod sky;
 pub mod texts;
+pub mod weather_layouts;
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -124,6 +125,16 @@ pub struct WidgetScene {
     pub moving: Option<String>,
     /// The theme's surface (widget plates).
     pub surface: Color,
+    /// The theme's warning amber (the weather sun and warm highlights).
+    pub warning: Color,
+    /// The theme's primary and its ink (weather panels).
+    pub theme_primary: Color,
+    pub theme_on_primary: Color,
+    /// The theme's primary container (weather pastel chips).
+    pub theme_primary_container: Color,
+    /// The theme's elevated surface tones (weather cards and inner tiles).
+    pub theme_surface_low: Color,
+    pub theme_surface_high: Color,
     /// The weather in full, while a weather widget shows.
     pub forecast: Option<Forecast>,
     /// The World clock plugin's cities (a world clock widget without its
@@ -513,6 +524,21 @@ pub struct Forecast {
     pub days: Vec<(chrono::NaiveDate, &'static str, f32, f32)>,
     /// The coming hours: hour of the day, icon, °C.
     pub hours: Vec<(u32, &'static str, f32)>,
+    /// Wind direction in degrees from north.
+    pub wind_direction: u16,
+    /// Current UV index.
+    pub uv_index: f32,
+    /// Current precipitation, millimetres.
+    pub precipitation: f32,
+    /// Surface pressure, hPa.
+    pub pressure: f32,
+    /// US Air Quality Index, when known.
+    pub air_quality: Option<u8>,
+    /// Today's rain chance, percent.
+    pub rain_chance: u8,
+    /// Local `HH:MM` sunrise and sunset.
+    pub sunrise: String,
+    pub sunset: String,
     /// The condition as an index (clear, partly cloudy, cloudy, fog,
     /// drizzle, rain, snow, thunder) and whether the sun is up.
     pub kind: usize,
@@ -534,6 +560,14 @@ impl Forecast {
             hours: w.hours.iter().map(|h| {
                     (h.hour, crate::plugins::weather::condition_icon(h.condition, h.is_day), h.temp)
                 }).collect(),
+            wind_direction: w.wind_direction,
+            uv_index: w.uv_index,
+            precipitation: w.precipitation,
+            pressure: w.pressure,
+            air_quality: w.air_quality,
+            rain_chance: w.days.first().map(|d| d.precip).unwrap_or(0),
+            sunrise: w.sunrise.clone(),
+            sunset: w.sunset.clone(),
             kind: w.condition as usize, is_day: w.is_day, timezone: w.timezone.parse().ok(),
         }
     }
@@ -552,6 +586,12 @@ impl Default for WidgetScene {
             rtl: false,
             moving: None,
             surface: Color::oklch(0.22, 0.02, 250.0),
+            warning: Color::oklch(0.79, 0.16, 78.0),
+            theme_primary: Color::oklch(0.5, 0.11, 200.0),
+            theme_on_primary: Color::oklch(0.98, 0.01, 200.0),
+            theme_primary_container: Color::oklch(0.9, 0.05, 200.0),
+            theme_surface_low: Color::oklch(0.94, 0.01, 200.0),
+            theme_surface_high: Color::oklch(0.98, 0.006, 200.0),
             forecast: None,
             world_cities: Vec::new(),
             week_start: 0,
@@ -581,6 +621,18 @@ fn shifted(r: Rect, (dx, dy): (f32, f32), scale120: u32) -> Rect {
     let g = mandara_core::shm_canvas::grid_step(scale120).max(1) as f32;
     let step = |d: f32| ((d / g).round() * g) as i32;
     Rect { x: r.x + step(dx), y: r.y + step(dy), ..r }
+}
+
+/// Applies the theme palette to a scene (surface tones, accents and sun).
+pub(crate) fn use_palette(scene: &mut WidgetScene, palette: &mandara_theme::MandaraPalette) {
+    scene.on_surface = palette.on_surface;
+    scene.surface = palette.surface_container;
+    scene.warning = palette.warning_amber;
+    scene.theme_primary = palette.primary;
+    scene.theme_on_primary = palette.on_primary;
+    scene.theme_primary_container = palette.primary_container;
+    scene.theme_surface_low = palette.surface_container_low;
+    scene.theme_surface_high = palette.surface_container_high;
 }
 
 impl WidgetScene {
@@ -1064,7 +1116,13 @@ fn inks_for(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, rect: Rect
         _ => tone,
     };
     let auto = crate::desktop::ink_for(tone, o.primary);
-    draw::inks(look, &auto, scene.on_surface, scene.surface)
+    draw::inks(look, &auto, scene.on_surface, scene.surface, scene.warning, draw::ThemeColors {
+        primary: scene.theme_primary,
+        on_primary: scene.theme_on_primary,
+        primary_container: scene.theme_primary_container,
+        surface_low: scene.theme_surface_low,
+        surface_high: scene.theme_surface_high,
+    })
 }
 
 /// Paints every widget's static plane whose content changed (and, after a
@@ -1326,9 +1384,10 @@ impl PreviewLayer {
 
 /// `w` alone on a transparent `size` frame, cropped to what it draws (see
 /// [`PreviewLayer`]). Studio and gallery tiles use example scene data.
-pub fn preview_layer(w: &DesktopWidget, size: (u32, u32), fonts: &FontNames, primary: Color, text: &mut TextPainter) -> Option<(image::RgbaImage, PreviewLayer)> {
-    let scene = WidgetScene::preview(vec![w.clone()]);
-    live_layer(w, size, fonts, primary, &scene, text)
+pub fn preview_layer(w: &DesktopWidget, size: (u32, u32), fonts: &FontNames, palette: &mandara_theme::MandaraPalette, text: &mut TextPainter) -> Option<(image::RgbaImage, PreviewLayer)> {
+    let mut scene = WidgetScene::preview(vec![w.clone()]);
+    use_palette(&mut scene, palette);
+    live_layer(w, size, fonts, palette.primary, &scene, text)
 }
 
 /// Like [`preview_layer`], but with a live [`WidgetScene`] — what the GPUI
@@ -1385,11 +1444,12 @@ pub fn live_layer(
 
 /// A widget preview (all of `items` on a transparent `size` frame, as
 /// straight RGBA) and each widget's box as fractions of the frame.
-pub fn preview(items: &[DesktopWidget], size: (u32, u32), fonts: &FontNames, primary: Color, text: &mut TextPainter) -> Option<(image::RgbaImage, Vec<WidgetBox>)> {
+pub fn preview(items: &[DesktopWidget], size: (u32, u32), fonts: &FontNames, palette: &mandara_theme::MandaraPalette, text: &mut TextPainter) -> Option<(image::RgbaImage, Vec<WidgetBox>)> {
     let mut canvas = Pixmap::new(size.0.max(1), size.1.max(1))?;
     let names: [&str; 0] = [];
-    let o = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary, fonts, safe: Insets::default() };
-    let scene = WidgetScene::preview(items.to_vec());
+    let o = OutputCx { id: 0, names: &names, logical: (size.0 as f32, size.1 as f32), physical: size, scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: palette.primary, fonts, safe: Insets::default() };
+    let mut scene = WidgetScene::preview(items.to_vec());
+    use_palette(&mut scene, palette);
     let now = Local::now();
     let mut boxes = Vec::new();
     let (fw, fh) = (size.0.max(1) as f32, size.1.max(1) as f32);

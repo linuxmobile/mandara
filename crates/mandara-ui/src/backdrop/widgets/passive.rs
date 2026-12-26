@@ -235,6 +235,12 @@ fn scene(cfg: &Widgets, spec: &PaintSpec) -> WidgetScene {
     let scene = WidgetScene {
         items: cfg.items.clone(),
         on_surface: spec.palette.on_surface,
+        warning: spec.palette.warning_amber,
+        theme_primary: spec.palette.primary,
+        theme_on_primary: spec.palette.on_primary,
+        theme_primary_container: spec.palette.primary_container,
+        theme_surface_low: spec.palette.surface_container_low,
+        theme_surface_high: spec.palette.surface_container_high,
         surface: spec.palette.surface_container,
         units: cfg.units,
         h24: spec.h24,

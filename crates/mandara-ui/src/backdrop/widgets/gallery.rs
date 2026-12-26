@@ -1,7 +1,7 @@
 //! Fitted gallery pictures, rendered at their destination resolution.
 //! Sample data belongs to this preview path; live desktop scenes never use it.
 
-use chrono::Local;
+use chrono::{Duration, Local, TimeZone as _};
 use mandara_config::desktop_widgets::{Anchor, DesktopWidget, WidgetKind};
 use mandara_theme::MandaraPalette;
 use tiny_skia::{Pixmap, PixmapPaint, Transform};
@@ -29,8 +29,7 @@ const POSITION_MS: i64 = 60_000;
 fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cover_px: u32) -> WidgetScene {
     let now = Local::now();
     let mut scene = WidgetScene::preview(vec![widget.clone()]);
-    scene.on_surface = palette.on_surface;
-    scene.surface = palette.surface_container;
+    super::use_palette(&mut scene, palette);
     info::populate(&mut scene, widget, Some(palette), cover_px);
     if matches!(widget.kind, WidgetKind::Media(_)) {
         let cover_px = cover_px.clamp(1, COVER_MAX_PX);
@@ -46,8 +45,15 @@ fn sample_scene(widget: &DesktopWidget, palette: &MandaraPalette, cover_px: u32)
             art: Some(super::layout::Picture { key: super::key((palette.primary.to_rgba8(), palette.on_primary.to_rgba8(), cover_px)), pixmap: std::sync::Arc::new(cover) }),
         });
     }
-    if matches!(widget.kind, WidgetKind::Date(_)) {
-        scene.data.events.push(EventItem { day: now.date_naive(), last_day: now.date_naive(), start_ms: now.timestamp_millis(), end_ms: now.timestamp_millis() + TRACK_MS, all_day: true, title: mandara_i18n::t("Preview").into(), color: None });
+    if matches!(widget.kind, WidgetKind::Date(_) | WidgetKind::Weather(_)) {
+        if matches!(widget.kind, WidgetKind::Weather(_)) {
+            let day = now.date_naive() + Duration::days(1);
+            let start = day.and_hms_opt(16, 0, 0).and_then(|t| Local.from_local_datetime(&t).single()).map(|t| t.timestamp_millis()).unwrap_or_else(|| now.timestamp_millis() + 3_600_000);
+            let end = start + 2 * TRACK_MS;
+            scene.data.events.push(EventItem { day, last_day: day, start_ms: start, end_ms: end, all_day: false, title: "Tottenham - Aston Villa".into(), color: None });
+        } else {
+            scene.data.events.push(EventItem { day: now.date_naive(), last_day: now.date_naive(), start_ms: now.timestamp_millis(), end_ms: now.timestamp_millis() + TRACK_MS, all_day: true, title: mandara_i18n::t("Preview").into(), color: None });
+        }
     }
     scene
 }

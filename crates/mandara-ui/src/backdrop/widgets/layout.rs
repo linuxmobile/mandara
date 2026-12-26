@@ -73,6 +73,28 @@ pub enum InkRole {
     /// A light pastel of the accent, its hue turned by this many degrees
     /// (sticky notes, tabs, tiles); ink on it is [`InkRole::OnPaper`].
     Pastel(u16),
+    /// A medium, slightly muted accent panel derived from the accent hue
+    /// (the weather cards' blue panels).
+    Panel,
+    /// Ink on [`InkRole::Panel`].
+    OnPanel,
+    /// A very light tinted card surface (the weather cards' tonal ground).
+    Tint(u16),
+    /// A mid pastel tonal tile (blue chips and accent cells).
+    Soft(u16),
+    /// A lighter pastel tone (the clover badges).
+    Mist(u16),
+    /// A deep ink paired with [`InkRole::Tint`], [`InkRole::Soft`] and
+    /// [`InkRole::Cloud`].
+    Deep(u16),
+    /// A soft near-white cloud tone.
+    Cloud,
+    /// The theme's warning amber (warm highlights).
+    Warning,
+    /// The bright sun tone derived from the theme's warning amber.
+    Sun,
+    /// The white cloud tone (always light, so clouds read on dark cards).
+    Fluff,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -895,7 +917,32 @@ pub fn with_plate(comp: Composition, look: &mandara_config::desktop_widgets::Loo
     super::frame::frame(comp, look, k, align, m)
 }
 
-/// Everything the weather widget writes, formatted for its language.
+/// One forecast day, formatted for the weather widgets.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DailyStrings {
+    pub day: String,
+    pub weekday: String,
+    pub icon: &'static str,
+    pub min: String,
+    pub max: String,
+    /// Celsius, for drawing range bars.
+    pub min_c: f32,
+    pub max_c: f32,
+    pub precip: String,
+    pub today: bool,
+}
+
+/// One forecast hour, formatted for the weather widgets.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HourlyStrings {
+    pub label: String,
+    pub icon: &'static str,
+    pub temp: String,
+    pub temp_c: f32,
+    pub precip: String,
+}
+
+/// Everything the weather widgets write, formatted for their language.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WeatherStrings {
     /// Low and high for the forecast location’s current date, °C.
@@ -912,6 +959,59 @@ pub struct WeatherStrings {
     /// Forecast days: weekday, icon, `27° / 18°`.
     pub days: Vec<(String, &'static str, String)>,
     pub rtl: bool,
+    /// Temperature with its unit (`23°C`).
+    pub temp_full: String,
+    pub temp_c: f32,
+    pub feels: String,
+    pub high: String,
+    pub low: String,
+    pub wind_number: String,
+    pub wind_unit: String,
+    pub wind_dir: String,
+    pub wind_degrees: f32,
+    pub humidity_value: String,
+    pub uv: String,
+    pub uv_fraction: f32,
+    pub uv_label: String,
+    pub aqi: String,
+    pub aqi_fraction: f32,
+    pub aqi_label: String,
+    pub sunrise: String,
+    pub sunset: String,
+    /// Sun's share of the daylight arc, 0..=1.
+    pub sun_progress: f32,
+    pub sun_is_up: bool,
+    pub rain: String,
+    pub rain_chance: String,
+    pub rain_chance_fraction: f32,
+    pub pressure: String,
+    pub pressure_hpa: f32,
+    pub updated: String,
+    pub clock: String,
+    pub weekday: String,
+    pub day_number: String,
+    pub month: String,
+    /// This week's `(weekday, day number, is today)`.
+    pub week: Vec<(String, String, bool)>,
+    /// The next event as `(time, title)`.
+    pub next_event: Option<(String, String)>,
+    pub moon_phase: f32,
+    pub moon_label: String,
+    pub moon_next: String,
+    pub moon_illum: String,
+    pub hourly: Vec<HourlyStrings>,
+    pub daily: Vec<DailyStrings>,
+    pub label_sunrise: String,
+    pub label_sunset: String,
+    pub label_feels: String,
+    pub label_wind: String,
+    pub label_humidity: String,
+    pub label_rain: String,
+    pub label_pressure: String,
+    pub label_uv: String,
+    pub label_air: String,
+    pub label_moon: String,
+    pub label_aqi: String,
 }
 
 mod weather {
@@ -954,6 +1054,9 @@ mod weather {
 }
 
 pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
+    if w.layout != mandara_config::desktop_widgets::WeatherLayout::Hero {
+        return super::weather_layouts::weather_widget(w, s, k, m);
+    }
     use weather::*;
     let px = |v: f32| v * k;
     let role = w.look.font;
@@ -2121,6 +2224,7 @@ pub(crate) mod tests {
             wind: "9 km/h".into(),
             days: vec![("Mon".into(), "sun", "27° / 18°".into())],
             rtl: false,
+            ..WeatherStrings::default()
         }
     }
 

@@ -1,12 +1,12 @@
 //! The texts of the weather, world clock and countdown widgets at a moment,
 //! in each widget's language, digits and calendar ([`super::lingo`]).
 
-use chrono::{DateTime, Datelike as _, Local, NaiveDate, Offset as _, Timelike as _, Utc, Weekday};
+use chrono::{DateTime, Datelike as _, Local, NaiveDate, Offset as _, TimeZone as _, Timelike as _, Utc, Weekday};
 use mandara_config::desktop_widgets::{CountdownMeasure, CountdownWidget, WeatherWidget, WorldClockWidget};
 use mandara_i18n::{fill, tk};
 use mandara_services::world_clock as wc;
 
-use super::layout::{CityLine, CountdownStrings, CountdownTileStrings, WeatherStrings};
+use super::layout::{CityLine, CountdownStrings, CountdownTileStrings, DailyStrings, HourlyStrings, WeatherStrings};
 use super::lingo::{self, Lingo};
 use super::{Forecast, WidgetScene};
 
@@ -30,26 +30,216 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
     } else {
         String::new()
     };
+    let (wind_number, wind_unit) = {
+        let (written, speed) = crate::plugins::weather::wind_parts(scene.units, f.wind, scene.wind_unit);
+        let unit = written.strip_prefix("{speed} ").unwrap_or("").to_string();
+        (l.digits(speed), l.word(if unit.is_empty() { tk("km/h") } else { leak_static(&unit) }))
+    };
     let today = f.timezone.map_or_else(|| now.date_naive(), |tz| now.with_timezone(&tz).date_naive());
-    let days = f
-        .days
-        .iter()
-        .filter(|(d, ..)| *d > today)
-        .take(w.days() as usize)
-        .map(|(d, icon, min, max)| (l.date(d, "%a"), *icon, format!("{} {}", deg(*max), deg(*min))))
-        .collect();
+    let days = f.days.iter().filter(|(d, ..)| *d > today).take(w.days() as usize).map(|(d, icon, min, max)| (l.date(d, "%a"), *icon, format!("{} {}", deg(*max), deg(*min)))).collect();
     let today_range = f.days.iter().find(|(date, ..)| *date == today).map(|(_, _, min, max)| (*min, *max));
+    let daily: Vec<DailyStrings> = f.days.iter().take(7).map(|(d, icon, min, max)| {
+        let is_today = *d == today;
+        DailyStrings {
+            day: if is_today { l.word(tk("Today")) } else { l.date(d, "%a") },
+            weekday: l.date(d, "%a"),
+            icon: *icon,
+            min: deg(*min),
+            max: deg(*max),
+            min_c: *min,
+            max_c: *max,
+            precip: l.digits(format!("{}%", if is_today { f.rain_chance } else { 0 })),
+            today: is_today,
+        }
+    }).collect();
+    let hourly: Vec<HourlyStrings> = f.hours.iter().take(12).enumerate().map(|(i, (hour, icon, temp))| HourlyStrings {
+        label: if i == 0 { l.word(tk("Now")) } else { hour_label(*hour, scene.h24, &l) },
+        icon: *icon,
+        temp: deg(*temp),
+        temp_c: *temp,
+        precip: String::new(),
+    }).collect();
+    let (high, low) = today_range.map_or_else(|| {
+        f.days.first().map_or((String::new(), String::new()), |(_, _, min, max)| (deg(*max), deg(*min)))
+    }, |(min, max)| (deg(max), deg(min)));
+    let uv = f.uv_index.max(0.0);
+    let uv_label_key = if uv < 3.0 { tk("Low") } else if uv < 6.0 { tk("Moderate") } else if uv < 8.0 { tk("High") } else if uv < 11.0 { tk("Very high") } else { tk("Extreme") };
+    let uv_text = if (uv - uv.round()).abs() < 0.05 { format!("{}", uv.round() as i32) } else { format!("{uv:.1}") };
+    let (aqi, aqi_fraction, aqi_label) = match f.air_quality {
+        Some(v) => {
+            let key = match u16::from(v) {
+                0..=50 => tk("Good"),
+                51..=100 => tk("Moderate"),
+                101..=150 => tk("Unhealthy for sensitive groups"),
+                151..=200 => tk("Unhealthy"),
+                201..=255 => tk("Very unhealthy"),
+                _ => tk("Hazardous"),
+            };
+            (l.digits(v.to_string()), (f32::from(v) / 300.0).clamp(0.0, 1.0), l.word(key))
+        }
+        None => ("—".into(), 0.0, l.word(tk("Unknown"))),
+    };
+    let rain = if scene.units.is_imperial() { l.digits(format!("{:.2} in", f.precipitation / 25.4)) } else { l.digits(format!("{:.1} mm", f.precipitation)) };
+    let rain_chance = l.digits(format!("{}%", f.rain_chance));
+    let rain_chance_fraction = f32::from(f.rain_chance) / 100.0;
+    let pressure = l.digits(format!("{:.0} hPa", f.pressure));
+    let clock = l.digits(if scene.h24 { now.format("%H:%M").to_string() } else { now.format("%-I:%M %p").to_string() });
+    let updated = l.digits(l.word(tk("Updated {time}")).replace("{time}", &clock));
+    let weekday = l.date(&today, "%A");
+    let day_number = l.digits(today.day().to_string());
+    let month = l.date(&today, "%B");
+    let from_start = (today.weekday().num_days_from_monday() + 7 - scene.week_start % 7) % 7;
+    let first = today - chrono::Duration::days(i64::from(from_start));
+    let week = (0..7).map(|i| first + chrono::Duration::days(i)).map(|d| (l.date(&d, "%a"), l.digits(d.day().to_string()), d == today)).collect();
+    let next_event = scene.data.events.iter().find(|e| e.end_ms > now.timestamp_millis()).and_then(|e| {
+        let time = if e.all_day {
+            l.word(tk("All day"))
+        } else {
+            Local.timestamp_millis_opt(e.start_ms).single().map(|t| l.digits(if scene.h24 { t.format("%H:%M").to_string() } else { t.format("%-I:%M %p").to_string() })).unwrap_or_default()
+        };
+        Some((time, e.title.clone()))
+    });
+    let phase = super::sky::moon_phase(now.timestamp());
+    let phase_key = match ((phase * 8.0).round() as usize) % 8 {
+        0 => tk("New moon"),
+        1 => tk("Waxing crescent"),
+        2 => tk("First quarter"),
+        3 => tk("Waxing gibbous"),
+        4 => tk("Full moon"),
+        5 => tk("Waning gibbous"),
+        6 => tk("Last quarter"),
+        _ => tk("Waning crescent"),
+    };
+    let days_to_full = ((0.5 - phase).rem_euclid(1.0) * super::sky::SYNODIC_MONTH_DAYS as f32).round() as i64;
+    let moon_next = if days_to_full == 0 {
+        l.word(tk("Full moon today"))
+    } else if days_to_full == 1 {
+        l.word(tk("Full moon in 1 day"))
+    } else {
+        l.digits(l.word(tk("Full moon in {n} days")).replace("{n}", &days_to_full.to_string()))
+    };
+    let illum = ((1.0 - (phase * std::f32::consts::TAU).cos()) * 0.5 * 100.0).round() as i32;
+    let (sun_progress, sun_is_up) = sun_progress(&f.sunrise, &f.sunset, now, f.is_day);
+    let temp = deg(f.temp);
+    let temp_full = l.digits(scene.units.format_temperature(f.temp));
     WeatherStrings {
         today: today_range,
         icon: f.icon,
-        temp: deg(f.temp),
+        temp,
         condition: l.word(&f.condition),
         place: if w.location { f.place.clone() } else { String::new() },
         humidity,
         wind,
         days,
         rtl: l.rtl,
+        temp_full,
+        temp_c: f.temp,
+        feels: deg(f.feels_like),
+        high,
+        low,
+        wind_number,
+        wind_unit,
+        wind_dir: compass(f.wind_direction, &l),
+        wind_degrees: f32::from(f.wind_direction),
+        humidity_value: l.digits(f.humidity.to_string()),
+        uv: l.digits(uv_text),
+        uv_fraction: (uv / 11.0).clamp(0.0, 1.0),
+        uv_label: l.word(uv_label_key),
+        aqi,
+        aqi_fraction,
+        aqi_label,
+        sunrise: l.digits(f.sunrise.clone()),
+        sunset: l.digits(f.sunset.clone()),
+        sun_progress,
+        sun_is_up,
+        rain,
+        rain_chance,
+        rain_chance_fraction,
+        pressure,
+        pressure_hpa: f.pressure,
+        updated,
+        clock,
+        weekday,
+        day_number,
+        month,
+        week,
+        next_event,
+        moon_phase: phase,
+        moon_label: l.word(phase_key),
+        moon_next,
+        moon_illum: l.digits(format!("{illum}%")),
+        hourly,
+        daily,
+        label_sunrise: l.word(tk("Sunrise")),
+        label_sunset: l.word(tk("Sunset")),
+        label_feels: l.word(tk("Feels like")),
+        label_wind: l.word(tk("Wind")),
+        label_humidity: l.word(tk("Humidity")),
+        label_rain: l.word(tk("Rain")),
+        label_pressure: l.word(tk("Pressure")),
+        label_uv: l.word(tk("UV index")),
+        label_air: l.word(tk("Air quality")),
+        label_moon: l.word(tk("Moon")),
+        label_aqi: l.word(tk("AQI")),
     }
+}
+
+/// The unit suffix of a wind key as a catalog-friendly static string.
+fn leak_static(unit: &str) -> &'static str {
+    match unit {
+        "m/s" => tk("m/s"),
+        "kn" => tk("kn"),
+        "mph" => tk("mph"),
+        _ => tk("km/h"),
+    }
+}
+
+/// An hour of the hourly strip: `15` in 24-hour time, `3pm` in 12-hour.
+fn hour_label(hour: u32, h24: bool, l: &Lingo) -> String {
+    if h24 {
+        l.digits(format!("{hour:02}"))
+    } else {
+        let h = match hour % 12 {
+            0 => 12,
+            v => v,
+        };
+        let suffix = l.word(if hour < 12 { tk("am") } else { tk("pm") });
+        l.digits(format!("{h}{suffix}"))
+    }
+}
+
+/// Eight-point compass label for a wind direction in degrees.
+fn compass(degrees: u16, l: &Lingo) -> String {
+    let key = match ((f32::from(degrees) / 45.0).round() as usize) % 8 {
+        0 => tk("N"),
+        1 => tk("NE"),
+        2 => tk("E"),
+        3 => tk("SE"),
+        4 => tk("S"),
+        5 => tk("SW"),
+        6 => tk("W"),
+        _ => tk("NW"),
+    };
+    l.word(key)
+}
+
+/// Sun's share of the day's daylight arc and whether it is up now.
+fn sun_progress(sunrise: &str, sunset: &str, now: &DateTime<Local>, fallback_up: bool) -> (f32, bool) {
+    let parse = |s: &str| -> Option<i64> {
+        let mut parts = s.split(':');
+        let h: i64 = parts.next()?.parse().ok()?;
+        let m: i64 = parts.next()?.parse().ok()?;
+        Some(h * 60 + m)
+    };
+    let now_min = i64::from(now.hour()) * 60 + i64::from(now.minute());
+    let (Some(rise), Some(set)) = (parse(sunrise), parse(sunset)) else {
+        return (0.5, fallback_up);
+    };
+    if set <= rise {
+        return (0.5, fallback_up);
+    }
+    let progress = ((now_min - rise) as f32 / (set - rise) as f32).clamp(0.0, 1.0);
+    (progress, now_min >= rise && now_min < set)
 }
 
 /// `+2 h`, `−5 h 30 m` (empty when it is the same time here).
@@ -192,7 +382,7 @@ const SAMPLE_HOURS: [(&str, f32); 12] = [("sun", 19.0), ("sun", 21.0), ("sun", 2
 
 /// Synthetic weather for labelled previews, anchored to the supplied date.
 pub fn sample_forecast(today: NaiveDate) -> Forecast {
-    const SAMPLE_DAYS: [(&str, f32, f32); 4] = [("sun", 19.0, 27.0), ("cloud-sun", 18.0, 25.0), ("rain", 16.0, 21.0), ("sun", 17.0, 24.0)];
+    const SAMPLE_DAYS: [(&str, f32, f32); 6] = [("sun", 19.0, 27.0), ("cloud-sun", 18.0, 25.0), ("rain", 16.0, 21.0), ("sun", 17.0, 24.0), ("cloud-sun", 18.0, 26.0), ("sun", 19.0, 28.0)];
     Forecast {
         icon: "cloud-sun",
         temp: 23.0,
@@ -203,6 +393,14 @@ pub fn sample_forecast(today: NaiveDate) -> Forecast {
         place: mandara_config::desktop::defaults::PLACE.to_string(),
         days: std::iter::once((today, "cloud-sun", 19.0, 26.0)).chain(SAMPLE_DAYS.iter().enumerate().map(|(i, (icon, min, max))| (today + chrono::Days::new(i as u64 + 1), *icon, *min, *max))).collect(),
         hours: SAMPLE_HOURS.iter().enumerate().map(|(i, (icon, t))| ((SAMPLE_FIRST_HOUR + i as u32) % 24, *icon, *t)).collect(),
+        wind_direction: 315,
+        uv_index: 6.0,
+        precipitation: 0.0,
+        pressure: 1012.0,
+        air_quality: Some(24),
+        rain_chance: 40,
+        sunrise: "06:18".into(),
+        sunset: "18:42".into(),
         kind: 1,
         is_day: true,
         timezone: None,

@@ -154,7 +154,58 @@ pub fn register(r: &mut PluginRegistry) {
     }
 
     plugin(r, ids::WEATHER, tk("Desktop weather"), tk("The weather on the desktop: the temperature, the sky, the place and the days ahead"));
-    r.desktop_widget(DesktopWidgetType::new(ids::WEATHER, "hero", tk("Weather"), tk("Needs the Weather plugin's location"), "cloud-sun", || one(WidgetKind::Weather(weather_preset(WeatherLayout::Hero)))).in_menu());
+    let weather_styles: [(WeatherLayout, &'static str); 44] = [
+        (WeatherLayout::Hero, tk("Weather")),
+        (WeatherLayout::WeatherClockBar, tk("Weather Clock Bar")),
+        (WeatherLayout::VerticalForecastTower, tk("Vertical Forecast Tower")),
+        (WeatherLayout::WeatherForecast4Days, tk("Weather Forecast 4 Days")),
+        (WeatherLayout::WeatherAndCalendar, tk("Weather and Calendar")),
+        (WeatherLayout::MaterialWeatherCard, tk("Material Weather Card")),
+        (WeatherLayout::MaterialWeatherCompact, tk("Material Weather Compact")),
+        (WeatherLayout::WeatherForecastWeekly, tk("Weather Forecast Weekly")),
+        (WeatherLayout::MaterialWeatherRounded, tk("Material Weather Rounded")),
+        (WeatherLayout::MaterialAirQuality, tk("Material Air Quality")),
+        (WeatherLayout::WeatherForecastHourly, tk("Weather Forecast Hourly")),
+        (WeatherLayout::MaterialUvIndex, tk("Material UV Index")),
+        (WeatherLayout::MaterialSunrise, tk("Material Sunrise")),
+        (WeatherLayout::MaterialWeatherBar, tk("Material Weather Bar")),
+        (WeatherLayout::MaterialSunset, tk("Material Sunset")),
+        (WeatherLayout::MaterialSunriseSunset, tk("Material Sunrise-Sunset")),
+        (WeatherLayout::MaterialWeatherForecast4Days, tk("Material Weather Forecast 4 Days")),
+        (WeatherLayout::CloverAirQuality, tk("8-Leaf Clover Air Quality")),
+        (WeatherLayout::CloverUvIndex, tk("8-Leaf Clover UV Index")),
+        (WeatherLayout::TriCellRibbon, tk("Tri-Cell Ribbon")),
+        (WeatherLayout::QuatrefoilNight, tk("Quatrefoil Night")),
+        (WeatherLayout::ConditionsBento, tk("Conditions Bento")),
+        (WeatherLayout::FourHourStrip, tk("Four-Hour Strip")),
+        (WeatherLayout::TriHourSquare, tk("Tri-Hour Square")),
+        (WeatherLayout::Moonphase, tk("Moonphase")),
+        (WeatherLayout::WeatherCard3, tk("Weather Card 3")),
+        (WeatherLayout::WindSpeedDirection, tk("Wind Speed-Direction")),
+        (WeatherLayout::MaterialWeatherPill, tk("Material Weather Pill")),
+        (WeatherLayout::WeatherBento, tk("Weather Bento")),
+        (WeatherLayout::HourlyCurve, tk("Hourly Curve")),
+        (WeatherLayout::DailyRangeStrip, tk("Daily Range Strip")),
+        (WeatherLayout::WeatherForecast7Days, tk("Weather Forecast 7 Days")),
+        (WeatherLayout::WeatherSummary, tk("Weather Summary")),
+        (WeatherLayout::FeelsLikeTile, tk("Feels Like Tile")),
+        (WeatherLayout::WindCompass, tk("Wind Compass")),
+        (WeatherLayout::RainForecast, tk("Rain Forecast")),
+        (WeatherLayout::PressureCard, tk("Pressure Card")),
+        (WeatherLayout::MoonriseCard, tk("Moonrise Card")),
+        (WeatherLayout::SunriseArc, tk("Sunrise Arc")),
+        (WeatherLayout::SunsetArc, tk("Sunset Arc")),
+        (WeatherLayout::WeatherMosaic, tk("Weather Mosaic")),
+        (WeatherLayout::ForecastTimeline, tk("Forecast Timeline")),
+        (WeatherLayout::AirQualityBars, tk("Air Quality Bars")),
+        (WeatherLayout::UvDial, tk("UV Dial")),
+    ];
+    for (layout, name) in weather_styles {
+        let kind = DesktopWidgetType::new(ids::WEATHER, layout.id(), name, tk("Needs the Weather plugin's location"), "cloud-sun", move || one(WidgetKind::Weather(weather_preset(layout))));
+        // The menu carries the hero; the full collection lives in Studio's gallery.
+        let kind = if layout == WeatherLayout::Hero { kind.in_menu() } else { kind };
+        r.desktop_widget(kind);
+    }
 
     plugin(r, ids::WORLD_CLOCK, tk("Desktop world clock"), tk("The time in other cities on the desktop, with how far ahead or behind they are"));
     // One family, two looks: the card list and the same cities side by
@@ -218,10 +269,10 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
 /// seen.
 pub fn weather_preset(layout: WeatherLayout) -> WeatherWidget {
     let mut w = WeatherWidget { layout, ..WeatherWidget::default() };
+    // Every weather face paints its own tonal surface, so the generic
+    // plate sits behind none of them.
+    w.look.plate = Plate::None;
     if layout == WeatherLayout::Hero {
-        // M3E: the hero weather paints its own two-pane card, so no
-        // plate sits behind it.
-        w.look.plate = Plate::None;
         w.days = 0;
     }
     w

@@ -225,6 +225,16 @@ pub fn register(r: &mut PluginRegistry) {
                 None => PREVIEW_SIZE,
             };
             let now = chrono::Local::now().naive_local();
+            let palette = mandara_core::theme_entity(cx).read(cx).target().clone();
+            let mut widgets = crate::backdrop::widgets::WidgetScene {
+                items: cfg.desktop.widgets.painted().cloned().collect(),
+                weather: crate::hub::hub(cx).read(cx).weather.weather.clone().map(|w| (crate::plugins::weather::condition_icon(w.condition, w.is_day), cfg.units().format_degrees(w.temp))),
+                units: cfg.units(),
+                h24: cfg.general.clock_24h,
+                rtl: cfg.general.locale.is_rtl(),
+                ..Default::default()
+            };
+            crate::backdrop::widgets::use_palette(&mut widgets, &palette);
             let input = crate::desktop::PreviewInput {
                 wallpaper,
                 out,
@@ -235,16 +245,8 @@ pub fn register(r: &mut PluginRegistry) {
                 lines: crate::desktop::clock_lines(&now, cfg.wallpaper.clock_style, cfg.general.clock_24h),
                 date: cfg.wallpaper.show_date.then(|| crate::desktop::date_line(&cfg, cfg.wallpaper.show_weather, cx)),
                 fonts: crate::fonts::fonts(cx),
-                primary: mandara_core::theme_entity(cx).read(cx).sample(std::time::Instant::now()).0.primary,
-                widgets: crate::backdrop::widgets::WidgetScene {
-                    items: cfg.desktop.widgets.painted().cloned().collect(),
-                    on_surface: mandara_core::theme_entity(cx).read(cx).target().on_surface,
-                    weather: crate::hub::hub(cx).read(cx).weather.weather.clone().map(|w| (crate::plugins::weather::condition_icon(w.condition, w.is_day), cfg.units().format_degrees(w.temp))),
-                    units: cfg.units(),
-                    h24: cfg.general.clock_24h,
-                    rtl: cfg.general.locale.is_rtl(),
-                    ..Default::default()
-                },
+                primary: palette.primary,
+                widgets,
             };
             let (tx, rx) = async_channel::bounded(1);
             std::thread::Builder::new()

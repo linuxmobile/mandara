@@ -1799,6 +1799,11 @@ mod tests {
             sunset: "18:00".into(),
             hours: Vec::new(),
             days: Vec::new(),
+            wind_direction: 0,
+            uv_index: 0.0,
+            precipitation: 0.0,
+            pressure: 1013.0,
+            air_quality: None,
             fetched_at: 1,
             timezone: String::new(),
         };

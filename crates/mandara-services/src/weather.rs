@@ -99,6 +99,16 @@ pub struct Weather {
     pub sunset: String,
     pub hours: Vec<Hour>,
     pub days: Vec<Day>,
+    /// Wind direction in degrees from north (`0` N, `90` E).
+    pub wind_direction: u16,
+    /// Current UV index.
+    pub uv_index: f32,
+    /// Current precipitation, millimetres.
+    pub precipitation: f32,
+    /// Surface pressure, hPa.
+    pub pressure: f32,
+    /// US Air Quality Index, when the air-quality service answered.
+    pub air_quality: Option<u8>,
     /// Unix seconds of the fetch.
     pub fetched_at: i64,
     /// The forecast location's IANA time zone (`Africa/Cairo`), when known.
@@ -164,6 +174,12 @@ struct Current {
     relative_humidity_2m: f32,
     weather_code: u32,
     wind_speed_10m: f32,
+    #[serde(default)]
+    wind_direction_10m: f32,
+    #[serde(default)]
+    precipitation: f32,
+    #[serde(default)]
+    surface_pressure: f32,
     is_day: u8,
 }
 
@@ -174,6 +190,8 @@ struct Hourly {
     weather_code: Vec<u32>,
     is_day: Vec<u8>,
     precipitation_probability: Vec<Option<f32>>,
+    #[serde(default)]
+    uv_index: Vec<Option<f32>>,
 }
 
 #[derive(Deserialize)]
@@ -190,10 +208,10 @@ struct Daily {
 fn url(q: WeatherQuery) -> String {
     format!(
         "https://api.open-meteo.com/v1/forecast?latitude={:.4}&longitude={:.4}\
-         &current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day\
-         &hourly=temperature_2m,weather_code,is_day,precipitation_probability\
+         &current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation,surface_pressure,is_day\
+         &hourly=temperature_2m,weather_code,is_day,precipitation_probability,uv_index\
          &daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_probability_max\
-         &timezone=auto&forecast_days=6&temperature_unit=celsius&wind_speed_unit=kmh",
+         &timezone=auto&forecast_days=7&temperature_unit=celsius&wind_speed_unit=kmh",
         q.latitude,
         q.longitude
     )
@@ -225,7 +243,7 @@ fn parse(body: &str) -> Result<Weather, String> {
         })
         .collect();
     let days = (0..r.daily.time.len())
-        .take(5)
+        .take(7)
         .map(|i| Day {
             date: r.daily.time[i].clone(),
             min: r.daily.temperature_2m_min.get(i).copied().unwrap_or_default(),
@@ -234,6 +252,7 @@ fn parse(body: &str) -> Result<Weather, String> {
             precip: r.daily.precipitation_probability_max.get(i).copied().flatten().unwrap_or(0.0).round() as u8,
         })
         .collect();
+    let uv = r.hourly.uv_index.get(start).copied().flatten().unwrap_or(0.0);
     Ok(Weather {
         temp: r.current.temperature_2m,
         feels_like: r.current.apparent_temperature,
@@ -245,6 +264,11 @@ fn parse(body: &str) -> Result<Weather, String> {
         sunset: r.daily.sunset.first().map(|s| clock(s)).unwrap_or_default(),
         hours,
         days,
+        wind_direction: r.current.wind_direction_10m.rem_euclid(360.0).round() as u16 % 360,
+        uv_index: uv.max(0.0),
+        precipitation: r.current.precipitation.max(0.0),
+        pressure: if r.current.surface_pressure > 0.0 { r.current.surface_pressure } else { DEFAULT_PRESSURE_HPA },
+        air_quality: None,
         fetched_at: chrono::Local::now().timestamp(),
         timezone: r.timezone,
     })
@@ -252,6 +276,8 @@ fn parse(body: &str) -> Result<Weather, String> {
 
 /// Whole-request timeout for the forecast API.
 const HTTP_TIMEOUT: Duration = Duration::from_secs(15);
+/// Standard sea-level pressure when the forecast omits it, hPa.
+const DEFAULT_PRESSURE_HPA: f32 = 1013.25;
 /// States buffered for the UI.
 const UPDATE_QUEUE: usize = 4;
 /// Commands buffered from the UI and CLI.
@@ -268,7 +294,28 @@ fn fetch(q: WeatherQuery) -> Result<Weather, String> {
     crate::offline::check()?;
     let mut response = agent().get(&url(q)).header("User-Agent", concat!("mandara-shell/", env!("CARGO_PKG_VERSION"))).call().map_err(|e| tf("Weather request failed: {error}", &[("error", &e)]))?;
     let body = response.body_mut().read_to_string().map_err(|e| tf("Weather request failed: {error}", &[("error", &e)]))?;
-    parse(&body)
+    let mut weather = parse(&body)?;
+    weather.air_quality = air_quality(q);
+    Ok(weather)
+}
+
+/// The US Air Quality Index at the forecast point; a failed side request
+/// leaves the metric unknown instead of failing the weather.
+fn air_quality(q: WeatherQuery) -> Option<u8> {
+    #[derive(Deserialize)]
+    struct Current {
+        #[serde(default)]
+        us_aqi: Option<f32>,
+    }
+    #[derive(Deserialize)]
+    struct Reply {
+        current: Current,
+    }
+    let url = format!("https://air-quality-api.open-meteo.com/v1/air-quality?latitude={:.4}&longitude={:.4}&current=us_aqi&timezone=auto", q.latitude, q.longitude);
+    let mut response = agent().get(&url).header("User-Agent", concat!("mandara-shell/", env!("CARGO_PKG_VERSION"))).call().ok()?;
+    let body = response.body_mut().read_to_string().ok()?;
+    let aqi = serde_json::from_str::<Reply>(&body).ok()?.current.us_aqi?;
+    aqi.is_finite().then(|| aqi.clamp(0.0, 500.0).round() as u8)
 }
 
 /// The IANA time zone at a place (one small Open-Meteo request; blocking).

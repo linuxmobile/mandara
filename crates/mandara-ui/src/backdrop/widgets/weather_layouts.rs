@@ -1,0 +1,1232 @@
+//! The weather widget collection: forty-four Material 3 Expressive faces
+//! built from the shared painted marks. Each face sizes itself from
+//! reference pixels scaled by `k` (the widget's placement scale), fits its
+//! text to its cells and mirrors its reading order in right-to-left
+//! languages.
+
+use std::f32::consts::{PI, TAU};
+
+use mandara_config::desktop_widgets::{FontRole, WeatherLayout, WeatherWidget};
+use mandara_core::shape::Shape;
+
+use super::layout::{
+    Composition, DailyStrings, HourlyStrings, InkRole, Mark, MarkKind, Measure, TextStyle, WeatherStrings, face, fit, style,
+};
+
+/// Reference corner lengths and gaps, in reference px at 1080 px.
+const CARD_R: f32 = 32.0;
+const TILE_R: f32 = 22.0;
+const ALPHA_MUTED: f32 = 0.7;
+
+/// The weather collection's tonal turn from the theme accent toward the
+/// indigo-lavender palette the cards are drawn in.
+const WEATHER_TURN: u16 = 80;
+
+fn tint() -> InkRole {
+    InkRole::Tint(WEATHER_TURN)
+}
+
+fn soft() -> InkRole {
+    InkRole::Soft(WEATHER_TURN)
+}
+
+fn mist() -> InkRole {
+    InkRole::Mist(WEATHER_TURN)
+}
+
+fn deep() -> InkRole {
+    InkRole::Deep(WEATHER_TURN)
+}
+
+fn cloud() -> InkRole {
+    InkRole::Cloud
+}
+
+fn panel() -> InkRole {
+    InkRole::Panel
+}
+
+fn on_panel() -> InkRole {
+    InkRole::OnPanel
+}
+
+fn rect(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, radius: f32, ink: InkRole) {
+    out.push(Mark::new(MarkKind::Rect { x, y, w, h, radius, width: 0.0 }, ink).flat());
+}
+
+fn rect_a(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, radius: f32, ink: InkRole, alpha: f32) {
+    out.push(Mark::new(MarkKind::Rect { x, y, w, h, radius, width: 0.0 }, ink).flat().dim(alpha));
+}
+
+fn shaped_a(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, shape: Shape, ink: InkRole, alpha: f32) {
+    out.push(Mark::new(MarkKind::Shaped { x, y, w, h, shape, width: 0.0 }, ink).flat().dim(alpha));
+}
+
+fn disc_a(out: &mut Vec<Mark>, cx: f32, cy: f32, r: f32, ink: InkRole, alpha: f32) {
+    out.push(Mark::new(MarkKind::Disc { c: (cx, cy), r }, ink).flat().dim(alpha));
+}
+
+fn arc_a(out: &mut Vec<Mark>, cx: f32, cy: f32, r: f32, width: f32, start: f32, sweep: f32, ink: InkRole, alpha: f32) {
+    out.push(Mark::new(MarkKind::Arc { c: (cx, cy), r, width, start, sweep }, ink).flat().dim(alpha));
+}
+
+fn line_a(out: &mut Vec<Mark>, a: (f32, f32), b: (f32, f32), width: f32, ink: InkRole, alpha: f32) {
+    out.push(Mark::new(MarkKind::Line { a, b, width }, ink).flat().dim(alpha));
+}
+
+fn icon_a(out: &mut Vec<Mark>, name: &'static str, x: f32, y: f32, size: f32, ink: InkRole, alpha: f32) {
+    out.push(Mark::new(MarkKind::Icon { name, x, y, size }, ink).flat().dim(alpha));
+}
+
+fn cloud_art(out: &mut Vec<Mark>, cx: f32, cy: f32, w: f32, alpha: f32) {
+    let parts = [(-0.25_f32, 0.08_f32, 0.19_f32), (0.0, -0.06, 0.26), (0.24, 0.06, 0.20)];
+    // A soft blue rim keeps the white cloud legible on pale tinted cards.
+    for (dx, y, r) in parts {
+        disc_a(out, cx + dx * w, cy + y * w + w * 0.035, (r + 0.035) * w, panel(), 0.22 * alpha);
+    }
+    rect_a(out, cx - 0.465 * w, cy + 0.02 * w + w * 0.035, 0.93 * w, 0.33 * w, 0.165 * w, panel(), 0.22 * alpha);
+    for (dx, y, r) in parts {
+        disc_a(out, cx + dx * w, cy + y * w, r * w, InkRole::Fluff, alpha);
+    }
+    rect_a(out, cx - 0.43 * w, cy + 0.04 * w, 0.86 * w, 0.28 * w, 0.14 * w, InkRole::Fluff, alpha);
+}
+
+fn sun_blob(out: &mut Vec<Mark>, cx: f32, cy: f32, w: f32, alpha: f32) {
+    shaped_a(out, cx - w / 2.0, cy - w / 2.0, w, w, Shape::Cookie { lobes: 8, depth: 0.06 }, InkRole::Sun, alpha);
+}
+
+fn moon_crescent(out: &mut Vec<Mark>, cx: f32, cy: f32, r: f32, ink: InkRole, cut: InkRole, alpha: f32) {
+    disc_a(out, cx, cy, r, ink, alpha);
+    disc_a(out, cx + r * 0.42, cy - r * 0.16, r * 0.90, cut, 1.0);
+}
+
+fn weather_art(out: &mut Vec<Mark>, name: &'static str, x: f32, y: f32, size: f32, alpha: f32) {
+    let (cx, cy) = (x + size / 2.0, y + size / 2.0);
+    match name {
+        "sun" => sun_blob(out, cx, cy, size * 0.86, alpha),
+        "cloud-sun" => {
+            sun_blob(out, x + size * 0.36, y + size * 0.31, size * 0.65, alpha);
+            cloud_art(out, x + size * 0.60, y + size * 0.59, size * 0.69, alpha);
+        }
+        "cloud-moon" => {
+            icon_a(out, "moon", x + size * 0.50, y + size * 0.06, size * 0.40, panel(), alpha);
+            cloud_art(out, x + size * 0.42, y + size * 0.58, size * 0.72, alpha);
+        }
+        "cloud" => cloud_art(out, cx, cy + size * 0.02, size * 0.84, alpha),
+        "rain" | "drizzle" => {
+            cloud_art(out, cx, y + size * 0.40, size * 0.84, alpha);
+            for k in [-0.22_f32, 0.0, 0.22] {
+                line_a(out, (cx + k * size, y + size * 0.68), (cx + k * size - size * 0.06, y + size * 0.93), size * 0.09, panel(), alpha);
+            }
+        }
+        "snow" => {
+            cloud_art(out, cx, y + size * 0.40, size * 0.84, alpha);
+            for k in [-0.22_f32, 0.0, 0.22] {
+                disc_a(out, cx + k * size, y + size * 0.83, size * 0.07, panel(), alpha);
+            }
+        }
+        "fog" => {
+            for i in 0..3 {
+                line_a(out, (x + size * 0.18, y + size * (0.30 + i as f32 * 0.20)), (x + size * 0.82, y + size * (0.30 + i as f32 * 0.20)), size * 0.08, panel(), alpha);
+            }
+        }
+        "bolt" => {
+            cloud_art(out, cx, y + size * 0.40, size * 0.84, alpha);
+            out.push(Mark::new(MarkKind::Poly { pts: vec![(x + size * 0.56, y + size * 0.62), (x + size * 0.38, y + size * 0.82), (x + size * 0.55, y + size * 0.82), (x + size * 0.44, y + size * 1.0), (x + size * 0.72, y + size * 0.72), (x + size * 0.55, y + size * 0.72)] }, InkRole::Sun).flat().dim(alpha));
+        }
+        "moon" => icon_a(out, "moon", x + size * 0.12, y + size * 0.12, size * 0.76, panel(), alpha),
+        _ => icon_a(out, name, x, y, size, panel(), alpha),
+    }
+}
+
+/// Places text in the `[x, x + width]` region, aligned from the reading
+/// start (`0`), centre (`0.5`) or end (`1`). Text is cut with an ellipsis
+/// when it does not fit.
+fn label_a(
+    out: &mut Vec<Mark>,
+    m: &mut dyn Measure,
+    value: &str,
+    st: TextStyle,
+    x: f32,
+    y: f32,
+    width: f32,
+    ink: InkRole,
+    align: f32,
+    rtl: bool,
+    alpha: f32,
+) -> (f32, f32) {
+    let value = fit(value, &st, width.max(0.0), m);
+    let (w, h) = m.measure(&value, &st);
+    let a = if rtl { 1.0 - align } else { align };
+    let tx = x + (width - w).max(0.0) * a;
+    out.push(Mark::new(MarkKind::Text { text: value, style: st, x: tx, y, w, h }, ink).flat().dim(alpha));
+    (w, h)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn label(
+    out: &mut Vec<Mark>,
+    m: &mut dyn Measure,
+    value: &str,
+    st: TextStyle,
+    x: f32,
+    y: f32,
+    width: f32,
+    ink: InkRole,
+    align: f32,
+    rtl: bool,
+) -> (f32, f32) {
+    label_a(out, m, value, st, x, y, width, ink, align, rtl, 1.0)
+}
+
+fn mx(x: f32, w: f32, total: f32, rtl: bool) -> f32 {
+    if rtl { total - x - w } else { x }
+}
+
+fn day_of(s: &WeatherStrings, i: usize) -> DailyStrings {
+    s.daily.get(i).cloned().unwrap_or_else(|| DailyStrings { icon: s.icon, ..DailyStrings::default() })
+}
+
+fn hour_of(s: &WeatherStrings, i: usize) -> HourlyStrings {
+    s.hourly.get(i).cloned().unwrap_or_else(|| HourlyStrings { label: String::new(), icon: s.icon, temp: s.temp.clone(), temp_c: s.temp_c, precip: String::new() })
+}
+
+fn sun_position(s: &WeatherStrings) -> f32 {
+    s.sun_progress.clamp(0.0, 1.0)
+}
+
+/// Forty-four weather faces. Hero keeps its own painter (`layout.rs`).
+pub fn weather_widget(w: &WeatherWidget, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Composition {
+    let role = w.look.font;
+    let marks = match w.layout {
+        WeatherLayout::Hero => Vec::new(),
+        WeatherLayout::WeatherClockBar => weather_clock_bar(role, s, k, m),
+        WeatherLayout::VerticalForecastTower => vertical_forecast_tower(role, s, k, m),
+        WeatherLayout::WeatherForecast4Days => weather_forecast4(role, s, k, m),
+        WeatherLayout::WeatherAndCalendar => weather_and_calendar(role, s, k, m),
+        WeatherLayout::MaterialWeatherCard => material_weather_card(role, s, k, m, true),
+        WeatherLayout::MaterialWeatherCompact => material_weather_card(role, s, k, m, false),
+        WeatherLayout::WeatherForecastWeekly => weather_forecast_weekly(role, s, k, m),
+        WeatherLayout::MaterialWeatherRounded => material_weather_rounded(role, s, k, m),
+        WeatherLayout::MaterialAirQuality => material_metric(role, s, k, m, MetricKind::Air),
+        WeatherLayout::WeatherForecastHourly => weather_forecast_hourly(role, s, k, m),
+        WeatherLayout::MaterialUvIndex => material_metric(role, s, k, m, MetricKind::Uv),
+        WeatherLayout::MaterialSunrise => material_sun_card(role, s, k, m, false),
+        WeatherLayout::MaterialWeatherBar => material_weather_bar(role, s, k, m),
+        WeatherLayout::MaterialSunset => material_sun_card(role, s, k, m, true),
+        WeatherLayout::MaterialSunriseSunset => material_sunrise_sunset(role, s, k, m),
+        WeatherLayout::MaterialWeatherForecast4Days => material_forecast4(role, s, k, m),
+        WeatherLayout::CloverAirQuality => clover_metric(role, s, k, m, MetricKind::Air),
+        WeatherLayout::CloverUvIndex => clover_metric(role, s, k, m, MetricKind::Uv),
+        WeatherLayout::TriCellRibbon => tri_cell_ribbon(role, s, k, m),
+        WeatherLayout::QuatrefoilNight => quatrefoil_night(role, s, k, m),
+        WeatherLayout::ConditionsBento => conditions_bento(role, s, k, m),
+        WeatherLayout::FourHourStrip => four_hour_strip(role, s, k, m),
+        WeatherLayout::TriHourSquare => tri_hour_square(role, s, k, m),
+        WeatherLayout::Moonphase => moonphase_card(role, s, k, m),
+        WeatherLayout::WeatherCard3 => weather_card3(role, s, k, m),
+        WeatherLayout::WindSpeedDirection => wind_speed_direction(role, s, k, m),
+        WeatherLayout::MaterialWeatherPill => material_weather_pill(role, s, k, m),
+        WeatherLayout::WeatherBento => weather_bento(role, s, k, m),
+        WeatherLayout::HourlyCurve => hourly_curve(role, s, k, m),
+        WeatherLayout::DailyRangeStrip => daily_range_strip(role, s, k, m),
+        WeatherLayout::WeatherForecast7Days => weather_forecast7(role, s, k, m),
+        WeatherLayout::WeatherSummary => weather_summary(role, s, k, m),
+        WeatherLayout::FeelsLikeTile => feels_like_tile(role, s, k, m),
+        WeatherLayout::WindCompass => wind_compass(role, s, k, m),
+        WeatherLayout::RainForecast => rain_forecast(role, s, k, m),
+        WeatherLayout::PressureCard => pressure_card(role, s, k, m),
+        WeatherLayout::MoonriseCard => moonrise_card(role, s, k, m),
+        WeatherLayout::SunriseArc => sun_arc(role, s, k, m, false),
+        WeatherLayout::SunsetArc => sun_arc(role, s, k, m, true),
+        WeatherLayout::WeatherMosaic => weather_mosaic(role, s, k, m),
+        WeatherLayout::ForecastTimeline => forecast_timeline(role, s, k, m),
+        WeatherLayout::AirQualityBars => air_quality_bars(role, s, k, m),
+        WeatherLayout::UvDial => uv_dial(role, s, k, m),
+    };
+    Composition::of(marks)
+}
+
+fn weather_clock_bar(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(380.0), px(92.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(26.0), tint());
+    let lx = mx(px(8.0), px(214.0), w, s.rtl);
+    rect(&mut out, lx, px(8.0), px(214.0), px(76.0), px(38.0), panel());
+    label(&mut out, m, &s.clock, style(role, px(31.0), face::SEMIBOLD), lx, px(26.0), px(214.0), on_panel(), 0.5, s.rtl);
+    let rx = mx(px(230.0), px(142.0), w, s.rtl);
+    rect(&mut out, rx, px(8.0), px(142.0), px(76.0), px(38.0), cloud());
+    let badge_x = if s.rtl { rx + px(142.0) - px(56.0) } else { rx + px(8.0) };
+    shaped_a(&mut out, badge_x, px(23.0), px(46.0), px(46.0), Shape::Cookie { lobes: 8, depth: 0.08 }, soft(), 1.0);
+    weather_art(&mut out, s.icon, badge_x + px(6.0), px(29.0), px(34.0), 1.0);
+    let tx = if s.rtl { rx + px(6.0) } else { rx + px(58.0) };
+    label(&mut out, m, &s.temp, style(role, px(18.0), face::BOLD), tx, px(18.0), px(80.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(12.0), face::MEDIUM), tx, px(42.0), px(82.0), deep(), 0.0, s.rtl, 0.72);
+    out
+}
+
+fn vertical_forecast_tower(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(190.0), px(300.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(24.0), tint());
+    label_a(&mut out, m, &s.place, style(role, px(10.0), face::MEDIUM), px(14.0), px(14.0), px(120.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    label(&mut out, m, &s.temp, style(role, px(34.0), face::BOLD), px(14.0), px(30.0), px(120.0), deep(), 0.0, s.rtl);
+    let ix = mx(px(128.0), px(48.0), w, s.rtl);
+    weather_art(&mut out, s.icon, ix, px(24.0), px(48.0), 1.0);
+    label_a(&mut out, m, &s.condition, style(role, px(10.0), face::REGULAR), px(14.0), px(76.0), px(150.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    out.push(Mark::new(MarkKind::Wave { x: px(14.0), y: px(104.0), w: px(162.0), amp: px(2.5), waves: 4.0, width: px(2.0) }, panel()).flat().dim(0.5));
+    for i in 0..4 {
+        let d = day_of(s, i);
+        let y = px(116.0) + i as f32 * px(46.0);
+        rect(&mut out, px(14.0), y, px(162.0), px(40.0), px(13.0), cloud());
+        let day_x = if s.rtl { px(14.0) + px(162.0) - px(52.0) } else { px(14.0) + px(10.0) };
+        label_a(&mut out, m, &d.weekday, style(role, px(10.0), face::MEDIUM), day_x, y + px(13.0), px(42.0), deep(), 0.0, s.rtl, 0.82);
+        let ix = if s.rtl { px(14.0) + px(162.0) - px(66.0) } else { px(14.0) + px(58.0) };
+        weather_art(&mut out, d.icon, ix, y + px(9.0), px(22.0), 1.0);
+        let min_x = px(14.0) + px(162.0) - px(70.0);
+        let max_x = px(14.0) + px(162.0) - px(36.0);
+        label_a(&mut out, m, &d.min, style(role, px(10.0), face::MEDIUM), min_x, y + px(14.0), px(30.0), deep(), 1.0, s.rtl, 0.75);
+        label(&mut out, m, &d.max, style(role, px(10.0), face::SEMIBOLD), max_x, y + px(14.0), px(28.0), deep(), 1.0, s.rtl);
+    }
+    out
+}
+
+fn weather_forecast4(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(230.0), px(230.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(26.0), tint());
+    for i in 0..4 {
+        let d = day_of(s, i);
+        let y = px(12.0) + i as f32 * px(54.0);
+        let selected = if i == 0 { s.daily.first().is_none_or(|x| x.today) } else { d.today };
+        let (bg, ink) = if selected { (panel(), on_panel()) } else { (cloud(), deep()) };
+        rect(&mut out, px(12.0), y, px(206.0), px(46.0), px(23.0), bg);
+        let ix = if s.rtl { px(12.0) + px(206.0) - px(52.0) } else { px(12.0) + px(16.0) };
+        weather_art(&mut out, d.icon, ix, y + px(10.0), px(26.0), 1.0);
+        let day_region = if s.rtl { (px(12.0) + px(58.0), px(100.0)) } else { (px(12.0) + px(58.0), px(100.0)) };
+        label(&mut out, m, &d.day, style(role, px(14.0), face::SEMIBOLD), day_region.0, y + px(12.0), day_region.1, ink, 0.0, s.rtl);
+        let max_region = if s.rtl { (px(12.0) + px(14.0), px(34.0)) } else { (px(12.0) + px(206.0) - px(78.0), px(34.0)) };
+        let min_region = if s.rtl { (px(12.0) + px(52.0), px(30.0)) } else { (px(12.0) + px(206.0) - px(36.0), px(30.0)) };
+        label(&mut out, m, &d.max, style(role, px(13.0), face::SEMIBOLD), max_region.0, y + px(13.0), max_region.1, ink, 1.0, s.rtl);
+        label_a(&mut out, m, &d.min, style(role, px(12.0), face::MEDIUM), min_region.0, y + px(14.0), min_region.1, ink, 1.0, s.rtl, if selected { 0.8 } else { 0.65 });
+    }
+    out
+}
+
+fn weather_and_calendar(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(440.0), px(220.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(30.0), tint());
+    let panel_x = mx(px(14.0), px(150.0), w, s.rtl);
+    rect(&mut out, panel_x, px(14.0), px(150.0), px(192.0), px(24.0), panel());
+    label(&mut out, m, &s.weekday, style(role, px(14.0), face::SEMIBOLD), panel_x, px(34.0), px(150.0), on_panel(), 0.5, s.rtl);
+    label(&mut out, m, &s.day_number, style(role, px(72.0), face::BOLD), panel_x, px(66.0), px(150.0), on_panel(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.month, style(role, px(16.0), face::REGULAR), panel_x, px(150.0), px(150.0), on_panel(), 0.5, s.rtl, 0.85);
+    let right_x = if s.rtl { px(16.0) } else { px(180.0) };
+    let right_w = px(246.0);
+    let icon_x = if s.rtl { right_x + right_w - px(62.0) } else { right_x };
+    weather_art(&mut out, s.icon, icon_x, px(18.0), px(58.0), 1.0);
+    let temp_x = if s.rtl { right_x } else { right_x + px(62.0) };
+    label(&mut out, m, &s.temp, style(role, px(36.0), face::BOLD), temp_x, px(22.0), px(86.0), deep(), 0.0, s.rtl);
+    let stack_x = if s.rtl { right_x } else { right_x + px(152.0) };
+    let stack_w = px(94.0);
+    label(&mut out, m, &s.condition, style(role, px(12.0), face::SEMIBOLD), stack_x, px(20.0), stack_w, deep(), 1.0, s.rtl);
+    let hl = format!("H {}  L {}", s.high, s.low);
+    label_a(&mut out, m, &hl, style(role, px(10.0), face::MEDIUM), stack_x, px(42.0), stack_w, deep(), 1.0, s.rtl, 0.72);
+    let week_y = px(88.0);
+    rect(&mut out, right_x, week_y, right_w, px(60.0), px(20.0), cloud());
+    let cell_w = right_w / 7.0;
+    for (i, (name, day, today)) in s.week.iter().take(7).enumerate() {
+        let col = if s.rtl { 6 - i } else { i };
+        let cx = right_x + col as f32 * cell_w;
+        if *today {
+            rect(&mut out, cx + px(3.0), week_y + px(6.0), cell_w - px(6.0), px(48.0), px(16.0), panel());
+        }
+        let ink = if *today { on_panel() } else { deep() };
+        label_a(&mut out, m, name, style(role, px(9.0), face::MEDIUM), cx, week_y + px(10.0), cell_w, ink, 0.5, s.rtl, 0.7);
+        label(&mut out, m, day, style(role, px(12.0), face::SEMIBOLD), cx, week_y + px(29.0), cell_w, ink, 0.5, s.rtl);
+    }
+    if let Some((time, title)) = &s.next_event {
+        let y = px(164.0);
+        rect(&mut out, right_x, y, right_w, px(36.0), px(18.0), soft());
+        let dot_x = if s.rtl { right_x + right_w - px(18.0) } else { right_x + px(14.0) };
+        disc_a(&mut out, dot_x, y + px(18.0), px(4.0), panel(), 1.0);
+        let text_x = if s.rtl { right_x + px(12.0) } else { right_x + px(28.0) };
+        label(&mut out, m, &format!("{time}  {title}"), style(role, px(11.0), face::SEMIBOLD), text_x, y + px(11.0), right_w - px(42.0), deep(), 0.0, s.rtl);
+    }
+    out
+}
+
+fn material_weather_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure, with_place: bool) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(210.0), px(210.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(26.0), tint());
+    let icon_size = if with_place { px(92.0) } else { px(96.0) };
+    weather_art(&mut out, s.icon, (w - icon_size) / 2.0, px(if with_place { 20.0 } else { 16.0 }), icon_size, 1.0);
+    let (temp_size, temp_y) = if with_place { (px(34.0), px(112.0)) } else { (px(46.0), px(116.0)) };
+    label(&mut out, m, &s.temp_full, style(role, temp_size, face::BOLD), px(14.0), temp_y, w - px(28.0), deep(), 0.5, s.rtl);
+    if with_place {
+        label(&mut out, m, &s.place, style(role, px(18.0), face::MEDIUM), px(14.0), px(160.0), w - px(28.0), deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+fn weather_forecast_weekly(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(420.0), px(210.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(30.0), tint());
+    let left_x = mx(px(14.0), px(150.0), w, s.rtl);
+    rect(&mut out, left_x, px(14.0), px(150.0), px(182.0), px(24.0), panel());
+    label(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), left_x, px(30.0), px(150.0), on_panel(), 0.5, s.rtl);
+    weather_art(&mut out, s.icon, left_x + px(48.0), px(52.0), px(54.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(36.0), face::BOLD), left_x, px(112.0), px(150.0), on_panel(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(11.0), face::REGULAR), left_x, px(160.0), px(150.0), on_panel(), 0.5, s.rtl, 0.85);
+    let grid_x = if s.rtl { px(14.0) } else { px(176.0) };
+    let grid_w = px(230.0);
+    let cell_w = (grid_w - px(16.0)) / 3.0;
+    let cell_h = (px(182.0) - px(10.0)) / 2.0;
+    for i in 0..6 {
+        let d = day_of(s, i);
+        let col = if s.rtl { 2 - (i % 3) } else { i % 3 };
+        let row = i / 3;
+        let x = grid_x + col as f32 * (cell_w + px(8.0));
+        let y = px(14.0) + row as f32 * (cell_h + px(10.0));
+        rect(&mut out, x, y, cell_w, cell_h, px(18.0), cloud());
+        label_a(&mut out, m, &d.weekday, style(role, px(10.0), face::MEDIUM), x, y + px(10.0), cell_w, deep(), 0.5, s.rtl, 0.7);
+        weather_art(&mut out, d.icon, x + (cell_w - px(28.0)) / 2.0, y + px(24.0), px(28.0), 1.0);
+        label(&mut out, m, &d.max, style(role, px(14.0), face::SEMIBOLD), x, y + px(58.0), cell_w, deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+fn weather_forecast_hourly(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(420.0), px(180.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(30.0), tint());
+    weather_art(&mut out, s.icon, px(20.0), px(14.0), px(42.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(32.0), face::BOLD), px(72.0), px(8.0), px(130.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.place, style(role, px(14.0), face::SEMIBOLD), px(250.0), px(14.0), px(150.0), deep(), 1.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(11.0), face::MEDIUM), px(250.0), px(38.0), px(150.0), deep(), 1.0, s.rtl, ALPHA_MUTED);
+    let strip_x = px(16.0);
+    let strip_w = w - px(32.0);
+    let gap = px(6.0);
+    let col_w = (strip_w - gap * 5.0) / 6.0;
+    for i in 0..6 {
+        let hr = hour_of(s, i);
+        let x = strip_x + i as f32 * (col_w + gap);
+        let (bg, ink) = if i == 0 { (panel(), on_panel()) } else { (cloud(), deep()) };
+        rect(&mut out, x, px(76.0), col_w, px(90.0), px(22.0), bg);
+        label_a(&mut out, m, &hr.label, style(role, px(9.0), face::MEDIUM), x, px(84.0), col_w, ink, 0.5, s.rtl, 0.72);
+        weather_art(&mut out, hr.icon, x + (col_w - px(26.0)) / 2.0, px(104.0), px(26.0), 1.0);
+        label(&mut out, m, &hr.temp, style(role, px(11.0), face::SEMIBOLD), x, px(142.0), col_w, ink, 0.5, s.rtl);
+    }
+    out
+}
+
+fn material_weather_rounded(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(230.0), px(230.0));
+    let mut out = Vec::new();
+    shaped_a(&mut out, px(8.0), px(8.0), w - px(16.0), h - px(16.0), Shape::Cookie { lobes: 8, depth: 0.12 }, tint(), 1.0);
+    weather_art(&mut out, s.icon, (w - px(68.0)) / 2.0, px(46.0), px(68.0), 1.0);
+    label(&mut out, m, &s.temp_full, style(role, px(42.0), face::BOLD), px(14.0), px(126.0), w - px(28.0), deep(), 0.5, s.rtl);
+    out
+}
+
+#[derive(Copy, Clone)]
+enum MetricKind {
+    Air,
+    Uv,
+}
+
+fn material_metric(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure, kind: MetricKind) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(200.0), px(220.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), soft());
+    rect(&mut out, 0.0, 0.0, w, px(112.0), px(28.0), tint());
+    rect(&mut out, 0.0, px(84.0), w, px(28.0), 0.0, tint());
+    let (value, label_text, short, icon) = match kind {
+        MetricKind::Air => (&s.aqi, &s.aqi_label, &s.label_aqi, "wind"),
+        MetricKind::Uv => (&s.uv, &s.uv_label, &s.label_uv, "sun"),
+    };
+    icon_a(&mut out, icon, px(18.0), px(16.0), px(26.0), panel(), 1.0);
+    label(&mut out, m, label_text, style(role, px(17.0), face::SEMIBOLD), px(18.0), px(48.0), px(164.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.place, style(role, px(12.0), face::MEDIUM), px(18.0), px(74.0), px(164.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    label_a(&mut out, m, short, style(role, px(10.0), face::MEDIUM), px(120.0), px(22.0), px(62.0), deep(), 1.0, s.rtl, 0.6);
+    label(&mut out, m, value, style(role, px(44.0), face::BOLD), px(20.0), px(132.0), px(160.0), deep(), 0.0, s.rtl);
+    out
+}
+
+fn material_sun_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure, sunset: bool) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(200.0), px(210.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    let (title, time) = if sunset { (&s.label_sunset, &s.sunset) } else { (&s.label_sunrise, &s.sunrise) };
+    let clip = Shape::Rect { radius: px(28.0) }.outline(w, h);
+    if sunset {
+        label_a(&mut out, m, title, style(role, px(14.0), face::MEDIUM), px(14.0), px(22.0), w - px(28.0), deep(), 0.5, s.rtl, 0.85);
+        label(&mut out, m, time, style(role, px(30.0), face::BOLD), px(14.0), px(44.0), w - px(28.0), deep(), 0.5, s.rtl);
+        sun_fan(&mut out, w / 2.0, h, px(184.0), px(100.0), &clip);
+    } else {
+        fan_down(&mut out, w / 2.0, 0.0, px(184.0), px(100.0), &clip);
+        label_a(&mut out, m, title, style(role, px(14.0), face::MEDIUM), px(14.0), px(136.0), w - px(28.0), deep(), 0.5, s.rtl, 0.85);
+        label(&mut out, m, time, style(role, px(30.0), face::BOLD), px(14.0), px(158.0), w - px(28.0), deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+/// Smooth half-cookie polygon: the lower (or upper) half of a scalloped
+/// cookie clipped flat at `top` / `base`.
+fn half_cookie(cx: f32, edge: f32, w: f32, h: f32, lobes: f32, depth: f32, down: bool) -> Vec<(f32, f32)> {
+    let mut pts = Vec::with_capacity(49);
+    let steps = 48;
+    for i in 0..=steps {
+        let a = PI * i as f32 / steps as f32;
+        let bump = 1.0 - depth * (1.0 - (lobes * a).cos()) / 2.0;
+        let x = cx + (w / 2.0) * a.cos() * bump;
+        let dy = h * a.sin() * bump;
+        pts.push((x, if down { edge + dy } else { edge - dy }));
+    }
+    pts
+}
+
+/// Sutherland-Hodgman clip of `subject` against the convex polygon `clip`.
+fn clip_polygon(subject: &[(f32, f32)], clip: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    if subject.is_empty() || clip.len() < 3 {
+        return subject.to_vec();
+    }
+    let area: f32 = clip.iter().zip(clip.iter().cycle().skip(1)).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+    let sign = if area >= 0.0 { 1.0 } else { -1.0 };
+    let mut output = subject.to_vec();
+    for i in 0..clip.len() {
+        let a = clip[i];
+        let b = clip[(i + 1) % clip.len()];
+        let input = std::mem::take(&mut output);
+        if input.is_empty() {
+            break;
+        }
+        let inside = |p: (f32, f32)| sign * ((b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0)) >= 0.0;
+        let intersect = |p: (f32, f32), q: (f32, f32)| -> (f32, f32) {
+            let r = (q.0 - p.0, q.1 - p.1);
+            let s = (b.0 - a.0, b.1 - a.1);
+            let denom = r.0 * s.1 - r.1 * s.0;
+            if denom.abs() < 1e-6 {
+                return q;
+            }
+            let t = ((a.0 - p.0) * s.1 - (a.1 - p.1) * s.0) / denom;
+            (p.0 + t * r.0, p.1 + t * r.1)
+        };
+        let mut prev = *input.last().unwrap_or(&(0.0, 0.0));
+        let mut prev_in = inside(prev);
+        for &cur in &input {
+            let cur_in = inside(cur);
+            if cur_in {
+                if !prev_in {
+                    output.push(intersect(prev, cur));
+                }
+                output.push(cur);
+            } else if prev_in {
+                output.push(intersect(prev, cur));
+            }
+            prev = cur;
+            prev_in = cur_in;
+        }
+    }
+    output
+}
+
+/// Layered scalloped half-cookie rising from the foot of a sun card.
+fn sun_fan(out: &mut Vec<Mark>, cx: f32, base: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)]) {
+    let layers = [(1.0_f32, 0.55_f32, soft()), (0.80, 1.0, soft()), (0.58, 1.0, panel())];
+    for (scale, alpha, ink) in layers {
+        let pts = clip_polygon(&half_cookie(cx, base, max_w * scale, max_h * scale, 12.0, 0.10, false), clip);
+        if pts.len() >= 3 {
+            out.push(Mark::new(MarkKind::Poly { pts }, ink).flat().dim(alpha));
+        }
+    }
+}
+
+/// Layered scalloped half-cookie hanging from the top of a sun card.
+fn fan_down(out: &mut Vec<Mark>, cx: f32, top: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)]) {
+    let layers = [(1.0_f32, 0.55_f32, soft()), (0.80, 1.0, soft()), (0.58, 1.0, panel())];
+    for (scale, alpha, ink) in layers {
+        let pts = clip_polygon(&half_cookie(cx, top, max_w * scale, max_h * scale, 12.0, 0.10, true), clip);
+        if pts.len() >= 3 {
+            out.push(Mark::new(MarkKind::Poly { pts }, ink).flat().dim(alpha));
+        }
+    }
+}
+
+fn material_weather_bar(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(420.0), px(110.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(55.0), tint());
+    let fx = mx(px(14.0), px(72.0), w, s.rtl);
+    shaped_a(&mut out, fx, px(19.0), px(72.0), px(72.0), Shape::Cookie { lobes: 8, depth: 0.09 }, soft(), 1.0);
+    weather_art(&mut out, s.icon, fx + px(13.0), px(32.0), px(46.0), 1.0);
+    let tx = if s.rtl { px(96.0) } else { px(104.0) };
+    label(&mut out, m, &s.temp_full, style(role, px(32.0), face::BOLD), tx, px(24.0), px(150.0), deep(), 0.0, s.rtl);
+    let pin_x = if s.rtl { px(96.0) + px(126.0) - px(14.0) } else { px(104.0) };
+    icon_a(&mut out, "map-pin", pin_x, px(70.0), px(14.0), deep(), ALPHA_MUTED);
+    let place_x = if s.rtl { px(96.0) } else { px(104.0) + px(18.0) };
+    label_a(&mut out, m, &s.place, style(role, px(12.0), face::MEDIUM), place_x, px(68.0), px(150.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    let cond_x = if s.rtl { px(16.0) } else { px(274.0) };
+    label(&mut out, m, &s.condition, style(role, px(14.0), face::SEMIBOLD), cond_x, px(42.0), px(130.0), deep(), if s.rtl { 0.0 } else { 1.0 }, s.rtl);
+    out
+}
+
+fn material_sunrise_sunset(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(210.0), px(230.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    rect(&mut out, px(10.0), px(114.0), w - px(20.0), px(106.0), px(22.0), soft());
+    label(&mut out, m, &s.label_sunrise, style(role, px(12.0), face::MEDIUM), px(20.0), px(22.0), px(132.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.sunrise, style(role, px(24.0), face::BOLD), px(20.0), px(40.0), px(132.0), deep(), 0.0, s.rtl);
+    let clip = Shape::Rect { radius: px(28.0) }.outline(w, h);
+    fan_down(&mut out, w - px(52.0), 0.0, px(96.0), px(62.0), &clip);
+    label(&mut out, m, &s.label_sunset, style(role, px(12.0), face::MEDIUM), px(20.0), px(134.0), px(132.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.sunset, style(role, px(24.0), face::BOLD), px(20.0), px(152.0), px(132.0), deep(), 0.0, s.rtl);
+    sun_fan(&mut out, w - px(52.0), px(208.0), px(96.0), px(62.0), &clip);
+    out
+}
+
+fn material_forecast4(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(440.0), px(200.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    let left_x = mx(px(14.0), px(136.0), w, s.rtl);
+    rect_a(&mut out, left_x, px(14.0), px(136.0), px(172.0), px(22.0), soft(), 0.45);
+    weather_art(&mut out, s.icon, left_x + px(45.0), px(26.0), px(46.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(36.0), face::BOLD), left_x, px(84.0), px(136.0), deep(), 0.5, s.rtl);
+    label(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), left_x, px(128.0), px(136.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(10.0), face::REGULAR), left_x, px(150.0), px(136.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+    let rows_x = if s.rtl { px(14.0) } else { px(166.0) };
+    let rows_w = px(258.0);
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for i in 0..4 {
+        let d = day_of(s, i);
+        lo = lo.min(d.min_c);
+        hi = hi.max(d.max_c);
+    }
+    let span = (hi - lo).max(1.0);
+    let at = |x: f32, w: f32| if s.rtl { rows_x + rows_w - px(x) - px(w) } else { rows_x + px(x) };
+    for i in 0..4 {
+        let d = day_of(s, i);
+        let y = px(20.0) + i as f32 * px(42.0);
+        label(&mut out, m, &d.day, style(role, px(12.0), face::SEMIBOLD), at(0.0, 50.0), y + px(4.0), px(50.0), deep(), 0.0, s.rtl);
+        weather_art(&mut out, d.icon, at(56.0, 22.0), y, px(22.0), 1.0);
+        label_a(&mut out, m, &d.min, style(role, px(11.0), face::MEDIUM), at(82.0, 32.0), y + px(5.0), px(32.0), deep(), 1.0, s.rtl, 0.7);
+        let track_x = at(120.0, 100.0);
+        let track_w = px(100.0);
+        rect_a(&mut out, track_x, y + px(12.0), track_w, px(5.0), px(2.5), soft(), 0.55);
+        let a = (d.min_c - lo) / span;
+        let b = (d.max_c - lo) / span;
+        let bx = if s.rtl { track_x + track_w - b * track_w } else { track_x + a * track_w };
+        let fill_w = ((b - a).max(0.06)) * track_w;
+        rect(&mut out, bx, y + px(12.0), fill_w, px(5.0), px(2.5), panel());
+        if !s.rtl { rect(&mut out, bx + fill_w * 0.42, y + px(12.0), fill_w * 0.58, px(5.0), px(2.5), InkRole::Sun); } else { rect(&mut out, bx, y + px(12.0), fill_w * 0.58, px(5.0), px(2.5), InkRole::Sun); }
+        label(&mut out, m, &d.max, style(role, px(11.0), face::SEMIBOLD), at(230.0, 28.0), y + px(5.0), px(28.0), deep(), 1.0, s.rtl);
+        if i + 1 < 4 {
+            line_a(&mut out, (at(0.0, 258.0), y + px(35.0)), (at(0.0, 258.0) + px(258.0), y + px(35.0)), px(0.75), deep(), 0.08);
+        }
+    }
+    out
+}
+
+fn clover_metric(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure, kind: MetricKind) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(230.0), px(230.0));
+    let mut out = Vec::new();
+    shaped_a(&mut out, px(6.0), px(6.0), w - px(12.0), h - px(12.0), Shape::Cookie { lobes: 8, depth: 0.13 }, mist(), 1.0);
+    let (value, category, fraction, short) = match kind {
+        MetricKind::Air => {
+            let good = s.aqi.parse::<f32>().map(|v| (1.0 - v / 100.0).clamp(0.08, 1.0)).unwrap_or(0.5);
+            (&s.aqi, &s.aqi_label, good, &s.label_aqi)
+        }
+        MetricKind::Uv => (&s.uv, &s.uv_label, s.uv_fraction, &s.label_uv),
+    };
+    let (cx, cy) = (w / 2.0, h / 2.0);
+    let r = px(74.0);
+    arc_a(&mut out, cx, cy, r, px(9.0), 0.0, TAU, panel(), 0.22);
+    arc_a(&mut out, cx, cy, r, px(9.0), -PI / 2.0, TAU * fraction.clamp(0.04, 1.0), panel(), 1.0);
+    label_a(&mut out, m, short, style(role, px(10.0), face::MEDIUM), cx - px(66.0), cy - px(48.0), px(132.0), deep(), 0.5, s.rtl, 0.65);
+    label(&mut out, m, value, style(role, px(34.0), face::BOLD), cx - px(66.0), cy - px(30.0), px(132.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, category, style(role, px(11.0), face::SEMIBOLD), cx - px(66.0), cy + px(22.0), px(132.0), deep(), 0.5, s.rtl, 0.75);
+    out
+}
+
+fn tri_cell_ribbon(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(430.0), px(120.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(60.0), tint());
+    let circle_x = mx(px(14.0), px(92.0), w, s.rtl);
+    rect_a(&mut out, circle_x, px(14.0), px(92.0), px(92.0), px(46.0), soft(), 0.45);
+    weather_art(&mut out, s.icon, circle_x + px(18.0), px(32.0), px(56.0), 1.0);
+    let mid_x = if s.rtl { px(110.0) } else { px(116.0) };
+    label(&mut out, m, &s.temp, style(role, px(38.0), face::BOLD), mid_x, px(16.0), px(128.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.condition, style(role, px(14.0), face::SEMIBOLD), mid_x, px(64.0), px(140.0), deep(), 0.0, s.rtl);
+    let hl = format!("H {} L {}", s.high, s.low);
+    label_a(&mut out, m, &hl, style(role, px(10.0), face::MEDIUM), mid_x, px(88.0), px(140.0), deep(), 0.0, s.rtl, 0.72);
+    let right_x = mx(px(286.0), px(132.0), w, s.rtl);
+    rect(&mut out, right_x, px(15.0), px(132.0), px(90.0), px(28.0), cloud());
+    for j in 0..2 {
+        let hr = hour_of(s, 2 + j * 2);
+        let col_x = right_x + j as f32 * px(66.0);
+        label_a(&mut out, m, &hr.label, style(role, px(9.0), face::MEDIUM), col_x, px(24.0), px(66.0), deep(), 0.5, s.rtl, 0.65);
+        weather_art(&mut out, hr.icon, col_x + px(21.0), px(44.0), px(24.0), 1.0);
+        label(&mut out, m, &hr.temp, style(role, px(11.0), face::SEMIBOLD), col_x, px(76.0), px(66.0), deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+fn quatrefoil_night(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(230.0), px(230.0));
+    let mut out = Vec::new();
+    shaped_a(&mut out, px(8.0), px(8.0), w - px(16.0), h - px(16.0), Shape::Cookie { lobes: 4, depth: 0.15 }, soft(), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(36.0), face::BOLD), px(36.0), px(74.0), px(120.0), deep(), 0.0, s.rtl);
+    let mx = if s.rtl { px(38.0) } else { px(156.0) };
+    moon_crescent(&mut out, mx + px(20.0), px(94.0), px(20.0), panel(), soft(), 1.0);
+    disc_a(&mut out, mx + px(34.0), px(80.0), px(3.0), InkRole::Sun, 1.0);
+    label(&mut out, m, &s.condition, style(role, px(14.0), face::SEMIBOLD), px(26.0), px(138.0), w - px(52.0), deep(), 0.5, s.rtl);
+    let foot = if s.place.is_empty() { s.rain_chance.clone() } else { format!("{} · {}", s.place, s.rain_chance) };
+    label_a(&mut out, m, &foot, style(role, px(9.0), face::MEDIUM), px(26.0), px(162.0), w - px(52.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+    out
+}
+
+fn conditions_bento(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(210.0), px(220.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    label(&mut out, m, &s.temp, style(role, px(34.0), face::BOLD), px(18.0), px(16.0), px(130.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.place, style(role, px(13.0), face::SEMIBOLD), px(18.0), px(60.0), px(128.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(11.0), face::REGULAR), px(18.0), px(80.0), px(132.0), deep(), 0.0, s.rtl, 0.75);
+    let ix = mx(px(134.0), px(58.0), w, s.rtl);
+    weather_art(&mut out, s.icon, ix, px(16.0), px(54.0), 1.0);
+    let tile_w = (w - px(36.0) - px(10.0)) / 2.0;
+    for j in 0..2 {
+        let col = if s.rtl { 1 - j } else { j };
+        let x = px(18.0) + col as f32 * (tile_w + px(10.0));
+        let y = px(116.0);
+        rect(&mut out, x, y, tile_w, px(90.0), px(18.0), cloud());
+        let (icon, unit) = if j == 0 { ("droplet", "") } else { ("wind", s.wind_unit.as_str()) };
+        icon_a(&mut out, icon, x + px(12.0), y + px(10.0), px(18.0), panel(), 1.0);
+        if j == 0 {
+            label(&mut out, m, &s.rain_chance, style(role, px(19.0), face::BOLD), x + px(12.0), y + px(34.0), tile_w - px(24.0), deep(), 0.0, s.rtl);
+            label_a(&mut out, m, &s.label_rain, style(role, px(10.0), face::MEDIUM), x + px(12.0), y + px(64.0), tile_w - px(24.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+        } else {
+            label(&mut out, m, &s.wind_number, style(role, px(20.0), face::BOLD), x + px(12.0), y + px(34.0), tile_w - px(24.0), deep(), 0.0, s.rtl);
+            label_a(&mut out, m, unit, style(role, px(10.0), face::MEDIUM), x + px(12.0), y + px(62.0), tile_w - px(24.0), deep(), 0.0, s.rtl, 0.72);
+        }
+    }
+    out
+}
+
+fn four_hour_strip(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(430.0), px(110.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(55.0), tint());
+    let cx = mx(px(12.0), px(80.0), w, s.rtl);
+    rect(&mut out, cx, px(15.0), px(80.0), px(80.0), px(40.0), panel());
+    weather_art(&mut out, s.icon, cx + px(26.0), px(24.0), px(28.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(18.0), face::BOLD), cx, px(56.0), px(80.0), on_panel(), 0.5, s.rtl);
+    let strip_x = if s.rtl { px(12.0) } else { px(104.0) };
+    let strip_w = px(312.0);
+    rect(&mut out, strip_x, px(12.0), strip_w, px(86.0), px(43.0), cloud());
+    let col_w = strip_w / 4.0;
+    for j in 0..4 {
+        let hr = hour_of(s, 2 + j);
+        let col = if s.rtl { 3 - j } else { j };
+        let x = strip_x + col as f32 * col_w;
+        label_a(&mut out, m, &hr.label, style(role, px(9.0), face::MEDIUM), x, px(22.0), col_w, deep(), 0.5, s.rtl, 0.65);
+        weather_art(&mut out, hr.icon, x + (col_w - px(24.0)) / 2.0, px(38.0), px(24.0), 1.0);
+        label(&mut out, m, &hr.temp, style(role, px(11.0), face::SEMIBOLD), x, px(72.0), col_w, deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+fn tri_hour_square(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(210.0), px(230.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    rect(&mut out, px(14.0), px(14.0), w - px(28.0), px(96.0), px(22.0), cloud());
+    label(&mut out, m, &s.temp, style(role, px(34.0), face::BOLD), px(28.0), px(24.0), px(100.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(11.0), face::MEDIUM), px(28.0), px(60.0), px(110.0), deep(), 0.0, s.rtl, 0.8);
+    let ix = mx(px(140.0), px(42.0), w, s.rtl);
+    weather_art(&mut out, s.icon, ix, px(34.0), px(42.0), 1.0);
+    let col_w = (w - px(28.0) - px(16.0)) / 3.0;
+    for j in 0..3 {
+        let hr = hour_of(s, 2 + j);
+        let col = if s.rtl { 2 - j } else { j };
+        let x = px(14.0) + col as f32 * (col_w + px(8.0));
+        let y = px(120.0);
+        rect(&mut out, x, y, col_w, px(96.0), px(18.0), cloud());
+        label_a(&mut out, m, &hr.label, style(role, px(9.0), face::MEDIUM), x, y + px(10.0), col_w, deep(), 0.5, s.rtl, 0.65);
+        weather_art(&mut out, hr.icon, x + (col_w - px(22.0)) / 2.0, y + px(24.0), px(22.0), 1.0);
+        label(&mut out, m, &hr.temp, style(role, px(11.0), face::SEMIBOLD), x, y + px(58.0), col_w, deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+fn moonphase_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(210.0), px(210.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    moon_crescent(&mut out, w / 2.0, px(78.0), px(48.0), panel(), tint(), 1.0);
+    label(&mut out, m, &s.moon_label, style(role, px(15.0), face::SEMIBOLD), px(12.0), px(142.0), w - px(24.0), deep(), 0.5, s.rtl);
+    rect_a(&mut out, px(32.0), px(170.0), w - px(64.0), px(28.0), px(14.0), soft(), 0.6);
+    label_a(&mut out, m, &s.moon_next, style(role, px(10.0), face::MEDIUM), px(32.0), px(178.0), w - px(64.0), deep(), 0.5, s.rtl, 0.85);
+    out
+}
+
+fn weather_card3(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(440.0), px(220.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
+    let left_x = mx(px(14.0), px(194.0), w, s.rtl);
+    rect(&mut out, left_x, px(14.0), px(194.0), px(192.0), px(24.0), panel());
+    label(&mut out, m, &s.place, style(role, px(13.0), face::SEMIBOLD), left_x + px(16.0), px(28.0), px(140.0), on_panel(), 0.0, s.rtl);
+    weather_art(&mut out, s.icon, left_x + px(134.0), px(28.0), px(48.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(54.0), face::BOLD), left_x + px(16.0), px(54.0), px(150.0), on_panel(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(12.0), face::REGULAR), left_x + px(16.0), px(134.0), px(162.0), on_panel(), 0.0, s.rtl, 0.85);
+    label_a(&mut out, m, &s.updated, style(role, px(9.0), face::MEDIUM), left_x + px(16.0), px(158.0), px(162.0), on_panel(), 0.0, s.rtl, ALPHA_MUTED);
+    let grid_x = if s.rtl { px(14.0) } else { px(222.0) };
+    let grid_w = px(204.0);
+    let cell_w = (grid_w - px(8.0)) / 2.0;
+    let cell_h = (px(192.0) - px(8.0)) / 2.0;
+    let values = [(&s.label_feels, s.feels.as_str()), (&s.label_wind, s.wind.as_str()), (&s.label_humidity, s.humidity.as_str()), (&s.label_rain, s.rain.as_str())];
+    for (i, (title, value)) in values.iter().enumerate() {
+        let col = if s.rtl { 1 - (i % 2) } else { i % 2 };
+        let row = i / 2;
+        let x = grid_x + col as f32 * (cell_w + px(8.0));
+        let y = px(14.0) + row as f32 * (cell_h + px(8.0));
+        if i == 0 || i == 3 {
+            rect_a(&mut out, x, y, cell_w, cell_h, px(20.0), soft(), 0.58);
+        } else {
+            rect(&mut out, x, y, cell_w, cell_h, px(20.0), cloud());
+        }
+        label_a(&mut out, m, title, style(role, px(9.0), face::MEDIUM), x + px(10.0), y + px(12.0), cell_w - px(20.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+        label(&mut out, m, value, style(role, px(14.0), face::SEMIBOLD), x + px(10.0), y + px(36.0), cell_w - px(20.0), deep(), 0.0, s.rtl);
+    }
+    out
+}
+
+fn arrow_poly(cx: f32, cy: f32, length: f32, width: f32, degrees: f32, ink: InkRole) -> Mark {
+    let a = (degrees - 90.0).to_radians();
+    let (sx, sy) = (a.cos(), a.sin());
+    let (px, py) = (-sy, sx);
+    let tip = (cx + sx * length, cy + sy * length);
+    let tail = (cx - sx * length * 0.35, cy - sy * length * 0.35);
+    let left = (tail.0 + px * width, tail.1 + py * width);
+    let right = (tail.0 - px * width, tail.1 - py * width);
+    let notch = (cx + sx * length * 0.15, cy + sy * length * 0.15);
+    Mark::new(MarkKind::Poly { pts: vec![tip, left, notch, right] }, ink).flat()
+}
+
+fn wind_speed_direction(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(200.0), px(220.0));
+    let mut out = Vec::new();
+    shaped_a(&mut out, px(10.0), px(10.0), w - px(20.0), h - px(20.0), Shape::Arch, soft(), 1.0);
+    let (cx, cy) = (w / 2.0, px(72.0));
+    disc_a(&mut out, cx, cy, px(28.0), cloud(), 1.0);
+    out.push(arrow_poly(cx, cy, px(17.0), px(7.0), s.wind_degrees, panel()));
+    label(&mut out, m, &s.wind_number, style(role, px(28.0), face::BOLD), px(20.0), px(114.0), w - px(40.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.wind_unit, style(role, px(10.0), face::MEDIUM), px(20.0), px(150.0), w - px(40.0), deep(), 0.5, s.rtl, 0.75);
+    let dir = format!("{} {}", s.wind_dir, s.label_wind);
+    label_a(&mut out, m, &dir, style(role, px(10.0), face::MEDIUM), px(20.0), px(174.0), w - px(40.0), deep(), 0.5, s.rtl, 0.78);
+    out
+}
+
+fn material_weather_pill(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(400.0), px(110.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(55.0), tint());
+    let fx = mx(px(14.0), px(70.0), w, s.rtl);
+    shaped_a(&mut out, fx, px(20.0), px(70.0), px(70.0), Shape::Cookie { lobes: 8, depth: 0.09 }, soft(), 1.0);
+    weather_art(&mut out, s.icon, fx + px(12.0), px(32.0), px(46.0), 1.0);
+    let tx = if s.rtl { px(96.0) } else { px(100.0) };
+    label(&mut out, m, &s.temp_full, style(role, px(32.0), face::BOLD), tx, px(28.0), px(146.0), deep(), 0.0, s.rtl);
+    let cx = if s.rtl { px(16.0) } else { px(246.0) };
+    label(&mut out, m, &s.condition, style(role, px(14.0), face::SEMIBOLD), cx, px(42.0), px(138.0), deep(), if s.rtl { 0.0 } else { 1.0 }, s.rtl);
+    out
+}
+
+fn weather_bento(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(500.0), px(270.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    weather_art(&mut out, s.icon, px(24.0), px(24.0), px(54.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(44.0), face::BOLD), px(88.0), px(18.0), px(170.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(15.0), face::MEDIUM), px(88.0), px(76.0), px(200.0), deep(), 0.0, s.rtl, 0.8);
+    label(&mut out, m, &s.place, style(role, px(12.0), face::MEDIUM), px(300.0), px(26.0), px(176.0), deep(), 1.0, s.rtl);
+    let hl = format!("H {}  L {}", s.high, s.low);
+    label_a(&mut out, m, &hl, style(role, px(11.0), face::MEDIUM), px(300.0), px(50.0), px(176.0), deep(), 1.0, s.rtl, ALPHA_MUTED);
+    let tile_w = (w - px(48.0) - px(24.0)) / 3.0;
+    let values = [(&s.label_feels, s.feels.as_str()), (&s.label_humidity, s.humidity.as_str()), (&s.label_wind, s.wind.as_str())];
+    for (i, (title, value)) in values.iter().enumerate() {
+        let col = if s.rtl { 2 - i } else { i };
+        let x = px(24.0) + col as f32 * (tile_w + px(12.0));
+        let y = px(140.0);
+        rect(&mut out, x, y, tile_w, px(108.0), px(24.0), soft());
+        label_a(&mut out, m, title, style(role, px(9.0), face::MEDIUM), x + px(14.0), y + px(16.0), tile_w - px(28.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+        label(&mut out, m, value, style(role, px(18.0), face::SEMIBOLD), x + px(14.0), y + px(46.0), tile_w - px(28.0), deep(), 0.0, s.rtl);
+    }
+    out
+}
+
+fn hourly_curve(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(500.0), px(260.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    weather_art(&mut out, s.icon, px(24.0), px(20.0), px(50.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(42.0), face::BOLD), px(86.0), px(14.0), px(140.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.place, style(role, px(13.0), face::SEMIBOLD), px(290.0), px(24.0), px(186.0), deep(), 1.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(11.0), face::MEDIUM), px(290.0), px(48.0), px(186.0), deep(), 1.0, s.rtl, ALPHA_MUTED);
+    let hours: Vec<HourlyStrings> = (0..8).map(|i| hour_of(s, i)).collect();
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for hr in &hours {
+        lo = lo.min(hr.temp_c);
+        hi = hi.max(hr.temp_c);
+    }
+    let span = (hi - lo).max(1.0);
+    let area_x = px(36.0);
+    let area_w = w - px(72.0);
+    let top = px(106.0);
+    let chart_h = px(94.0);
+    let n = hours.len().max(2);
+    let points: Vec<(f32, f32)> = hours.iter().enumerate().map(|(i, hr)| {
+        let x = area_x + area_w * i as f32 / (n - 1) as f32;
+        let y = top + chart_h * (1.0 - (hr.temp_c - lo) / span);
+        (x, y)
+    }).collect();
+    let mut smooth = Vec::new();
+    for i in 0..points.len().saturating_sub(1) {
+        let p0 = points[i.saturating_sub(1)];
+        let (p1, p2) = (points[i], points[i + 1]);
+        let p3 = points[(i + 2).min(points.len() - 1)];
+        for step in 0..8 {
+            let t = step as f32 / 8.0;
+            let (t2, t3) = (t * t, t * t * t);
+            let f = |a: f32, b: f32, c: f32, d: f32| 0.5 * (2.0 * b + (-a + c) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2 + (-a + 3.0 * b - 3.0 * c + d) * t3);
+            smooth.push((f(p0.0, p1.0, p2.0, p3.0), f(p0.1, p1.1, p2.1, p3.1)));
+        }
+    }
+    if let Some(last) = points.last() {
+        smooth.push(*last);
+    }
+    if !smooth.is_empty() {
+        out.push(Mark::new(MarkKind::Polyline { pts: smooth, width: px(3.0) }, panel()).flat().dim(0.9));
+    }
+    for (i, (hr, (x, y))) in hours.iter().zip(points.iter()).enumerate() {
+        disc_a(&mut out, *x, *y, px(4.0), panel(), 1.0);
+        let icon_x = (x - px(12.0)).clamp(0.0, w - px(24.0));
+        weather_art(&mut out, hr.icon, icon_x, top - px(34.0), px(24.0), 1.0);
+        label(&mut out, m, &hr.temp, style(role, px(10.0), face::SEMIBOLD), (x - px(24.0)).clamp(0.0, w - px(48.0)), y - px(22.0), px(48.0), deep(), 0.5, s.rtl);
+        label_a(&mut out, m, &hr.label, style(role, px(9.0), face::MEDIUM), (x - px(24.0)).clamp(0.0, w - px(48.0)), top + chart_h + px(12.0), px(48.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+        if i == 7 {
+            break;
+        }
+    }
+    out
+}
+
+fn range_rows(s: &WeatherStrings, count: usize) -> (f32, f32) {
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for i in 0..count {
+        let d = day_of(s, i);
+        lo = lo.min(d.min_c);
+        hi = hi.max(d.max_c);
+    }
+    (lo, hi.max(lo + 1.0))
+}
+
+fn daily_range_strip(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(460.0), px(260.0));
+    let count = 5;
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    let (lo, hi) = range_rows(s, count);
+    let span = (hi - lo).max(1.0);
+    for i in 0..count {
+        let d = day_of(s, i);
+        let y = px(20.0) + i as f32 * px(44.0);
+        let day_x = mx(px(24.0), px(64.0), w, s.rtl);
+        label(&mut out, m, &d.weekday, style(role, px(12.0), face::SEMIBOLD), day_x, y + px(6.0), px(64.0), deep(), 0.0, s.rtl);
+        let ix = if s.rtl { day_x - px(36.0) } else { day_x + px(70.0) };
+        weather_art(&mut out, d.icon, ix, y + px(2.0), px(24.0), 1.0);
+        let min_x = mx(px(118.0), px(40.0), w, s.rtl);
+        label_a(&mut out, m, &d.min, style(role, px(12.0), face::MEDIUM), min_x, y + px(6.0), px(40.0), deep(), 1.0, s.rtl, ALPHA_MUTED);
+        let track_x = mx(px(174.0), px(150.0), w, s.rtl);
+        rect_a(&mut out, track_x, y + px(14.0), px(150.0), px(6.0), px(3.0), deep(), 0.12);
+        let a = (d.min_c - lo) / span;
+        let b = (d.max_c - lo) / span;
+        let bx = if s.rtl { track_x + px(150.0) - b * px(150.0) } else { track_x + a * px(150.0) };
+        rect(&mut out, bx, y + px(14.0), ((b - a).max(0.06)) * px(150.0), px(6.0), px(3.0), panel());
+        let max_x = mx(px(356.0), px(50.0), w, s.rtl);
+        label(&mut out, m, &d.max, style(role, px(12.0), face::SEMIBOLD), max_x, y + px(6.0), px(50.0), deep(), if s.rtl { 0.0 } else { 1.0 }, s.rtl);
+    }
+    out
+}
+
+fn weather_forecast7(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(360.0), px(260.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(26.0), tint());
+    for i in 0..7 {
+        let d = day_of(s, i);
+        let y = px(8.0) + i as f32 * px(34.0);
+        rect(&mut out, px(10.0), y, px(340.0), px(29.0), px(14.0), cloud());
+        label(&mut out, m, &d.weekday, style(role, px(10.0), face::SEMIBOLD), px(24.0), y + px(7.0), px(54.0), deep(), 0.0, s.rtl);
+        weather_art(&mut out, d.icon, px(92.0), y + px(4.0), px(20.0), 1.0);
+        label_a(&mut out, m, &d.min, style(role, px(10.0), face::MEDIUM), px(220.0), y + px(8.0), px(38.0), deep(), 1.0, s.rtl, 0.7);
+        label(&mut out, m, &d.max, style(role, px(10.0), face::SEMIBOLD), px(286.0), y + px(8.0), px(52.0), deep(), 1.0, s.rtl);
+    }
+    out
+}
+
+fn weather_summary(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(360.0), px(170.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(30.0), tint());
+    weather_art(&mut out, s.icon, px(18.0), px(18.0), px(52.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(38.0), face::BOLD), px(82.0), px(14.0), px(130.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.condition, style(role, px(14.0), face::SEMIBOLD), px(82.0), px(60.0), px(180.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(220.0), px(26.0), px(122.0), deep(), 1.0, s.rtl, ALPHA_MUTED);
+    let hl = format!("H {}  L {}", s.high, s.low);
+    label_a(&mut out, m, &hl, style(role, px(11.0), face::MEDIUM), px(220.0), px(50.0), px(122.0), deep(), 1.0, s.rtl, 0.7);
+    let tile_w = (w - px(36.0) - px(16.0)) / 3.0;
+    let values = [(&s.label_feels, s.feels.as_str()), (&s.label_humidity, s.humidity.as_str()), (&s.label_wind, s.wind.as_str())];
+    for (i, (title, value)) in values.iter().enumerate() {
+        let col = if s.rtl { 2 - i } else { i };
+        let x = px(18.0) + col as f32 * (tile_w + px(8.0));
+        let y = px(100.0);
+        rect(&mut out, x, y, tile_w, px(56.0), px(16.0), cloud());
+        label_a(&mut out, m, title, style(role, px(9.0), face::MEDIUM), x + px(10.0), y + px(8.0), tile_w - px(20.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+        label(&mut out, m, value, style(role, px(12.0), face::SEMIBOLD), x + px(10.0), y + px(28.0), tile_w - px(20.0), deep(), 0.0, s.rtl);
+    }
+    out
+}
+
+fn feels_like_tile(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(250.0), px(250.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), soft());
+    icon_a(&mut out, "thermometer", px(22.0), px(22.0), px(36.0), panel(), 1.0);
+    label_a(&mut out, m, &s.label_feels, style(role, px(14.0), face::MEDIUM), px(22.0), px(70.0), w - px(44.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    label(&mut out, m, &s.feels, style(role, px(48.0), face::BOLD), px(22.0), px(96.0), w - px(44.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(13.0), face::MEDIUM), px(22.0), px(166.0), w - px(44.0), deep(), 0.0, s.rtl, 0.8);
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(22.0), px(192.0), w - px(44.0), deep(), 0.0, s.rtl, 0.65);
+    out
+}
+
+fn wind_compass(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(260.0), px(280.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    let (cx, cy) = (w / 2.0, px(104.0));
+    let r = px(72.0);
+    arc_a(&mut out, cx, cy, r, px(2.0), 0.0, TAU, deep(), 0.16);
+    for i in 0..8 {
+        let a = i as f32 / 8.0 * TAU;
+        let inner = r - px(if i % 2 == 0 { 9.0 } else { 5.0 });
+        line_a(&mut out, (cx + inner * a.cos(), cy + inner * a.sin()), (cx + r * a.cos(), cy + r * a.sin()), px(1.5), deep(), if i % 2 == 0 { 0.45 } else { 0.22 });
+    }
+    disc_a(&mut out, cx, cy, px(46.0), soft(), 1.0);
+    out.push(arrow_poly(cx, cy, px(32.0), px(11.0), s.wind_degrees, panel()));
+    label(&mut out, m, &s.wind_number, style(role, px(30.0), face::BOLD), px(30.0), px(194.0), w - px(60.0), deep(), 0.5, s.rtl);
+    let foot = format!("{} · {} {}", s.wind_dir, s.label_wind, s.wind_unit);
+    label_a(&mut out, m, &foot, style(role, px(12.0), face::MEDIUM), px(24.0), px(232.0), w - px(48.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+    out
+}
+
+fn rain_forecast(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(280.0), px(280.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    icon_a(&mut out, "droplet", px(24.0), px(24.0), px(40.0), panel(), 1.0);
+    label(&mut out, m, &s.rain_chance, style(role, px(54.0), face::BOLD), px(24.0), px(76.0), w - px(48.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.label_rain, style(role, px(16.0), face::MEDIUM), px(24.0), px(146.0), w - px(48.0), deep(), 0.0, s.rtl, 0.8);
+    label_a(&mut out, m, &s.rain, style(role, px(13.0), face::MEDIUM), px(24.0), px(172.0), w - px(48.0), deep(), 0.0, s.rtl, 0.65);
+    let track_w = w - px(48.0);
+    rect_a(&mut out, px(24.0), px(214.0), track_w, px(10.0), px(5.0), deep(), 0.12);
+    rect(&mut out, px(24.0), px(214.0), (track_w * s.rain_chance_fraction.clamp(0.0, 1.0)).max(px(10.0)), px(10.0), px(5.0), panel());
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(24.0), px(240.0), w - px(48.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    out
+}
+
+fn pressure_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(260.0), px(280.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    let (cx, cy) = (w / 2.0, px(128.0));
+    let r = px(76.0);
+    let start = PI * 0.8;
+    let sweep = PI * 1.4;
+    arc_a(&mut out, cx, cy, r, px(12.0), start, sweep, deep(), 0.12);
+    let fraction = ((s.pressure_hpa - 960.0) / 100.0).clamp(0.0, 1.0);
+    arc_a(&mut out, cx, cy, r, px(12.0), start, sweep * fraction, panel(), 1.0);
+    label(&mut out, m, &s.pressure, style(role, px(26.0), face::BOLD), px(24.0), px(108.0), w - px(48.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.label_pressure, style(role, px(13.0), face::MEDIUM), px(24.0), px(146.0), w - px(48.0), deep(), 0.5, s.rtl, 0.78);
+    label_a(&mut out, m, &s.condition, style(role, px(12.0), face::MEDIUM), px(24.0), px(214.0), w - px(48.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(24.0), px(238.0), w - px(48.0), deep(), 0.5, s.rtl, 0.55);
+    out
+}
+
+fn moonrise_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(260.0), px(280.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    let (cx, cy) = (w / 2.0, px(86.0));
+    disc_a(&mut out, cx, cy, px(44.0), panel(), 1.0);
+    disc_a(&mut out, cx + px(18.0), cy - px(6.0), px(39.0), tint(), 1.0);
+    label_a(&mut out, m, &s.label_moon, style(role, px(13.0), face::MEDIUM), px(24.0), px(154.0), w - px(48.0), deep(), 0.5, s.rtl, 0.75);
+    label(&mut out, m, &s.moon_label, style(role, px(19.0), face::SEMIBOLD), px(24.0), px(178.0), w - px(48.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.moon_illum, style(role, px(12.0), face::MEDIUM), px(24.0), px(208.0), w - px(48.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+    label_a(&mut out, m, &s.moon_next, style(role, px(11.0), face::MEDIUM), px(24.0), px(234.0), w - px(48.0), deep(), 0.5, s.rtl, 0.6);
+    out
+}
+
+fn sun_arc(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure, sunset: bool) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(320.0), px(200.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    let (title, time) = if sunset { (&s.label_sunset, &s.sunset) } else { (&s.label_sunrise, &s.sunrise) };
+    label_a(&mut out, m, title, style(role, px(13.0), face::MEDIUM), px(24.0), px(20.0), px(180.0), deep(), 0.0, s.rtl, 0.8);
+    label(&mut out, m, time, style(role, px(36.0), face::BOLD), px(24.0), px(42.0), px(180.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(190.0), px(30.0), w - px(214.0), deep(), 1.0, s.rtl, ALPHA_MUTED);
+    let cx = w / 2.0;
+    let base = h - px(24.0);
+    let r = px(72.0);
+    arc_a(&mut out, cx, base, r, px(6.0), PI, PI, deep(), 0.15);
+    let progress = sun_position(s);
+    arc_a(&mut out, cx, base, r, px(6.0), PI, PI * progress.max(0.02), panel(), 1.0);
+    let angle = PI + PI * progress;
+    let sx = cx + r * angle.cos();
+    let sy = base + r * angle.sin();
+    disc_a(&mut out, sx, sy, px(10.0), panel(), 1.0);
+    out
+}
+
+fn weather_mosaic(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(500.0), px(270.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    weather_art(&mut out, s.icon, px(24.0), px(24.0), px(60.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(52.0), face::BOLD), px(24.0), px(96.0), px(196.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.condition, style(role, px(15.0), face::SEMIBOLD), px(24.0), px(168.0), px(196.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.place, style(role, px(12.0), face::MEDIUM), px(24.0), px(194.0), px(196.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    let grid_x = if s.rtl { px(24.0) } else { px(250.0) };
+    let grid_w = px(226.0);
+    let cell_w = (grid_w - px(12.0)) / 2.0;
+    let cell_h = px(105.0);
+    let tiles = [
+        (&s.label_humidity, s.humidity.as_str()),
+        (&s.label_wind, s.wind.as_str()),
+        (&s.label_uv, s.uv.as_str()),
+        (&s.label_sunrise, s.sunrise.as_str()),
+    ];
+    for (i, (title, value)) in tiles.iter().enumerate() {
+        let col = if s.rtl { 1 - (i % 2) } else { i % 2 };
+        let row = i / 2;
+        let x = grid_x + col as f32 * (cell_w + px(12.0));
+        let y = px(24.0) + row as f32 * (cell_h + px(12.0));
+        rect(&mut out, x, y, cell_w, cell_h, px(TILE_R), soft());
+        label_a(&mut out, m, title, style(role, px(9.0), face::MEDIUM), x + px(12.0), y + px(12.0), cell_w - px(24.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+        label(&mut out, m, value, style(role, px(15.0), face::SEMIBOLD), x + px(12.0), y + px(38.0), cell_w - px(24.0), deep(), 0.0, s.rtl);
+    }
+    out
+}
+
+fn forecast_timeline(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(500.0), px(220.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    weather_art(&mut out, s.icon, px(24.0), px(20.0), px(44.0), 1.0);
+    label(&mut out, m, &s.temp, style(role, px(38.0), face::BOLD), px(78.0), px(14.0), px(130.0), deep(), 0.0, s.rtl);
+    label_a(&mut out, m, &s.condition, style(role, px(13.0), face::MEDIUM), px(220.0), px(26.0), px(256.0), deep(), 1.0, s.rtl, 0.8);
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(220.0), px(48.0), px(256.0), deep(), 1.0, s.rtl, 0.6);
+    let count = 5;
+    let left = px(34.0);
+    let right = w - px(34.0);
+    let y_line = px(112.0);
+    line_a(&mut out, (left, y_line), (right, y_line), px(2.0), deep(), 0.18);
+    for i in 0..count {
+        let d = day_of(s, i);
+        let x = left + (right - left) * i as f32 / (count - 1) as f32;
+        disc_a(&mut out, x, y_line, px(5.0), panel(), 1.0);
+        weather_art(&mut out, d.icon, x - px(13.0), y_line - px(44.0), px(26.0), 1.0);
+        label_a(&mut out, m, &d.weekday, style(role, px(10.0), face::MEDIUM), x - px(34.0), y_line + px(18.0), px(68.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+        label(&mut out, m, &d.max, style(role, px(12.0), face::SEMIBOLD), x - px(34.0), y_line + px(42.0), px(68.0), deep(), 0.5, s.rtl);
+    }
+    out
+}
+
+fn air_quality_bars(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(260.0), px(280.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    label_a(&mut out, m, &s.label_air, style(role, px(14.0), face::MEDIUM), px(24.0), px(22.0), w - px(48.0), deep(), 0.0, s.rtl, 0.8);
+    label(&mut out, m, &s.aqi, style(role, px(50.0), face::BOLD), px(24.0), px(46.0), w - px(48.0), deep(), 0.0, s.rtl);
+    label(&mut out, m, &s.aqi_label, style(role, px(16.0), face::SEMIBOLD), px(24.0), px(108.0), w - px(48.0), deep(), 0.0, s.rtl);
+    let track_x = px(24.0);
+    let track_w = w - px(48.0);
+    rect_a(&mut out, track_x, px(152.0), track_w, px(12.0), px(6.0), deep(), 0.12);
+    rect(&mut out, track_x, px(152.0), (track_w * s.aqi_fraction.clamp(0.0, 1.0)).max(px(12.0)), px(12.0), px(6.0), panel());
+    for i in 1..4 {
+        let x = track_x + track_w * i as f32 / 4.0;
+        line_a(&mut out, (x, px(150.0)), (x, px(166.0)), px(1.0), deep(), 0.3);
+    }
+    label_a(&mut out, m, &s.label_aqi, style(role, px(11.0), face::MEDIUM), px(24.0), px(180.0), w - px(48.0), deep(), 0.0, s.rtl, ALPHA_MUTED);
+    label_a(&mut out, m, &s.place, style(role, px(12.0), face::MEDIUM), px(24.0), px(228.0), w - px(48.0), deep(), 0.0, s.rtl, 0.65);
+    out
+}
+
+fn uv_dial(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
+    let px = |v: f32| v * k;
+    let (w, h) = (px(260.0), px(280.0));
+    let mut out = Vec::new();
+    rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
+    let (cx, cy) = (w / 2.0, px(126.0));
+    let r = px(78.0);
+    arc_a(&mut out, cx, cy, r, px(14.0), 0.0, TAU, deep(), 0.12);
+    arc_a(&mut out, cx, cy, r, px(14.0), -PI / 2.0, TAU * s.uv_fraction.clamp(0.0, 1.0), panel(), 1.0);
+    label(&mut out, m, &s.uv, style(role, px(48.0), face::BOLD), cx - px(70.0), cy - px(40.0), px(140.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.label_uv, style(role, px(11.0), face::MEDIUM), cx - px(80.0), cy + px(14.0), px(160.0), deep(), 0.5, s.rtl, 0.7);
+    label(&mut out, m, &s.uv_label, style(role, px(16.0), face::SEMIBOLD), px(24.0), px(226.0), w - px(48.0), deep(), 0.5, s.rtl);
+    label_a(&mut out, m, &s.place, style(role, px(11.0), face::MEDIUM), px(24.0), px(252.0), w - px(48.0), deep(), 0.5, s.rtl, ALPHA_MUTED);
+    out
+}

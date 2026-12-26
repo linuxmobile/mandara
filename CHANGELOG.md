@@ -9,6 +9,8 @@ About → What's new shows it too.
 Redesign every panel in the poster language — the launcher search as a giant word, the clock day, weather, notifications, clipboard, network, sound, brightness, Bluetooth and the system tray as posters with one hero and separated pill rows, and the Translator as a poster window with a sheet picker — give the session menu a Poster style, make the on-screen displays a travelling wave, connect Google, CalDAV and local calendar accounts in Studio, dim the panel and external monitors separately from the bar, complete a command line with Tab in the launcher, show your live OpenCode sessions, turn your system into a poster window, and fix desktop clocks freezing while a minimised window sat on the workspace, night light staying warm after sleep, panels staying open on the monitor you left, log spam from zero-size icons, and keystroke caps naming keys from the US layout instead of your compositor's, and overlays stuck on the wrong display instead of following your cursor.
 
 
+- **44 weather widgets.** The desktop weather collection now offers 44 Material 3 Expressive styles, from the weather clock bar and hourly, daily and weekly forecasts to air quality, UV, sunrise and sunset cards, moonphase, wind compass and bento layouts. Every style paints its own tonal card, fits long text and mirrors in right-to-left languages. Live widgets also read wind direction, UV index, pressure, precipitation and air quality from the weather service.
+
 ### New
 
 - **Native plugin previews.** Studio's plugin cards, Discover hero, product pages, gates and Community cards no longer show painted cover banners: each shows a small M3 Expressive preview drawn from your palette and its Dux icon tile. The binary no longer embeds plugin cover images.
