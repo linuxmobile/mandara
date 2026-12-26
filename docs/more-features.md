@@ -420,8 +420,10 @@ laptop brightness keys work out of the box (`mandara msg brightness up|down`
 through logind, no root needed; a key your compositor config already binds is
 left alone). External monitors follow over DDC/CI. Each screen's brightness is
 remembered, and put back when the shell restarts, after a reboot or on waking
-from sleep (many panels reset when they lose power); _Remember brightness_ in
-Studio → Displays turns that off.
+from sleep (many panels reset when they lose power); Mandara keeps retrying
+while a monitor wakes, so an external screen comes back to its saved level
+instead of staying at its default. _Remember brightness_ in Studio → Displays
+turns that off.
 
 With software dimming on, the slider tints the software range and marks where
 it ends. The label beside it says how much of the dimming is overlay-based, and

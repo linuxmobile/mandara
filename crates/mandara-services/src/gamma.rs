@@ -10,7 +10,8 @@
 //! compositor's original ramps (and frees them for other tools).
 //! Reconfiguring an output (sleep, DPMS, a modeset) re-sends the ramp and
 //! retries a control the compositor took away: both can vanish then
-//! without the target changing.
+//! without the target changing. A refused control is retried with backoff
+//! until the output accepts it again.
 
 use std::io::{Seek as _, Write as _};
 use std::os::fd::{AsFd as _, OwnedFd};
@@ -26,9 +27,14 @@ use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols_wlr::gamma_control::v1::client::{zwlr_gamma_control_manager_v1 as manager, zwlr_gamma_control_v1 as control};
 
 use crate::night_light::{GammaTarget, ease, fill_ramp};
+use crate::runtime::Backoff;
 
 /// Fade frame interval (≈ 30 fps is smooth for colour; ramps are cheap).
 const FADE_FRAME: Duration = Duration::from_millis(33);
+/// First delay before retrying a gamma control the compositor refused.
+const RETRY_INITIAL: Duration = Duration::from_secs(1);
+/// Longest delay between retries of a refused control.
+const RETRY_MAX: Duration = Duration::from_secs(30);
 /// `wl_output` version bound (v4 adds the connector name event).
 const WL_OUTPUT_VERSION: u32 = 4;
 /// Upper bound on a gamma table, entries per channel (guards a bogus size).
@@ -168,8 +174,11 @@ struct Output {
     control: Option<control::ZwlrGammaControlV1>,
     /// Entries per channel, once the compositor reported it.
     size: Option<u32>,
-    /// Another client owns this output's gamma.
+    /// Another client owns this output's gamma, or the compositor refused
+    /// the control while the output was reconfiguring.
     busy: bool,
+    /// A failure was already logged for this streak.
+    failed_logged: bool,
     /// Send an identity ramp before releasing this output's control: its
     /// last ramp may outlive the control (sleep, a taken-away control, a
     /// dead thread), and destroying a control the compositor already
@@ -182,6 +191,9 @@ struct State {
     manager: Option<manager::ZwlrGammaControlManagerV1>,
     /// Outputs whose ramp must be (re)sent.
     dirty: bool,
+    /// When refused controls are tried again.
+    retry_at: Option<Instant>,
+    retry: Backoff,
 }
 
 impl State {
@@ -189,7 +201,7 @@ impl State {
         let proxy: wl_output::WlOutput = registry.bind(global, version.min(WL_OUTPUT_VERSION), qh, global);
         // A re-added output (after sleep or hotplug) can carry a ramp the
         // compositor stored earlier; a neutral target must strip it.
-        self.outputs.push(Output { global, proxy, name: format!("output-{global}"), control: None, size: None, busy: false, strip: true });
+        self.outputs.push(Output { global, proxy, name: format!("output-{global}"), control: None, size: None, busy: false, failed_logged: false, strip: true });
         self.dirty = true;
     }
 }
@@ -226,6 +238,7 @@ impl Dispatch<wl_output::WlOutput, u32> for State {
             // of leaving the output busy until night light cycles.
             wl_output::Event::Done => {
                 state.outputs[i].busy = false;
+                state.outputs[i].failed_logged = false;
                 state.outputs[i].strip = true;
                 state.dirty = true;
             }
@@ -240,11 +253,20 @@ impl Dispatch<manager::ZwlrGammaControlManagerV1, ()> for State {
 
 impl Dispatch<control::ZwlrGammaControlV1, u32> for State {
     fn event(state: &mut Self, proxy: &control::ZwlrGammaControlV1, event: control::Event, global: &u32, _: &Connection, _: &QueueHandle<Self>) {
-        let Some(o) = state.outputs.iter_mut().find(|o| o.global == *global) else { return };
+        let Some(o) = state.outputs.iter_mut().find(|o| o.global == *global) else {
+            proxy.destroy();
+            return;
+        };
+        if o.control.as_ref().is_none_or(|c| c.id() != proxy.id()) {
+            proxy.destroy();
+            return;
+        }
         match event {
             control::Event::GammaSize { size } => match ramp_size(size) {
                 Some(size) => {
                     o.size = Some(size);
+                    o.failed_logged = false;
+                    state.retry.reset();
                     state.dirty = true;
                 }
                 None => {
@@ -253,15 +275,19 @@ impl Dispatch<control::ZwlrGammaControlV1, u32> for State {
                 }
             },
             control::Event::Failed => {
-                tracing::warn!("night light: gamma of {} is held by another app (or the output is gone)", o.name);
+                if !o.failed_logged {
+                    tracing::warn!("night light: gamma of {} is held by another app (or the output is gone)", o.name);
+                    o.failed_logged = true;
+                }
                 proxy.destroy();
                 o.control = None;
                 o.size = None;
                 o.busy = true;
-                // Someone else (or a reset output) owns the ramp now: no
-                // control of ours to strip it with, and no retry until
-                // the output is reconfigured or the target goes neutral.
                 o.strip = false;
+                state.dirty = true;
+                if state.retry_at.is_none() {
+                    state.retry_at = Some(Instant::now() + state.retry.next_delay());
+                }
             }
             _ => {}
         }
@@ -303,7 +329,7 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
     let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
     let qh = queue.handle();
     let manager: Option<manager::ZwlrGammaControlManagerV1> = globals.bind(&qh, 1..=1, ()).ok();
-    let mut state = State { outputs: Vec::new(), manager, dirty: false };
+    let mut state = State { outputs: Vec::new(), manager, dirty: false, retry_at: None, retry: Backoff::new(RETRY_INITIAL, RETRY_MAX) };
     status.lock().support = if state.manager.is_some() { GammaSupport::Supported } else { GammaSupport::Unsupported };
     let outputs: Vec<_> = globals.contents().with_list(|l| l.iter().filter(|g| g.interface == wl_output::WlOutput::interface().name).map(|g| (g.name, g.version)).collect());
     for (global, version) in outputs {
@@ -328,11 +354,25 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
                         current = to;
                         for o in &mut state.outputs {
                             o.busy = false;
+                            o.failed_logged = false;
                             o.strip = to.is_neutral();
                         }
                         state.dirty = true;
+                        state.retry_at = None;
+                        state.retry.reset();
                     } else if to != current || fade.as_ref().is_some_and(|f| f.to != to) {
                         fade = Some(Fade { from: current, to, start: Instant::now(), duration });
+                        // A new target gets a fresh attempt instead of
+                        // waiting out the previous control's retry delay.
+                        for o in &mut state.outputs {
+                            o.busy = false;
+                            if to.is_neutral() {
+                                o.strip = true;
+                            }
+                        }
+                        state.dirty = true;
+                        state.retry_at = None;
+                        state.retry.reset();
                     }
                 }
                 Cmd::Quit => quit = true,
@@ -340,6 +380,12 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
         }
         if quit {
             fade = Some(Fade { from: current, to: GammaTarget::NEUTRAL, start: Instant::now(), duration: Duration::ZERO });
+            for o in &mut state.outputs {
+                o.busy = false;
+                o.strip = true;
+            }
+            state.dirty = true;
+            state.retry_at = None;
         }
         if let Some(f) = &fade {
             let (value, done) = f.value(Instant::now());
@@ -350,6 +396,20 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
             if done {
                 fade = None;
             }
+        }
+        let now = Instant::now();
+        if state.retry_at.is_some_and(|at| now >= at) {
+            state.retry_at = None;
+            let neutral = current.is_neutral();
+            for o in &mut state.outputs {
+                if o.busy {
+                    o.busy = false;
+                    if neutral {
+                        o.strip = true;
+                    }
+                }
+            }
+            state.dirty = true;
         }
         if state.dirty {
             state.dirty = false;
@@ -368,7 +428,7 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
         let (wl_ready, _) = {
             let wl_fd = guard.connection_fd();
             let mut fds = [PollFd::new(&wl_fd, PollFlags::IN), PollFd::new(wake.as_ref(), PollFlags::IN)];
-            let timeout = fade.as_ref().map(|_| Timespec { tv_sec: 0, tv_nsec: FADE_FRAME.as_nanos() as i64 });
+            let timeout = poll_timeout(fade.is_some(), state.retry_at, Instant::now()).map(|d| Timespec { tv_sec: d.as_secs() as i64, tv_nsec: i64::from(d.subsec_nanos()) });
             match poll(&mut fds, timeout.as_ref()) {
                 Ok(_) | Err(rustix::io::Errno::INTR) => {}
                 Err(e) => return Err(e.into()),
@@ -387,6 +447,16 @@ fn run(rx: mpsc::Receiver<Cmd>, wake: Arc<OwnedFd>, status: Arc<Mutex<GammaStatu
         let mut buf = [0u8; 8];
         let _ = rustix::io::read(wake.as_fd(), &mut buf);
         queue.dispatch_pending(&mut state)?;
+    }
+}
+
+/// The `poll(2)` timeout for a running fade and/or a pending control retry.
+fn poll_timeout(fade: bool, retry_at: Option<Instant>, now: Instant) -> Option<Duration> {
+    let fade = fade.then_some(FADE_FRAME);
+    let retry = retry_at.map(|at| at.saturating_duration_since(now));
+    match (fade, retry) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
     }
 }
 
@@ -410,16 +480,16 @@ enum Step {
 /// The [`Step`] for one output's state. `strip` outputs owe an identity
 /// ramp before their control goes away (see [`Output::strip`]).
 fn step(has_control: bool, size: Option<u32>, busy: bool, strip: bool, neutral: bool) -> Step {
-    match (neutral, has_control, size, busy, strip) {
-        (false, _, _, true, _) => Step::Idle,
-        (false, false, _, _, _) => Step::Create,
-        (false, true, Some(_), _, _) => Step::Send,
-        (false, true, None, _, _) => Step::WaitSize,
-        (true, true, Some(_), _, _) => Step::Strip,
-        (true, true, None, _, true) => Step::WaitSize,
-        (true, true, None, _, false) => Step::Release,
-        (true, false, _, _, true) if !busy => Step::Create,
-        (true, false, _, _, _) => Step::Idle,
+    match (busy, neutral, has_control, size, strip) {
+        (true, _, _, _, _) => Step::Idle,
+        (false, false, false, _, _) => Step::Create,
+        (false, false, true, Some(_), _) => Step::Send,
+        (false, false, true, None, _) => Step::WaitSize,
+        (false, true, true, Some(_), _) => Step::Strip,
+        (false, true, true, None, true) => Step::WaitSize,
+        (false, true, true, None, false) => Step::Release,
+        (false, true, false, _, true) => Step::Create,
+        (false, true, false, _, false) => Step::Idle,
     }
 }
 
@@ -431,12 +501,6 @@ fn apply(state: &mut State, target: GammaTarget, qh: &QueueHandle<State>, scratc
     let Some(manager) = state.manager.clone() else { return };
     let neutral = target.is_neutral();
     for o in &mut state.outputs {
-        if neutral && o.busy {
-            // Lost while tinted (`failed`): bind a fresh control long
-            // enough to strip the ramp left behind.
-            o.busy = false;
-            o.strip = true;
-        }
         match step(o.control.is_some(), o.size, o.busy, o.strip, neutral) {
             Step::Send => {
                 if let (Some(c), Some(size)) = (&o.control, o.size)
@@ -457,6 +521,7 @@ fn apply(state: &mut State, target: GammaTarget, qh: &QueueHandle<State>, scratc
                 }
                 o.size = None;
                 o.busy = false;
+                o.failed_logged = false;
                 o.strip = false;
             }
             Step::Release => {
@@ -465,6 +530,7 @@ fn apply(state: &mut State, target: GammaTarget, qh: &QueueHandle<State>, scratc
                 }
                 o.size = None;
                 o.busy = false;
+                o.failed_logged = false;
                 o.strip = false;
             }
             Step::WaitSize | Step::Idle => {}
@@ -506,23 +572,37 @@ mod tests {
     fn neutral_strips_outputs_whose_control_was_taken() {
         // Healthy tinted output going neutral: identity ramp, then release.
         assert_eq!(step(true, Some(256), false, false, true), Step::Strip);
-        // Control taken while tinted, then neutral (busy converted to
-        // strip by `apply`): bind a fresh control to strip with.
+        // Control taken while tinted, then neutral: a fresh control must
+        // be bound to strip with (the retry clears `busy`).
         assert_eq!(step(false, None, false, true, true), Step::Create);
         // Ours is still bound but its size is unreported and a strip is
         // owed: keep it until `gamma_size` arrives, then strip.
         assert_eq!(step(true, None, false, true, true), Step::WaitSize);
         // No size and nothing owed: release as-is.
         assert_eq!(step(true, None, false, false, true), Step::Release);
-        // Another client holds it: nothing we can strip with.
-        assert_eq!(step(false, None, true, true, true), Step::Idle);
         // Already released: nothing to do.
         assert_eq!(step(false, None, false, false, true), Step::Idle);
+        // A refused control waits for its retry, warm or neutral.
+        assert_eq!(step(false, None, true, true, true), Step::Idle);
+        assert_eq!(step(false, None, true, false, false), Step::Idle);
         // Warm: bind, send, wait, or leave a held output alone.
         assert_eq!(step(false, None, false, false, false), Step::Create);
         assert_eq!(step(true, Some(256), false, false, false), Step::Send);
         assert_eq!(step(true, None, false, false, false), Step::WaitSize);
         assert_eq!(step(false, None, true, false, false), Step::Idle);
+    }
+
+    /// Refused controls wake the poll loop at their retry deadline and
+    /// never delay a fade frame.
+    #[test]
+    fn retry_deadline_wakes_poll() {
+        let now = Instant::now();
+        assert_eq!(poll_timeout(false, None, now), None);
+        assert_eq!(poll_timeout(true, None, now), Some(FADE_FRAME));
+        assert_eq!(poll_timeout(false, Some(now + RETRY_INITIAL), now), Some(RETRY_INITIAL));
+        let soon = now + Duration::from_millis(5);
+        assert_eq!(poll_timeout(true, Some(soon), now), Some(Duration::from_millis(5)));
+        assert_eq!(poll_timeout(false, Some(now - RETRY_INITIAL), now), Some(Duration::ZERO));
     }
 
     #[test]

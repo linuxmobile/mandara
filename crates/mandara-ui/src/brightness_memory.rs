@@ -21,7 +21,9 @@ const SAVE_DELAY: Duration = Duration::from_secs(1);
 const PERCENT: f32 = 100.0;
 /// Waits between restore attempts, for monitors still waking.
 const RESTORE_RETRY: Duration = Duration::from_secs(2);
-const RESTORE_TRIES: u32 = 3;
+/// Attempts cover a monitor whose DDC/CI comes up several seconds after
+/// wake or shell start.
+const RESTORE_TRIES: u32 = 15;
 
 /// The last level of every screen (`0..=1`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -104,6 +106,23 @@ pub fn note_monitor(connector: &str, level: f32) {
     save_soon();
 }
 
+/// Writes the saved level to every monitor that answered and drops the
+/// ones the hardware took; connectors that didn't answer stay pending.
+fn restore_monitors(
+    pending: &mut BTreeMap<String, f32>,
+    min: u32,
+    monitors: &[mandara_services::ddc::DdcMonitor],
+    mut set: impl FnMut(&str, f64, u32) -> Result<u32, String>,
+) {
+    for monitor in monitors {
+        let Some(level) = pending.get(&monitor.connector).copied() else { continue };
+        let percent = f64::from(level) * f64::from(PERCENT);
+        if set(&monitor.connector, percent, min).is_ok() {
+            pending.remove(&monitor.connector);
+        }
+    }
+}
+
 /// Puts every screen back to its remembered level: at shell start and after
 /// waking. Runs only when `[displays.brightness] remember` is on, and writes
 /// only what the shell remembered.
@@ -127,22 +146,21 @@ pub fn restore(cx: &mut App) {
         return;
     }
     let min = brightness.floor_percent();
-    let monitors = saved.monitors;
+    let mut pending = saved.monitors;
     let spawned = std::thread::Builder::new().name("mandara-brightness-restore".into()).spawn(move || {
         for attempt in 0..RESTORE_TRIES {
             if attempt > 0 {
                 std::thread::sleep(RESTORE_RETRY);
             }
-            let mut failed = false;
-            for monitor in mandara_services::ddc::monitors() {
-                let Some(level) = monitors.get(&monitor.connector) else { continue };
-                if mandara_services::ddc::set_percent(&monitor.connector, f64::from(*level) * f64::from(PERCENT), min).is_err() {
-                    failed = true;
-                }
-            }
-            if !failed {
+            let monitors = mandara_services::ddc::monitors();
+            restore_monitors(&mut pending, min, &monitors, mandara_services::ddc::set_percent);
+            if pending.is_empty() {
                 break;
             }
+        }
+        if !pending.is_empty() {
+            let left: Vec<&str> = pending.keys().map(String::as_str).collect();
+            tracing::debug!("brightness memory: couldn't restore {}", left.join(", "));
         }
     });
     if let Err(e) = spawned {
@@ -165,5 +183,39 @@ mod tests {
     fn an_empty_file_restores_nothing() {
         assert_eq!(toml::from_str::<Levels>("").unwrap(), Levels::default());
         assert!(Levels::default().builtin.is_none() && Levels::default().monitors.is_empty());
+    }
+
+    fn monitor(connector: &str) -> mandara_services::ddc::DdcMonitor {
+        mandara_services::ddc::DdcMonitor { connector: connector.into(), bus: 3, brightness: 50, max: 100 }
+    }
+
+    #[test]
+    fn restore_keeps_monitors_that_did_not_answer_pending() {
+        let mut pending = [("HDMI-A-1".to_string(), 0.15)].into();
+        let mut writes = Vec::new();
+        restore_monitors(&mut pending, 1, &[], |connector, percent, min| {
+            writes.push((connector.to_string(), percent, min));
+            Ok(percent.round() as u32)
+        });
+        assert_eq!(pending.get("HDMI-A-1"), Some(&0.15), "an empty scan must not count as restored");
+        assert!(writes.is_empty());
+
+        restore_monitors(&mut pending, 1, &[monitor("HDMI-A-1"), monitor("DP-1")], |connector, percent, min| {
+            writes.push((connector.to_string(), percent, min));
+            Ok(percent.round() as u32)
+        });
+        assert!(pending.is_empty());
+        assert_eq!(writes.len(), 1);
+        assert_eq!((writes[0].0.as_str(), writes[0].2), ("HDMI-A-1", 1));
+        assert!((writes[0].1 - 15.0).abs() < 1e-4, "{}", writes[0].1);
+    }
+
+    #[test]
+    fn restore_retries_a_monitor_that_refused_the_write() {
+        let mut pending = [("HDMI-A-1".to_string(), 0.15)].into();
+        restore_monitors(&mut pending, 1, &[monitor("HDMI-A-1")], |_, _, _| Err("not awake".into()));
+        assert_eq!(pending.get("HDMI-A-1"), Some(&0.15));
+        restore_monitors(&mut pending, 1, &[monitor("HDMI-A-1")], |_, _, _| Ok(15));
+        assert!(pending.is_empty());
     }
 }

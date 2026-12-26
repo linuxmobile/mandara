@@ -607,8 +607,9 @@ Redesign every panel in the poster language — the launcher search as a giant w
 - **The brightness hero matches the sound card.** It now wears the accent like every other hero (primary with on-primary ink) on the shared card surface, instead of a flat, opaque fill mixed from the surface colour.
 - **Brightness comes back.** Each screen's brightness is remembered, and put
   back when the shell restarts, after a reboot or on waking from sleep, for
-  the laptop panel and DDC/CI monitors alike. _Remember brightness_ in
-  Studio → Displays turns it off.
+  the laptop panel and DDC/CI monitors alike, retrying while a monitor's
+  DDC/CI comes up so an external screen no longer stays at its reset level.
+  _Remember brightness_ in Studio → Displays turns it off.
 - **Tab finishes more command lines.** In the launcher, `record screen` now
   completes the connected displays (as `display brightness` already did),
   `record start` completes screen, region and window, and `record mic`
@@ -675,16 +676,15 @@ Redesign every panel in the poster language — the launcher search as a giant w
   meets it and the far edge square too, panels and the flush sidebar keep
   their flares, and with a frame on the corners still curve into its
   strips.
-- **Night light turns off the first time after sleep.** Waking the laptop
-  could leave the screens warm with the gamma control Mandara was using
-  gone (the compositor drops it across sleep, or the connection to it
-  died): `mandara msg nightlight off` then destroyed a control that no
-  longer existed, so only an on (with a flicker as a fresh control was
-  made) followed by another off cleared the tint. Night light now
-  re-sends its target on wake, retries controls the compositor took
-  away when an output is reconfigured, and sends an identity ramp
-  before releasing a control when turning off — so the first off after
-  sleep strips the tint like any other.
+- **Night light recovers after sleep on its own.** Waking the laptop could
+  leave the screens warm or cold with the gamma control Mandara was using
+  gone (the compositor drops or refuses it across sleep while the output
+  reconfigures), and turning night light off or on again did nothing until
+  an on→off cycle. Night light now re-sends its target on wake, retries a
+  refused control with backoff until the output accepts it, retries controls
+  the compositor took away when an output is reconfigured, and sends an
+  identity ramp before releasing a control when turning off — so the
+  schedule and the first off work without a manual toggle.
 - **The log no longer fills with "can't render at a zero size".** An icon
   caught at zero size for a frame or two (while its panel or pill was still
   opening, for example) was logged as an error each time, sometimes several
