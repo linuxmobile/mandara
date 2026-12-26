@@ -2,8 +2,6 @@
 
 Everything about Mandara, one topic per page. If you are new, install first, then read Usage. The FAQ answers the questions people ask most.
 
-For a visual tour, try the [Look previews on the website](https://thehamdiz.github.io/mandara/).
-
 ## Getting started
 
 | Page                        | What is in it                                                                                                |

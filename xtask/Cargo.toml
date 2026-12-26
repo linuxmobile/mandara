@@ -47,8 +47,7 @@ ruzstd = "0.9"
 # `app_themes/manifest.rs`, included by path) checks the snapshot the way
 # the shell reads it; `toml_edit` drops what wasn't bundled from the
 # official manifest without rewriting the rest. Both crates are pure Rust
-# (xkbcommon is loaded at run time, never linked). The website tests check
-# its Look palettes and keybind browser against them too.
+# (xkbcommon is loaded at run time, never linked).
 mandara-config.workspace = true
 mandara-theme.workspace = true
 toml_edit.workspace = true

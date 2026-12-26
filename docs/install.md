@@ -13,8 +13,6 @@ running anything. It then runs the verified script, and the Rust
 `mandara install` command asks you the installation, configuration and
 administrator questions. You can read the script before you run it.
 
-On the website, use **Copy** beside a command example to copy its text.
-
 How you install depends on your system:
 
 - On a normal distro, run the command above and see [Compositors](#compositors)

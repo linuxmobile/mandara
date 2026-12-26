@@ -12,20 +12,6 @@ Mandara's logo is a **phoenix rising from a Mediterranean wave**, in violet, cya
 | <img src="brand/mandara-banner-dark.webp" width="160" alt="Mandara banner"> | [Dark-theme banner](brand/mandara-banner-dark.webp) · [Light-theme banner](brand/mandara-banner-light.webp) (2560×800, transparent)                                     | The README header: the phoenix in a soft bloom beside the Alexandria wordmark; GitHub shows the one matching the reader's theme |
 | <img src="brand/mandara-symbolic.svg" width="48" alt="Symbolic phoenix">    | [Symbolic SVG](brand/mandara-symbolic.svg)                                                                                                                              | The phoenix in one colour (`currentColor`), transparent: panels and the login screen                                            |
 
-The Pages site uses the existing [128 px phoenix](brand/mandara-128.png) as
-its favicon. Its [page colours](css/pages.css) follow the same light or dark
-preference as the transparent banner, including the image background.
-The [homepage styles](css/site.css) and [script](js/site.js) draw the
-homepage in the shell's Material You language and palettes, set in
-[Alexandria and JetBrains Mono](fonts/OFL.txt), self-hosted WOFF2 subsets under
-the SIL Open Font License. Its pictures are light and dark pairs of the demo
-screenshots in `docs/screenshots/`, and its footer draws the sea at El-Mandara
-in the page's own palette. The site uses no outside images or fonts.
-The [banner source](artwork/banner.html) renders at 1280×400 CSS pixels
-with a scale factor of two and a transparent background. Export it in each
-colour scheme after the fonts and logo have loaded; keep the output lossless
-so small lettering stays clean.
-
 ## Plugins
 
 The 95 artwork entries below cover 94 of Mandara’s 95 built-in plugins and the Moon phase example. Taskbar uses the pinned and running applications’ own icons. Each SVG has a 512-unit viewBox; each icon PNG is 256×256. Covers are 1600×900. Screenshot covers retain the supplied panel content and proportions; the other covers are illustrations.
@@ -179,23 +165,6 @@ SVGs store sRGB values for desktop renderer compatibility. Use the OKLCH anchors
 - Covers: name at the upper left in Inter; a large icon; restrained thematic linework; a floating real panel where supplied. Preserve panel proportions and use a soft shadow. UI appears only in the 21 real captures linked through the catalog; captures never show private data (demo accounts, blurred addresses, or a crop to non-identifying parts). The dock retains its full transparent capture and source corner shape, with no desktop background. The other new covers use illustrations because no suitable isolated capture is available. The desktop widget plugins have painted scenes of their own (`assets/artwork/scenes/`, the catalog's `scene`) behind the name and icon; screenshots of the widgets themselves are in [docs/desktop.md](../docs/desktop.md#desktop-widgets).
 - The added cover motifs are `watch` (eye contours), `shelf` (dock rails), `package` (open carton), `hourglass`, `aurora` (flowing contours) and `lattice` (a tilted puzzle box). System tray and Mini stats reuse `peers` and `bars` respectively. Mini stats is visible in Studio's uncategorized store group; the internal Compositor commands are hidden and have no marketplace art.
 - Listening ports, Git repositories, CI status, Crash reports, Tailscale, Uptime monitor, Local AI, Share to phone, Shortcuts cheatsheet, Task progress, Eye breaks and Presentation mode reuse the existing motifs and palette backgrounds. Their covers are illustrations with no panel capture. Their glyph and motif notes are in `artwork/prompts.json`.
-
-## Promo film
-
-The homepage hero's film (`index.html`, `.film`), 40 s at 1920×1080 and 60 fps, looping.
-
-| Preview                                                                                                                                           | File                                            | Notes                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
-| <img src="video/mandara-promo-poster.webp" width="128" alt="The film's first frame: Qaitbay Forest's big stacked clock over green glass ribbons"> | [WebM](video/mandara-promo.webm)                | AV1 (SVT-AV1, 10-bit, CRF 28) with Opus 112 kbit/s; the page tries it first |
-| —                                                                                                                                                 | [MP4](video/mandara-promo.mp4)                  | H.264 High (CRF 22) with AAC 128 kbit/s, `+faststart`; the fallback         |
-| —                                                                                                                                                 | [Poster frame](video/mandara-promo-poster.webp) | The film's first frame, so a poster swap is seamless                        |
-
-How it is made, so it can be remade for a release:
-
-- **Recording.** Only the headless sandbox, never a real session: `MANDARA_SANDBOX_RUNTIME=/tmp/mdr-promo WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128 SANDBOX_TZ=Asia/Tokyo cargo xtask sandbox up --bin <release build> --size 2880x1620 --scale 2 --studio-size 1240x700`, then `sandbox audio play` for the fictional tracks. Render on the discrete GPU (the integrated one drops frames at this size), and add `cursor_hide_timeout=1` to the sandbox's `config/mango/config.conf` (then `msg compositor dispatch reload_config`) so the pointer only shows while it moves. Each scene is recorded on its own with `wl-screenrec --no-cursor --low-power=off -b "24 MB" --codec hevc` on the sandbox's Wayland socket (damage-driven, so frames come at the display's 60 Hz while something moves), driven by timed `mandara msg` commands, `wtype` for typing (wait 200 ms after it starts: the first key after its keymap upload is lost) and `sandbox pointer` for Studio's click.
-- **Scenes.** Wallpapers come from `msg wallgen generate` (liquid, low-poly and glass styles, seeds `0x41`–`0x55`). Looks (`look apply qaitbay-forest`, `anfushi-wave`, `night-frame`, each with its own wallpaper); the four `bar style`s; the launcher's _beacon_ look with `music` and `=12*24+7` typed; `panel open media`, `panel open clock`, `sidebar toggle`; desktop widgets with the System monitor's GPU gauges (`MANDARA_RESOURCES_DEMO` readings) and `desktop widgets press … media:next`; Studio's Themes page switched to light, then to two themes with `theme set`; the Material You lock (`lock.design`, `lock --demo`) unlocked by typing. Run `look restore` and `bar style none` between scenes. No notifications, no personal data, no faith content.
-- **Edit.** Every scene is cut to whole beats of a 120 BPM grid, framed (a gentle crop or push on the 2880×1620 frames), given an Alexandria caption pill and followed by an end card rendered frame by frame from HTML with headless Chromium. The last 0.3 s fade into the first frame, so the loop has no seam.
-- **Music.** Original and fully synthesised: 20 bars of 120 BPM in D major (Bm–G–D–A), with a four-on-the-floor kick, claps, hats, a side-chained supersaw pad, a sub bass, a plucked arpeggio, a short lead hook, a riser into the end card and a swish on each cut, all built from oscillators and noise with no samples, then mixed to about −15 LUFS. The reverb tail wraps to the start so the music loops too.
 
 ## Sources and checks
 

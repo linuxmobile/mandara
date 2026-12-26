@@ -3,8 +3,6 @@
 //! one branch and the docs on another, so they are checked here against the
 //! sources of truth: the plugin artwork catalog plus built-ins that use app
 //! icons, and the ten compositor drivers.
-//!
-//! The website (`index.html`) has its own check in `pages_tests`.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;

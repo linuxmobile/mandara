@@ -1330,6 +1330,35 @@ mod tests {
         assert_clean(check_brand);
     }
 
+    fn luminance(hex: &str) -> f64 {
+        let bytes: Vec<_> = (1..7).step_by(2).map(|i| f64::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap()) / 255.0)
+            .map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }).collect();
+        bytes[0] * 0.2126 + bytes[1] * 0.7152 + bytes[2] * 0.0722
+    }
+
+    fn contrast(a: &str, b: &str) -> f64 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn transparent_banners_keep_solid_readable_wordmarks() {
+        for (theme, background) in [("light", "#ffffff"), ("dark", "#0d1117")] {
+            let banner = image::open(crate::root().join(format!("assets/brand/mandara-banner-{theme}.webp"))).unwrap().to_rgba8();
+            assert_eq!(banner.dimensions(), (2560, 800));
+            assert_eq!(banner.get_pixel(0, 0)[3], 0);
+            // The title's interior excludes the logo and the supporting text.
+            let ink = image::imageops::crop_imm(&banner, 1180, 140, 1000, 180).to_image();
+            let mut solid = 0;
+            for pixel in ink.pixels().filter(|p| p[3] == u8::MAX) {
+                let color = format!("#{:02x}{:02x}{:02x}", pixel[0], pixel[1], pixel[2]);
+                assert!(contrast(&color, background) >= 7.0);
+                solid += 1;
+            }
+            assert!(solid > 20_000, "{theme}: the wordmark lost its solid interior");
+        }
+    }
+
     #[test]
     fn plugin_icons_match_their_sources() {
         assert_clean(|r| check_icons(r, &records()));

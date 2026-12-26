@@ -71,8 +71,6 @@ mod timings;
 #[cfg(test)]
 mod bootstrap_tests;
 #[cfg(test)]
-mod pages_tests;
-#[cfg(test)]
 mod workspace_manifest_tests;
 
 use std::collections::BTreeMap;

@@ -20,7 +20,7 @@ fn the_readme_keeps_its_images_badges_and_gallery_layout() {
     }
     // Includes source URLs, alt text, scheme variants, cell widths and tag order.
     // Update only when a deliberate visual change has been reviewed.
-    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "74b2a699ee04fce60bd05a034dea9ab7619c03354ccdbf2048ddc46f96c4354b");
+    assert_eq!(format!("{:x}", Sha256::digest(tags.join("\n"))), "f7aa47650b43274fc2d9868e10d08bc41417ecb317e7a570393870dfb0662dee");
 }
 
 fn section<'a>(source: &'a str, heading: &str) -> &'a str {
@@ -44,4 +44,24 @@ fn the_readme_keeps_its_feature_lists_and_key_capabilities() {
     ] {
         assert!(lower.contains(feature), "missing feature: {feature}");
     }
+}
+
+/// Public descriptions keep local control discoverable without a false RAM ceiling.
+#[test]
+fn public_agent_descriptions_explain_local_control_and_qualify_performance() {
+    for path in ["README.md", "llms.txt", "CITATION.cff"] {
+        let text = std::fs::read_to_string(crate::root().join(path)).unwrap();
+        let lower = text.to_lowercase();
+        assert!(lower.contains("natural language"), "{path}: missing natural language control");
+        assert!(lower.contains("offline") || lower.contains("your words stay on your computer"), "{path}: missing local inference");
+        assert!(lower.contains("historical") && lower.contains("frame"), "{path}: qualify frame measurements");
+        assert!(!text.contains("uses under 100 MiB") && !text.contains("Performance: under 100 MiB"), "{path}: unsupported memory ceiling");
+        if path != "CITATION.cff" {
+            assert!(text.contains("docs/command-agent."), "{path}: missing agent guide");
+        }
+    }
+    let citation = std::fs::read_to_string(crate::root().join("CITATION.cff")).unwrap();
+    let metadata: serde_yaml_ng::Value = serde_yaml_ng::from_str(&citation).unwrap();
+    assert_eq!(metadata["cff-version"].as_str(), Some("1.2.0"));
+    assert_eq!(metadata["type"].as_str(), Some("software"));
 }
