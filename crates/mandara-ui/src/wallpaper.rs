@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -397,13 +398,21 @@ pub enum Frost {
 /// Frosted copies that could not be made (not retried until forgotten).
 static FROST_FAILED: std::sync::Mutex<Option<HashSet<PathBuf>>> = std::sync::Mutex::new(None);
 
+/// Whether a frosted copy is being made. One at a time: each decodes the
+/// whole wallpaper, and moving the strength's slider asks for many.
+static FROST_BUSY: AtomicBool = AtomicBool::new(false);
+
 /// A small, heavily blurred copy of `path` for frosted glass (the main
 /// menu): its cached file when it exists, else made once in the background
 /// (callers redraw shortly and ask again).
 pub fn frosted(path: &Path) -> Frost {
-    use std::collections::HashSet;
-    use std::sync::Mutex;
-    static MAKING: Mutex<Option<PathBuf>> = Mutex::new(None);
+    /// Lets the next copy start however this one ended.
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            FROST_BUSY.store(false, Ordering::Release);
+        }
+    }
     let mut h = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut h);
     std::fs::metadata(path).and_then(|m| m.modified()).ok().hash(&mut h);
@@ -414,13 +423,14 @@ pub fn frosted(path: &Path) -> Frost {
     if FROST_FAILED.lock().ok().is_some_and(|f| f.as_ref().is_some_and(|f| f.contains(&out))) {
         return Frost::Unavailable;
     }
-    let Ok(mut making) = MAKING.lock() else { return Frost::Unavailable };
-    if making.as_ref() == Some(&out) {
+    if FROST_BUSY.swap(true, Ordering::AcqRel) {
         return Frost::Making;
     }
-    *making = Some(out.clone());
+    let done = Done;
     let src = path.to_path_buf();
+    let failed = out.clone();
     std::thread::spawn(move || {
+        let _done = done;
         let made = (|| -> Result<(), String> {
             let img = open_still(&src)?.thumbnail(FROSTED_W, FROSTED_W).to_rgb8();
             let blurred = image::imageops::blur(&img, FROSTED_SIGMA);
@@ -429,11 +439,8 @@ pub fn frosted(path: &Path) -> Frost {
         if let Err(e) = made {
             tracing::debug!("frosted wallpaper: {e}");
             if let Ok(mut f) = FROST_FAILED.lock() {
-                f.get_or_insert_with(HashSet::new).insert(out.clone());
+                f.get_or_insert_with(HashSet::new).insert(failed);
             }
-        }
-        if let Ok(mut m) = MAKING.lock() {
-            *m = None;
         }
     });
     Frost::Making
