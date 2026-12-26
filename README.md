@@ -2,375 +2,67 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/mandara-banner-dark.webp"/>
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/mandara-banner-light.webp"/>
-    <img src="assets/brand/mandara-banner-light.webp" alt="Mandara: the phoenix rising from a Mediterranean wave beside the wordmark. A beautiful, fast desktop shell for Wayland, tuned for responsive frames." width="100%"/>
+    <img src="assets/brand/mandara-banner-light.webp" alt="Mandara: the phoenix rising from a Mediterranean wave beside the wordmark." width="100%"/>
   </picture>
 </p>
 
-<p align="center">
-  <b>A beautiful, fast Linux desktop built with care for its resources.</b>
-  <br/>
-  Design-first, spring-animated and written entirely in Rust.
-  <br/>
-  Your desktop, in your own words: optional local AI control through natural language.
-  <br/>
-  <i>Historical release samples built frames in about 0.1 ms; see the performance guide for the setup and current limits.</i>
-</p>
+# Mandara (personal fork)
 
-<p align="center">
-  <a href="docs/install.md">
-    <img src="https://img.shields.io/badge/Install_Mandara-7C3AED?style=for-the-badge&logo=linux&logoColor=white&labelColor=7C3AED" alt="Install Mandara" height="50"/>
-  </a>
-</p>
+My personal fork of [Mandara Shell](https://github.com/theHamdiz/mandara), a
+Wayland desktop shell written in Rust on [GPUI](https://github.com/zed-industries/zed).
+The shell, docs, artwork and most of the code come from the original project.
+See [Credits](#credits).
 
-<p align="center">
-  <a href="https://github.com/theHamdiz/mandara/stargazers"><img src="https://img.shields.io/github/stars/theHamdiz/mandara?style=for-the-badge&logo=github&logoColor=E9E5FF&labelColor=0B1026&color=8B5CF6" alt="GitHub stars"/></a>
-  <a href="https://github.com/theHamdiz/mandara/releases/latest"><img src="https://img.shields.io/github/v/release/theHamdiz/mandara?style=for-the-badge&logo=rust&logoColor=E9E5FF&labelColor=0B1026&color=22D3EE&label=release" alt="Latest release"/></a>
-  <a href="https://github.com/theHamdiz/mandara/commits/main"><img src="https://img.shields.io/github/last-commit/theHamdiz/mandara/main?style=for-the-badge&logo=git&logoColor=E9E5FF&labelColor=0B1026&color=8B5CF6&label=commit" alt="Last commit"/></a>
-  <a href="https://discord.gg/kPBaS2reQ3"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=E9E5FF&labelColor=0B1026" alt="Join the Mandara Discord"/></a>
-  <a href="docs/README.md"><img src="https://img.shields.io/badge/docs-22D3EE?style=for-the-badge&logo=readthedocs&logoColor=0B1026&labelColor=22D3EE" alt="Documentation"/></a>
-  <a href="#license"><img src="https://img.shields.io/badge/GPL--3.0-8B5CF6?style=for-the-badge&logo=gnu&logoColor=E9E5FF&labelColor=0B1026" alt="GPL-3.0-or-later"/></a>
-  <a href="https://ko-fi.com/thehamdiz"><img src="https://img.shields.io/badge/Ko--fi-support-22D3EE?style=for-the-badge&logo=ko-fi&logoColor=E9E5FF&labelColor=0B1026" alt="Support on Ko-fi"/></a>
-</p>
+Everything upstream ships is here: one native binary with the bar, dock,
+launcher, panels, sidebar, notifications, lock screen, login manager and
+Studio; 95 built-in plugins and sandboxed WebAssembly plugins; native drivers
+for 12 compositors; and 18 interface languages.
 
-<p align="center">
-  <a href="docs/building.md#build-fingerprint"><img src="https://img.shields.io/badge/100%25-Rust-8B5CF6?logo=rust&logoColor=E9E5FF&labelColor=0B1026" alt="100% Rust"/></a>
-  <a href="docs/desktop.md"><img src="https://img.shields.io/badge/Wayland-native-22D3EE?logo=wayland&logoColor=E9E5FF&labelColor=0B1026" alt="Wayland native"/></a>
-  <a href="docs/performance.md"><img src="https://img.shields.io/badge/GPU-GPUI%20%C2%B7%20wgpu%20%C2%B7%20Vulkan-8B5CF6?labelColor=0B1026" alt="GPU rendered"/></a>
-  <a href="docs/install.md#compositors"><img src="https://img.shields.io/badge/MangoWM%20%C2%B7%20Niri%20%C2%B7%20Hyprland%20%C2%B7%20Umbriel%20%C2%B7%20Sway%20%C2%B7%20River%20Classic%20%C2%B7%20KWin%20%C2%B7%20Aqueous%20%C2%B7%20labwc%20%C2%B7%20COSMIC%20%C2%B7%20Jay%20%C2%B7%20Pinnacle-first--class-22D3EE?labelColor=0B1026" alt="MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle"/></a>
-  <a href="docs/plugins.md"><img src="https://img.shields.io/badge/plugins-95%20built--in%20%2B%20WebAssembly-8B5CF6?labelColor=0B1026" alt="95 built-in plugins plus WebAssembly"/></a>
-  <a href="docs/languages.md"><img src="https://img.shields.io/badge/languages-18-22D3EE?labelColor=0B1026" alt="18 languages"/></a>
-  <br/>
-  <a href="docs/performance.md"><img src="https://img.shields.io/badge/resources-measured-2DD4BF?labelColor=0B1026" alt="Resource measurements and current limits"/></a>
-  <a href="docs/performance.md"><img src="https://img.shields.io/badge/historical%20VRAM-under%20210%20MiB-2DD4BF?labelColor=0B1026" alt="Historical VRAM measurement under 210 MiB; current use may differ"/></a>
-  <a href="docs/performance.md"><img src="https://img.shields.io/badge/idle%20CPU-measured-2DD4BF?labelColor=0B1026" alt="Measured idle CPU"/></a>
-</p>
+## What this fork changes
 
-<p align="center">
-  <img src="docs/screenshots/hero.webp" alt="Mandara Shell desktop over sculpted glass ribbons: the edge-frame bar with rounded screen corners and the song playing, a stacked-digits clock, a to-do list taped on torn paper, two sticky notes (Weekend plans and Ideas), a month calendar, the agenda of upcoming events and the dock" width="100%"/>
-</p>
+- **Material 3 Expressive.** The palette generator produces the full Material
+  role set, all Material scheme styles plus CMF two-source color, and three
+  contrast levels. Motion follows the M3E tokens and schemes, and the Material
+  widgets in `gpui-m3` follow the same motion setting. Menus, panels and
+  dialogs use the grouped M3E layouts.
+- **Dux Icons.** Icons are generated from the desktop palette inside Mandara
+  and update live in the launcher and dock. The Icons page in Studio sets
+  shape, app and file styles, finishes, light and dark looks, and app theme
+  application.
+- **New plugins.** Bubble chat and a keystroke visualizer, both opt-in.
+- **Smaller changes.** The recorder pill snaps to a chosen corner, per-wallpaper
+  color choices are remembered, display brightness is restored after sleep,
+  screenshots can blur or pixelate, the screenshot toolbar hides during a
+  selection, the color picker works with panels open, and variable-font axes
+  (including rounded Google Sans Flex) are settings.
+- Removed the main menu panel, website assets and Quick Settings; Arabic
+  locales are not shipped.
 
-<p align="center">
-  <a href="docs/install.md"><b>Install</b></a> ·
-  <a href="docs/README.md"><b>Documentation</b></a> ·
-  <a href="docs/studio.md">Studio</a> ·
-  <a href="docs/plugins.md">Plugins</a> ·
-  <a href="docs/commands.md">Commands</a> ·
-  <a href="CHANGELOG.md">What's new</a>
-</p>
+For features, compositor setup, usage and configuration, read the
+[documentation](docs/README.md).
 
----
+## Build from source
 
-Mandara Shell gives the space around your windows back to you. Pick a Look,
-shape your desktop in [Studio](docs/studio.md), where bar arrangements can be saved as profiles, and let a hand-tuned theme or a Material You
-(HCT) palette from your wallpaper set the colours. [App setup](docs/app-themes.md)
-covers matching your apps to that palette. Opt in to matching Ghostty, GTK 3/4,
-Qt 5/6, Kvantum, Zed, kitty, foot, Alacritty, btop, Cava, tmux, Zellij, and
-Spicetify, including Helium. GTK covers Celluloid and Rufin with its System
-appearance. You'll see changes as you make
-them, and panels move on spring physics. [Motion controls](docs/motion.md)
-lists eleven presets with live previews.
-
-Mandara is one Rust program built on [GPUI](https://github.com/zed-industries/zed).
-It brings the bar, dock, launcher, widgets and everyday desktop tools
-together. It runs natively on **MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC, Jay and Pinnacle**.
-
-You can ask for changes too. Turn on optional local AI control, type
-`!switch to dark mode` in the launcher, review the action, and press Enter.
-Your words stay on your computer. [Meet the AI Shell Agent](docs/command-agent.md).
-For a conversation, [Local AI](docs/local-ai.md) connects to Ollama,
-llama.cpp, Jan, LM Studio, AnythingLLM or your own compatible server.
-
-## One shell, many desktops
-
-You can start with a Look, then move, resize and restyle widgets right on
-your desktop. You can edit notes and tick off tasks where they sit.
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/screenshots/setup-music.webp" alt="A music desktop: floating glass-pill bar, a player card with the album art and controls, a pocket player, a dot-matrix clock and a flowing wave visualizer over glossy ribbons in sunset colours" width="100%"/><br/><sub><b>Music corner</b>: glass pills, a player card, a pocket player and a live wave visualizer.</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/setup-night.webp" alt="A night desktop: the notch bar, an analog clock on a scalloped cookie dial and a dotted weather disc under the northern lights" width="100%"/><br/><sub><b>Night</b>: the notch bar, a cookie-dial clock and the weather.</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/setup-daylight.webp" alt="A light desktop: the island bar, a quote from Ferdowsi's Shahnameh, a to-do list on a soft card, the focus timer and the month calendar over a pastel mesh of rose and lilac, in light mode" width="100%"/><br/><sub><b>Daylight</b>: light mode, the island bar, a quote, your to-dos, the focus timer and the month.</sub></td>
-</tr>
-</table>
-
-## At a glance
-
-|                 |                                                                                                                                                                                                |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **What**        | Bar, dynamic island, dock, launcher, sidebar, notifications, on-screen displays, wallpapers, lock screen, login manager and Studio settings                                                    |
-| **Compositors** | Ten native drivers, including River Classic 0.3                                                                                                                                                |
-| **Built with**  | 100 % Rust in one binary (`mandara`), GPU-rendered with GPUI and wgpu                                                                                                                          |
-| **Resources**   | [Measurements and current limits](docs/performance.md); the 100 MiB startup and operation target still open                                                                                    |
-| **Settings**    | Live in Mandara Studio (`mandara studio`), with 33 pages of settings saved to `~/.config/mandara/config.toml`; [thirteen colour launcher icons](docs/configuration.md#launcher-button-artwork) |
-| **Automation**  | JSON replies through `mandara msg`; the full catalog in `mandara commands --json`                                                                                                              |
-| **Plugins**     | 95 built in, plus third-party Rust plugins in sandboxed WebAssembly                                                                                                                            |
-| **Widgets**     | Hero clocks, calendars and weather dials; passive widgets also work on lock and login screens                                                                                                   |
-| **Languages**   | 18 languages                                                                                                                                 |
-| **License**     | GPL-3.0-or-later                                                                                                                                                                               |
-
-## What sets Mandara apart
-
-1. **Your compositor, understood.** Mandara has a native driver for each of twelve compositors. It follows
-   MangoWM and River tags, Niri's scrolling, Hyprland, Umbriel and Sway
-   workspaces, KWin's Plasma windows, Aqueous's live state, labwc and COSMIC
-   ext-workspaces, and Jay and Pinnacle over their own protocols. Setup is version-aware and follows MangoWM's conf
-   or TOML defaults and Hyprland 0.57's Lua config.
-   [Supported compositors](docs/install.md#compositors) lists each driver.
-2. **Your setup stays yours.** Mandara adds at most one include line to your compositor config.
-   Generated settings live in separate drop-ins under
-   `~/.config/mandara/generated/`, Mandara checks them with your
-   compositor's validator, and it rolls back on failure. River uses its
-   native protocol instead, and the others keep configuration in their own
-   files or settings apps. Optional [backups](docs/backups.md) add encrypted
-   backups, private restore copies, Btrfs snapshots and reviewed cleanup
-   for that setup.
-3. **Everyday tools, already here.** Clipboard history, screenshots across all displays, screen recording,
-   offline OCR and polkit prompts are built in. Vulkan or OpenGL uses your
-   GPU, including older OpenGL hardware and 3D-accelerated virtual machines.
-   Lyrics, per-app sound, capture tools, night light, and sound themes sit
-   close by. [More features](docs/more-features.md) rounds out the tools.
-4. **Plugins and scripting, with room to experiment.** You get 95 built-in plugins, and you can write your own in Rust for
-   [sandboxed WebAssembly](docs/plugins.md), so a crashing plugin does not
-   take down your desktop. With auto-restart on, a restart supervisor brings
-   the shell back after an unexpected shutdown, up to its crash-loop limit,
-   with warnings and errors saved in the system journal where available. You can drop files onto
-   [floating shelves](docs/plugins.md#stash-floating-shelves), summon a drop
-   zone with a shake, or install an app by dragging its package in. Flatpak
-   controls and clear access limits come through
-   [app permissions](docs/app-permissions.md). Scripts and AI agents can
-   drive the desktop through documented commands with JSON replies and
-   report live progress to the bar.
-
-## Why you'll like it
-
-- **A calmer desktop.** Open only the tools you need, and let hidden panels
-  rest. [Resource use](docs/performance.md)
-- **A look that feels like you.** Try glass pills, a flower rail, a taskbar,
-  or a full screen frame, then tune the corners, colours, glass, and
-  motion. [Your desktop](docs/desktop.md)
-- **Settings you can see.** Preview a change in Studio before it becomes
-  part of your day. [Mandara Studio](docs/studio.md)
-- **Less app-hopping.** Lyrics, per-app sound, capture tools, a sorted
-  clipboard, night light, and sound themes sit close by.
-  [More features](docs/more-features.md)
-- **A welcome of your own.** Matching lock and login screens carry your
-  wallpaper and ready-made looks. [Lock and login](docs/lock-and-login.md)
-- **Words that feel familiar.** Choose your language and reading
-  direction. [Languages](docs/languages.md)
-- **Easy to make your own tools.** Connect commands to your scripts and
-  agents. [Scripting guide](docs/agent-ready.md)
-
-## A look around
-
-You can copy any plugin panel to the clipboard with its camera button,
-including floating and third-party panels.
-[Panel images](docs/panel-images.md) shows how.
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/media.png" alt="Media island" width="100%"/><br/><sub><b>Media</b>: colours from the album art, a live spectrum and synced lyrics.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/audio.png" alt="Sound panel with per-app volume" width="100%"/><br/><sub><b>Sound</b>: choose speakers and microphones, then adjust each app’s volume.</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/weather.png" alt="Weather" width="100%"/><br/><sub><b>Weather</b>: an animated sky, hourly and five-day forecasts.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/notifications.png" alt="The notification center: notifications grouped by app (Mail with Reply and Archive actions, Corniche Radio, Calendar), do not disturb and clear" width="100%"/><br/><sub><b>Notifications</b>: grouped by app, with do not disturb.</sub></td>
-</tr>
-</table>
-
-### Bar styles
-
-Nine named styles sit among Studio's 19 bar presets. Pick one in
-**Studio → Bars → Bar**, or run `mandara msg bar style <name>`. Your bar
-items and desktop widgets stay. Side bars can take a style of their own
-with `mandara msg side-bar style right <name>`.
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-expressive.webp" alt="The Expressive bar style: a tall bottom bar inside a thin frame round the screen, joined to a rail on the left, with round accent buttons, tonal tiles and scalloped badges" width="100%"/><br/><sub><b>Expressive</b> (<code>expressive</code>): round buttons and tonal tiles in a framed bar, with a scalloped rail.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-tile-dock.webp" alt="The Tile dock bar style: one floating island of large squircle tiles at the bottom of the screen" width="100%"/><br/><sub><b>Tile dock</b> (<code>tile-dock</code>): one floating island of large squircle tiles.</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-rail.webp" alt="The Rail bar style: a wide rail on the left edge with flower-shaped buttons and tiles, inside a thin screen frame" width="100%"/><br/><sub><b>Rail</b> (<code>rail</code>): a wide left rail of flower buttons in a screen frame.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-segmented.webp" alt="The Segmented bar style: no bar, just rows of connected tiles under the top edge" width="100%"/><br/><sub><b>Segmented</b> (<code>segmented</code>): no bar, just rows of connected tiles.</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-system-monitor.webp" alt="The System monitor bar style: a slim bar along the bottom of the screen where every reading sits on a square stat block in a monospace font, with CPU and memory rings, network rates and app icons on the workspace buttons" width="100%"/><br/><sub><b>System monitor</b> (<code>system-monitor</code>): a slim bottom status line of stat blocks, meters and rates.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-stanley-bridge.webp" alt="The Stanley Bridge bar style: three floating docks of squircle tiles spanning the bottom of the screen, with app icons on the workspace tiles" width="100%"/><br/><sub><b>Stanley Bridge</b> (<code>stanley-bridge</code>): three floating docks of squircle tiles along the bottom.</sub></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-pharos-beam.webp" alt="The Pharos Beam bar style: a half-width notch hanging from the top edge, with scalloped accent buttons, tonal tiles and app icons on the workspace buttons" width="100%"/><br/><sub><b>Pharos Beam</b> (<code>pharos-beam</code>): a notch of scalloped buttons and tonal tiles hanging from the top.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/bar-style-raml-tram.webp" alt="The Raml Tram bar style: a top bar joined to a rail down the left edge, with flower-shaped buttons and app icons on the workspace buttons" width="100%"/><br/><sub><b>Raml Tram</b> (<code>raml-tram</code>): a top bar joined to a left rail of flower buttons.</sub></td>
-</tr>
-<tr>
-<td colspan="2" align="center"><img src="docs/screenshots/bar-style-side-bars.webp" alt="A Segmented top bar of connected tiles beside a right side bar styled as a Tile dock, with squircle tiles" width="50%"/><br/><sub><b>Side bars</b> take a style of their own: here a Tile dock rail beside a Segmented bar.</sub></td>
-</tr>
-</table>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/looks-dark.webp"/>
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/looks-light.webp"/>
-    <img src="docs/screenshots/looks-light.webp" alt="The six Looks, each on a wallpaper of its own: Corniche Dusk (glass pills and a stacked-digits clock over a rose sunset), Pharos Ink (a hairline bar over ink contours), Montaza Crimson (an Arabic clock over a red and amber glow), Qaitbay Forest (a giant stacked clock over green hills), Anfushi Wave (a glowing wave over layered sea) and Night Frame (a side bar framing the northern lights), in dark mode or light mode to match your page" width="100%"/>
-  </picture>
-  <br/>
-  <sub>Looks, one click each: the bar, widgets, colours and fonts change together. Nineteen ship (one on every bar style, a Windows 11-style and a macOS-style desktop, a cel-shaded comic one); change one and it is kept as a look of your own, to export and share.</sub>
-</p>
-
-[Boot look](docs/boot-look.md) styles GRUB, Limine, rEFInd and Plymouth, or
-uses your image, with a plan, backups and one-click restore.
-
-<table>
-<tr>
-<td width="33%" valign="top"><img src="docs/screenshots/greeter.webp" alt="Mandara Login in its Mandara design: a big clock, the avatar and a glass password field floating over glossy cyan, violet and pink ribbons, with the Mandara emblem above the keyboard pill" width="100%"/><br/><sub><b>Mandara Login</b>, the login screen: the <b>Mandara</b> design</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/greeter-midnight.webp" alt="Mandara Login in its Midnight card design: a quiet clock over one outlined card with the user, password and session, in midnight navy and citrine over violet and coral dusk waves" width="100%"/><br/><sub>…its <b>Midnight card</b> design</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/greeter-material-you.webp" alt="Mandara Login in its Material You design: a big stacked clock with the hours in pink, and a tonal card with the scalloped avatar, a filled password field, a round sign-in button and a session chip, in colours taken from coral, gold and magenta ribbons" width="100%"/><br/><sub>…its <b>Material You</b> design</sub></td>
-</tr>
-<tr>
-<td width="33%" valign="top"><img src="docs/screenshots/greeter-ghostline.webp" alt="Mandara Login in its Ghostline design: on graphite with ice-white hairlines, a bracketed wireframe sign-in panel on the left with live readouts of the keyboard layout, uptime and time zone and a terminal password line of segmented cells, and on the right a thin stacked clock beside a ruler of the day" width="100%"/><br/><sub>…<b>Ghostline</b>, sign-in on the left in a wireframe panel</sub></td>
-<td width="33%" valign="top"><img src="docs/screenshots/greeter-chrome-halo.webp" alt="Mandara Login in its Chrome Halo design: on deep ink with soft holographic light, a light clock inside a luminous ring of iridescent arcs on the left, and on the right a machined double-bezel sign-in module with a glowing field and a gold pill button" width="100%"/><br/><sub>…<b>Chrome Halo</b>, a ring of light and a machined module on the right</sub></td>
-<td width="33%" valign="top"><picture><source media="(prefers-color-scheme: light)" srcset="docs/screenshots/greeter-meridian-light.webp"/><img src="docs/screenshots/greeter-meridian.webp" alt="Mandara Login in its Meridian design: no boxes, the name and the typed characters set on one hairline across a calm field at the golden height, small words for the session, power and date at its ends, over enormous faint numerals" width="100%"/></picture><br/><sub>…and <b>Meridian</b>, everything on one line, light or dark</sub></td>
-</tr>
-</table>
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/lock-screen.webp" alt="The lock screen in its Mandara design over blurred coral, violet and gold ribbons: the date, a big clock, the avatar and the glass password field" width="100%"/><br/><sub><b>The lock screen</b>: all six login designs, including <b>Mandara</b></sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/lock-screen-material-you.webp" alt="The lock screen in its Material You design over blurred blue and teal ribbons: the date, a big stacked clock, and a tonal card with the scalloped avatar, a filled password field and a round button" width="100%"/><br/><sub>…and its <b>Material You</b> design</sub></td>
-</tr>
-</table>
-
-Lock and login screens match, with your wallpaper and ready-made looks.
-[Lock and login](docs/lock-and-login.md) walks through both.
-
-<p align="center">
-  <img src="docs/screenshots/studio-login.webp" alt="Studio: the login screen designer with a live preview of the Chrome Halo look, the Try it buttons and the six Looks: Mandara, Midnight card, Material You, Ghostline, Chrome Halo and Meridian" width="100%"/>
-  <br/>
-  <sub><b>Mandara Studio</b>: every setting, live, with previews like this login screen designer.</sub>
-</p>
-
-## Desktop widgets
-
-Put your day on your desktop with dozens of widgets, including clocks,
-events, weather, music, tasks and quick toggles. Give each
-widget a glass or solid plate in a circle, flower, scalloped or torn-paper
-shape, with a washi-tape or polaroid frame. Choose the Gregorian date or
-none, and the language of day names. Turn on only the widget plugins you
-want, or add third-party ones.
-[Browse desktop widgets](docs/desktop.md#desktop-widgets).
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/screenshots/widgets-desk.webp" alt="Desktop widgets: a cookie analog clock, a quote, a month calendar, a taped to-do list on torn paper, a sticky note, the focus timer and upcoming events" width="100%"/><br/><sub><b>Your day</b>: tick tasks, start the timer, see what's next.</sub></td>
-<td width="50%" valign="top"><img src="docs/screenshots/widgets-music.webp" alt="Music widgets: a player card, a pocket player, a cover cut to a flower, a side pill, an LED meter, a dot-matrix clock and the desk cat" width="100%"/><br/><sub><b>What's playing</b>, painted six ways, with the desk cat bobbing along.</sub></td>
-</tr>
-</table>
-
-## Install
-
-One command, from any shell:
+Build prerequisites are listed in [docs/building.md](docs/building.md). On
+Linux:
 
 ```bash
-sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh
+cargo build --release -p mandara-app
 ```
 
-The download shows size and progress, verifies the signature and checksum,
-and opens an arrow-key setup menu. The installer adds the packages your
-distribution needs, connects Mandara to your compositor, and can help install
-a compositor too.
+The binary is `target/release/mandara`. Run `mandara studio` for settings.
 
-Works on Arch, Debian/Ubuntu, Fedora, openSUSE, Void, Alpine, Gentoo and
-Solus. Pass installer options after the final `sh`, for example
-`--compositor kwin --no-greeter`. If PATH changes, open a new terminal.
-You'll find Studio in your application menu.
+## Credits
 
-Image-based systems use the same command, including Bazzite, Silverblue,
-Kinoite, Bluefin, Aurora, Aeon, Kalpa and Vanilla OS. Mandara goes in your
-home folder, and missing system packages use one approved `rpm-ostree`,
-`transactional-update` or `abroot` transaction. Reboot only when prompted,
-then enable Mandara Login in Studio → Login & Lock Screens → Login. SteamOS
-uses your home folder only. [Immutable systems](docs/install.md#immutable-systems)
-covers the details.
-
-FreeBSD 14+ uses the same command, meaning 14.4 and newer, including 15, on
-amd64. Without curl, use the base system's `fetch`.
-[FreeBSD install](docs/install.md#freebsd) has the steps.
-
-On NixOS, try `nix run github:theHamdiz/mandara`, then add
-`programs.mandara.enable = true;` through the NixOS or Home Manager module.
-The modules use your system's packages, and standalone runs default to the
-tested NixOS unstable channel, with stable still supported. Update from
-your configuration flake directory with `nix flake update mandara`, then
-run `sudo nixos-rebuild switch --flake .` or
-`home-manager switch --flake .`. Use your input name if it differs from
-`mandara`. Studio leaves NixOS installs to your flake, and you can skip the
-compile with the [binary cache](docs/install.md#binary-cache).
-
-The [install guide](docs/install.md) covers packages, setup options, and
-moving from an existing desktop.
-
-## Common questions
-
-**Does Mandara change my compositor config?** At most one include line.
-Validated settings live separately in `~/.config/mandara/generated/`.
-
-**How do I update?** In Studio, go to About and choose **Update now**.
-Signed patches arrive there. The Updates panel handles system and AUR
-packages with live progress, Mandara's password dialog, and NixOS
-generations. [System updates](docs/apps-and-updates.md#system-updates)
-covers the details. NixOS installs update through your flake.
-
-**Can I script it or use an AI agent?** Yes. `mandara msg` gives you JSON
-replies, and scripts can show progress in the bar.
-
-**Can I write plugins?** Yes, in Rust to sandboxed WebAssembly, with hot
-reload and a GitHub marketplace. [Start here](PLUGINS.md).
-[Store moderation rules](PLUGINS.md#store-moderation) update independently of releases.
-
-## Learn more
-
-- **[Documentation](docs/README.md)**: every feature, one topic per page
-- **[FAQ](docs/faq.md)**: short answers to common questions
-- **[Using Mandara](docs/usage.md)**: commands and default shortcuts
-- **[Plugins](docs/plugins.md)** and **[writing your own](PLUGINS.md)**
-- **[Why Mandara](docs/why-mandara.md)**: how it compares with other shells
-- **[Building from source](docs/building.md)**, with locked dependencies fetched through Git
-- **[Contributing](CONTRIBUTING.md)** ([full guide](AGENTS.md)), **[Code of Conduct](CODE_OF_CONDUCT.md)**, and **[Security](SECURITY.md)**
-
-## Star history
-
-<p align="center">
-  <a href="https://www.star-history.com/#theHamdiz/mandara&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=theHamdiz/mandara&type=Date&theme=dark"/>
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=theHamdiz/mandara&type=Date"/>
-      <img alt="Mandara Shell's GitHub stars over time" src="https://api.star-history.com/svg?repos=theHamdiz/mandara&type=Date" width="100%"/>
-    </picture>
-  </a>
-</p>
-
-## Supporting Mandara
-
-Mandara is free and open source, and always will be. If it makes your
-desktop a little nicer, you can help cover development time and AI credits.
-
-[![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/thehamdiz)
-
-Using Mandara, sharing it, writing a plugin or reporting a bug helps too.
-Thank you!
-
-## Local shell commands
-
-Turn on **Studio → AI Shell Agent**, download its models, and type
-`!dark mode` in any launcher look. Review the command and press Enter.
-Inference runs offline on your CPU, and its worker exits when finished or
-closed. Scripts and agents can also use the documented commands in
-[Automation](docs/agent-ready.md). [Setup and model sizes](docs/command-agent.md)
-covers the rest.
+- **Mandara Shell**: [Ahmad Hamdi (theHamdiz)](https://github.com/theHamdiz)
+  and contributors, [theHamdiz/mandara](https://github.com/theHamdiz/mandara).
+  All original code, documentation, artwork and design belong to them.
+- **Dux Icons**: [DuxLabs](https://github.com/duxlabs-dev/dux-icons) for the
+  icon system and its implementation, ported to Rust and wired to Mandara's
+  palette in this fork.
+- Vendored code and bundled fonts and icons keep their own licenses; see
+  [COPYRIGHT.md](COPYRIGHT.md) and [LICENSE.md](LICENSE.md).
 
 ## License
 
-Mandara Shell is **GPL-3.0-or-later** ([license](LICENSE.md),
-[copyright](COPYRIGHT.md)). Vendored code keeps its own license, as do
-optional downloads. Those include OFL fonts, Apache-2.0 PaddleOCR models,
-and FunctionGemma under the
-[Gemma terms](https://ai.google.dev/gemma/terms).
+GPL-3.0-or-later. See [LICENSE.md](LICENSE.md) and [COPYRIGHT.md](COPYRIGHT.md).
