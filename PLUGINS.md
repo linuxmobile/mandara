@@ -711,7 +711,7 @@ the moon changes slowly.
   runs one of Mandara's interface commands, the same as `mandara msg …`.
   Only interface actions are allowed, because commands run outside the
   WebAssembly sandbox: `panel`, `sidebar`, `sidebar tab open`, `launcher`,
-  `launcher search`, `switcher`, `menu`, `osd`, `osd show`, `media next` /
+  `launcher search`, `switcher`, `osd`, `osd show`, `media next` /
   `previous` / `play-pause` / `seek`, `audio volume up` / `down` / `set`,
   `audio mute`, `audio mic mute`, `notifications send`, `notifications dnd`,
   `pomodoro`, `weather refresh`, `calendar refresh`, `theme mode`,
@@ -809,8 +809,8 @@ item, sidebar card, launcher entries, commands (they answer that the plugin
 is off) and background work. A built-in can also be removed
 (`plugins remove <id>`): off, out of the bar and sidebar layouts, and listed
 under _Removed Mandara plugins_ in Studio until `plugins restore <id>` puts
-it back where it was. The launcher, the session menu and the main menu are
-core and refuse both. Config: `[plugins] enabled`, `disabled`, `removed`
+it back where it was. The launcher and the session menu are core and refuse
+both. Config: `[plugins] enabled`, `disabled`, `removed`
 (+ `removed_places`).
 
 If the same id exists in several folders, the first one in this table wins.

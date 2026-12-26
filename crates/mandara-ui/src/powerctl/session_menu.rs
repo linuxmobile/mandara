@@ -41,7 +41,7 @@ use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::icons::{any_icon, icon};
 use crate::kit::{icon_button, text, tokens};
 use crate::plugins::panel_fx::{BADGE_APP, BADGE_CPU, BADGE_GPU, BADGE_MEMORY, BadgeFit, on_pastel, pastel, shape_badge};
-use crate::plugins::main_menu::{Me, me};
+use crate::identity::{Me, me};
 use crate::shell::frame_color;
 use crate::state::{ShellState, config, shell};
 

@@ -170,7 +170,7 @@ fn icon_body(name: &str) -> Option<Cow<'static, str>> {
         "lightbulb" => r#"<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/>"#.into(),
         // A paint brush: making art (the wallpaper generator).
         "brush" => r#"<path d="M20 4l-8.2 8.2"/><path d="M15.6 7.1l1.3 1.3"/><path d="M11.8 12.2c-2.1-1.3-4.9-.1-5.3 2.6-.3 1.9-1.2 3-2.7 3.6 2.8 1.6 6.5 1.1 8.1-1.2 1-1.4 1-3.4-.1-5z"/>"#.into(),
-        // A house: the main menu's home page.
+        // A house: a home folder.
         "home" => r#"<path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h4.5v-5.5h4V20h4.5V9.5"/>"#.into(),
         "phone" => r#"<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 5.5h4"/><circle cx="12" cy="18.2" r=".8" fill="black" stroke="none"/>"#.into(),
         // An artist's palette: colours and themes.
@@ -211,11 +211,6 @@ impl AssetSource for MandaraAssets {
         // with the shell's set.
         if path.starts_with(gpui_m3::ICON_PREFIX) {
             return Ok(gpui_m3::Assets::load_icon(path).map(Cow::Borrowed));
-        }
-        // Plugin artwork (monochrome masks, tinted like icons).
-        if let Some(name) = path.strip_prefix("art/").and_then(|p| p.strip_suffix(".svg")) {
-            let svg = crate::plugins::main_menu::ornament::asset(name);
-            return Ok(svg.map(|svg| Cow::Owned(svg.into_bytes())));
         }
         // Masked password characters (built once, shared).
         if path.starts_with("password-symbols/") {

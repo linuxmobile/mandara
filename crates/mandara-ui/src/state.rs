@@ -14,9 +14,6 @@ use crate::floating::dock::{Effect, PanelDock};
 pub struct ShellState {
     /// Plugin id whose panel is open (`None` = collapsed).
     pub panel: Option<String>,
-    /// Horizontal anchor (surface x) for panels opened at the pointer, like
-    /// the main menu.
-    pub panel_anchor: Option<f32>,
     /// The open panel is pinned: dismissals leave it open (see
     /// [`crate::floating::dock`]).
     pub panel_pinned: bool,

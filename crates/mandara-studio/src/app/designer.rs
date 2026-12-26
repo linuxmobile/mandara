@@ -182,7 +182,7 @@ pub(crate) fn place_in(c: &mut ShellConfig, id: &str, from: Lane, to: Lane, inde
 
 /// Built-ins without a bar item.
 const NO_BAR: &[&str] = &[
-    "main-menu", "compositor", "quick-settings", "wallhaven", "cursors", "icon-themes", "dock", "app-installer",
+    "compositor", "quick-settings", "wallhaven", "cursors", "icon-themes", "dock", "app-installer",
     mandara_ui::osd::ID, mandara_ui::plugins::displays::ID, mandara_ui::powerctl::hooks::ID,
     mandara_ui::plugins::users::ID, mandara_ui::plugins::input_devices::ID, mandara_ui::plugins::default_apps::ID,
 ];

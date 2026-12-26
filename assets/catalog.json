@@ -161,14 +161,6 @@
     "panel": null
   },
   {
-    "id": "main-menu",
-    "name": "Main menu",
-    "palette": "corniche",
-    "motif": "menu",
-    "angle": -7,
-    "panel": null
-  },
-  {
     "id": "notifications",
     "name": "Notifications",
     "palette": "twilight",

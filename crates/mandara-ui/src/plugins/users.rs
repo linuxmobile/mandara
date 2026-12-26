@@ -7,7 +7,7 @@
 //! accounts it had read and of any form left open, and the watch ends with
 //! its system-bus connection. Everything about the accounts stays: they are
 //! the system's, so photos, passwords and automatic login don't change, and
-//! the login screen, the lock screen and the avatar in the main menu read
+//! the login screen, the lock screen and the desktop identity read
 //! them without the plugin. A change already waiting for your password
 //! finishes or is cancelled in that prompt.
 

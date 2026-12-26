@@ -182,9 +182,6 @@ assets/plugins/launcher/icon.svg
 assets/plugins/local-ai/cover.png
 assets/plugins/local-ai/icon.png
 assets/plugins/local-ai/icon.svg
-assets/plugins/main-menu/cover.png
-assets/plugins/main-menu/icon.png
-assets/plugins/main-menu/icon.svg
 assets/plugins/maintenance/cover.png
 assets/plugins/maintenance/icon.png
 assets/plugins/maintenance/icon.svg

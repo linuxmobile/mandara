@@ -14,9 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::desktop::{SliderDesign, StyleConfig};
 
-/// Buttons (`style.button_design`): the shell's text buttons in panels,
-/// the sidebar and the main menu, Studio's buttons and the round icon
-/// buttons.
+/// Buttons (`style.button_design`): the shell's text buttons in panels
+/// and the sidebar, Studio's buttons and the round icon buttons.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ButtonDesign {

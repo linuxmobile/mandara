@@ -94,7 +94,7 @@ pub(super) struct Component {
 pub(super) const COMPONENTS: &[Component] = &[
     Component {
         title: tk("Sliders"),
-        detail: tk("The volume, brightness and mixer sliders in the main menu, panels and the sidebar"),
+        detail: tk("The volume, brightness and mixer sliders in panels and the sidebar"),
         path: "/style/slider_design",
         blurbs: &[
             tk("The fill, a small gap, an upright handle, then the rest of the track ending in a dot"),
@@ -107,7 +107,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         title: tk("Buttons"),
-        detail: tk("Buttons in panels, the sidebar, the main menu and Studio, and the round icon buttons. Filled buttons stay the main action in every design"),
+        detail: tk("Buttons in panels, the sidebar and Studio, and the round icon buttons. Filled buttons stay the main action in every design"),
         path: "/style/button_design",
         blurbs: &[
             tk("Fully rounded pills and round icon buttons"),

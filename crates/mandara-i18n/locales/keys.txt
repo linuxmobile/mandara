@@ -85,7 +85,6 @@
 2K
 2K (1440p)
 30 minutes
-3D
 45 minutes
 4K
 5 GHz (speed)
@@ -724,7 +723,6 @@ Applying…
 Approve & apply
 Approve & restore
 Apps
-Apps & tools
 Apps and packages
 Apps and the desktop switch light or dark with the shell, and the other way round
 Apps appear here with their own volume while they play.
@@ -785,7 +783,6 @@ Art, live dot and title
 Articles per feed
 Articles you already have show at once; new ones follow.
 As
-As tall as its buttons, or as tall as the panel beside it with the buttons spread evenly over it
 Ask a window to close
 Ask applications to leave decorations to Umbriel; they read this when they connect
 Ask for KeePassXC at login
@@ -1122,7 +1119,7 @@ Button design
 Button icon
 Buttons
 Buttons apps attach, like Reply or Open
-Buttons in panels, the sidebar, the main menu and Studio, and the round icon buttons. Filled buttons stay the main action in every design
+Buttons in panels, the sidebar and Studio, and the round icon buttons. Filled buttons stay the main action in every design
 Buttons straight on the bar, or on a tray of the dock's classic or liquid glass
 Buy me a coffee on Ko-fi
 Buy milk
@@ -1500,7 +1497,7 @@ Click to end and put everything back
 Click to pick · arrows nudge a pixel · scroll zooms · Esc cancels
 Click windows to select or deselect · {enter}
 Clicking a popup runs its default action
-Clicks between bar items reach the window below (no main menu on right-click there)
+Clicks between bar items reach the window below
 Client id
 Clipboard
 Clipboard history
@@ -2073,7 +2070,6 @@ Desktop follows
 Desktop ids listed first, in this order (Ctrl+P in the launcher pins too)
 Desktop ids never listed
 Desktop info
-Desktop menu
 Desktop shortcuts and you
 Desktop toolkits
 Desktop weather
@@ -2471,7 +2467,6 @@ Every display gets its own wallpaper from the slideshow; off, they all change to
 Every display is off
 Every display that can dim, with its brightness in percent
 Every edit in Studio, newest first. Undo one, or go back to before it.
-Every entry's name beside its icon, or a narrow icon-only column
 Every figure the same width (tnum)
 Every folder Mandara found, with what it made of it: start here when a plugin doesn't show up.
 Every key you press, as key caps; reads your keyboards without grabbing them
@@ -2701,7 +2696,6 @@ First match wins: when the same id is in several folders, the one higher in this
 First shape
 Fit
 Fit & effects
-Fit the buttons
 Fits in
 Fix the errors in the plan first.
 Fixed
@@ -2714,7 +2708,6 @@ Flake · {path}
 Flare radius
 Flat
 Flat colorful icons with blue folders
-Flat fills (the default), raised 3D tiles with a glass rim, or see-through glass
 Flat icons based on Suru, with many app icons and symbolic sets
 Flat icons recolored to the Kanagawa palette
 Flat icons recolored to the Tokyo Night palette
@@ -3044,7 +3037,6 @@ Give the preset a name
 Give the profile a name
 Give the station a name
 Glass
-Glass menu
 Glass opacity
 Glass pill
 Glass pills
@@ -3217,7 +3209,6 @@ Home Assistant could not find this entity
 Home Assistant entity id
 Home Assistant returned no entity list
 Home Manager
-Home cards and action tiles in the main menu wear faint geometric patterns
 Home folder
 Homepage
 Hook ran — see recent runs
@@ -3337,11 +3328,9 @@ How often transfer rates are measured
 How panels appear
 How round each bubble is
 How round each key cap is
-How see-through the main menu's glass is
 How slideshow changes look: the desktop's transition or their own, with a length in ms
 How snappy magnification, press and bounce feel (Crisp is the default)
 How strong the gradient, edge light and shadow are
-How strong the shadow under Home cards and action tiles is (0 for none)
 How strongly the capsules stand out from the bar
 How strongly the pills and islands behind items stand out
 How switches, check boxes and radio buttons look and move
@@ -3613,7 +3602,6 @@ It can use your SSH or GPG keys
 It can't be stopped now: packages are being installed
 It crashes or runs past its time budget: {error}
 It fails to start: {error}
-It holds Mandara Studio, the settings and the session actions
 It holds {count} items. Closed shelves can be brought back with Restore until the cache limit clears them.
 It installs Linux apps (AppImages and portable Linux builds), which FreeBSD can't run without Linux emulation
 It is the on-screen way to lock, log out, restart and shut down
@@ -3794,7 +3782,6 @@ Kids
 Killed {name} ({pid})
 Kind
 Knots
-Kufic calligraphy
 LIVE
 LUKS passphrase (visible in the process list — prefer the panel)
 Labels
@@ -4154,8 +4141,6 @@ Mahmoud Khalil Al-Husary (Mujawwad)
 Main
 Main display
 Main for nights, Dawn for mornings.
-Main menu
-Main menu in the bar's gaps
 Mains
 Mains power
 Maintenance
@@ -4656,7 +4641,6 @@ Next boot
 Next edge
 Next favourite station
 Next hours
-Next theme
 Next to the edge
 Next track
 Next up · {time}
@@ -5240,7 +5224,6 @@ Only in {desktops}
 Only on this display
 Only services restart · kernel stays up
 Only sounds you cause (volume, screenshots) and battery alerts play
-Only split bars have gaps: glass pills, island, micro pill and notch
 Only stations you added can be removed
 Only tags and workspaces with windows (plus the one you are on)
 Only that an app has it open, never what it sees.
@@ -5292,7 +5275,6 @@ Open link
 Open maximized
 Open notes as preview
 Open on hover
-Open or close the main menu
 Open or close the shortcuts cheatsheet (bind this to a key yourself)
 Open repository
 Open run
@@ -5464,7 +5446,6 @@ Panel capture failed: {error}
 Panel edges
 Panel frame
 Panel grain
-Panel height
 Panel image copied
 Panel radius
 Panels
@@ -5937,7 +5918,6 @@ Radio stations
 Radio · {shelf}
 Radius
 Rail
-Rail height
 Rain
 Rain chance
 Rain today. Don't forget an umbrella.
@@ -6137,7 +6117,6 @@ Releases
 Reliability
 Relief
 Reload
-Reload config
 Reload languages
 Reload the config
 Remaining
@@ -6355,15 +6334,11 @@ Right item shape
 Right item style
 Right side bar
 Right tile
-Right-click empty bar space
 Right-click empty desktop to open it; changes apply the next time it opens.
 Right-click on empty bar space
 Right-click the bar battery to cycle profiles
 Right-click the bar icon toggles power
 Right-click the chip to check again
-Right-clicking between a split bar's pieces opens the main menu; the rest of the desktop, and Main menu → Apps & tools → Desktop menu, still open the desktop's menu
-Right-clicking empty bar space opens the desktop's menu
-Right-clicking empty bar space opens the shortcuts menu
 Rim brightness
 Rim intensity
 Rim light
@@ -7649,7 +7624,6 @@ The active keyboard layout; click to switch
 The address has no server name
 The administrator action took too long and was stopped
 The ancient lighthouse: a luminous beam across deep night navy and harbour lights.
-The app and tool tiles wear a Kufic word instead of their geometric pattern
 The app each kind of file or link opens in, for every app that asks the system (mimeapps.list).
 The app override moved. Refresh before saving.
 The app override moved. Refresh before using Undo.
@@ -7685,7 +7659,6 @@ The bar runs along this edge
 The bar's battery chip breathes coral while the charge is critical
 The bar's battery chip breathes gently while it charges (never with Reduce motion)
 The bar's items
-The bar's main menu
 The battery is nearly empty. Plug in the charger to cancel.
 The battery reading turns coral at or below this charge
 The battery's percentage beside its icon
@@ -7703,7 +7676,7 @@ The cache location overlaps personal data. Cleanup is unavailable for this locat
 The calendar sign-in service answered HTTP {code}
 The calendar sign-in service answered something unreadable
 The cards always open in the middle of the screen
-The carousel opened from the bar, the main menu or `mandara msg wallpaper picker toggle`
+The carousel opened from the bar or `mandara msg wallpaper picker toggle`
 The centre
 The charge and state at the right of the selected action's line in the Poster style. Hidden automatically on a desktop with no battery
 The checker rejected the config without saying why.
@@ -7872,8 +7845,6 @@ The location you add here is public and allows weather requests on this screen. 
 The lock screen did not confirm that the session is locked
 The lock screen's text
 The login screen isn't allowed to do this ({error}). See {doc}
-The main menu is see-through glass with solid cards on it
-The main menu opens from the bar only
 The managed compositor file has changed. Run Config doctor before editing shortcuts.
 The mark under apps with windows; apps asking for attention turn it coral
 The meaning {edition} is incomplete
@@ -8002,7 +7973,7 @@ The server's response was too large
 The service did not reply
 The service is not running
 The session menu's entries in order, with labels and icons (JSON)
-The shape and motion of buttons in panels, the sidebar, the main menu and Studio
+The shape and motion of buttons in panels, the sidebar and Studio
 The shape every app icon sits on
 The shape of icon-sized pill items; the bar's own shape, or a round Material 3 Expressive shape
 The share expired
@@ -8080,7 +8051,7 @@ The upright line between a slider's fill and its track; None shows the fill alon
 The uptime monitor stopped
 The visualizer listens through PulseAudio or PipeWire; start one to use it
 The volume beside the speaker icon
-The volume, brightness and mixer sliders in the main menu, panels and the sidebar
+The volume, brightness and mixer sliders in panels and the sidebar
 The wallpaper Mandara is drawing
 The wallpaper changes instantly
 The wallpaper's own colour
@@ -8292,11 +8263,8 @@ Tightest
 Tightest limit · {kind}
 Tile
 Tile dock
-Tile patterns
-Tile shadow
 Tile shape
 Tile size
-Tile surface
 Tiles a little smaller over a soft shadow
 Tiles per row in the grid style
 Tiling layout
@@ -8352,7 +8320,6 @@ Toggle a home control or run a scene, script or button
 Toggle design
 Toggle floating
 Toggle fullscreen
-Toggle light / dark
 Toggle microphone mute
 Toggle output mute
 Toggle playback
@@ -9693,7 +9660,6 @@ peer name, MagicDNS name or IP, or none
 percent
 percent (40, 40%) or count (3/10)
 percent, default: Studio → Audio & media → Volume step
-picker
 pid {pid} · {threads} threads
 pin state
 pkexec is not installed
@@ -9747,7 +9713,6 @@ seconds
 seen {span} ago
 send SIGKILL instead of SIGTERM
 session action
-settings
 short or long (default: the one due, else short)
 shortcut
 shortcuts
@@ -9827,7 +9792,6 @@ today
 today or all
 today, +N / -N days or YYYY-MM-DD
 today, next, prev, +N / -N days, YYYY-MM or YYYY-MM-DD
-toggle
 toggle:<wifi|bluetooth|dnd|night-light|keep-awake|dark|mute>, media:<play-pause|next|previous>, launch:<app>, open:<path>, level:<volume|brightness>:<0-1>, search…
 top edge, logical px from the output's top
 top-level section, e.g. bar, launcher, compositor
@@ -9864,7 +9828,6 @@ username
 volume-change, notification, notification-critical, power-plug, screenshot, login, battery-low… or a sound name
 waits for it
 wallpaper
-wallpaper & widgets
 wallpapers
 wf-recorder can't pause: stop, and start a new recording
 wf-recorder isn't installed
@@ -9895,7 +9858,6 @@ which recognizer(s)
 which side bar
 which sound
 widget id (config get /desktop/widgets/items)
-widgets
 wifi, bluetooth, dnd, night-light, keep-awake, dark, mute
 window
 window id

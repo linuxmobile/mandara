@@ -9735,7 +9735,6 @@ dependencies = [
  "resvg",
  "roxmltree 0.21.2",
  "rustix",
- "rustybuzz",
  "ruzstd",
  "serde",
  "serde_json",

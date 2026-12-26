@@ -31,7 +31,6 @@ pub mod power;
 pub mod services;
 pub mod updates;
 pub mod external;
-pub mod main_menu;
 pub mod media;
 mod render_image;
 mod decode_queue;
@@ -209,7 +208,6 @@ pub fn register_builtin(registry: &mut PluginRegistry) {
     quick_settings::register(registry);
     screenshot::register(registry);
     clipboard::register(registry);
-    main_menu::register(registry);
     notifications::register(registry);
     privacy::register(registry);
     users::register(registry);

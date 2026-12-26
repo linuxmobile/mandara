@@ -272,7 +272,6 @@ mod tests {
         "keyboard-layout",
         "language",
         "launcher",
-        "main-menu",
         "maintenance",
         "media",
         "motion",

@@ -11,14 +11,9 @@ use mandara_i18n::tk;
 use super::{Control, Section, Setting, s};
 
 /// `bar.right_click`.
-const MENU_TILE_SURFACE: &[(&str, &str)] = &[("flat", tk("Flat")), ("3d", tk("3D")), ("glass", tk("Glass"))];
-const BAR_RIGHT_CLICK: &[(&str, &str)] = &[("main-menu", tk("The bar's main menu")), ("desktop-menu", tk("The desktop's menu")), ("menu", tk("Shortcuts menu"))];
+const BAR_RIGHT_CLICK: &[(&str, &str)] = &[("desktop-menu", tk("The desktop's menu")), ("menu", tk("Shortcuts menu"))];
 const VIDEO_CODEC: &[(&str, &str)] = &[("auto", tk("Auto (follow the GPU)")), ("av1", "AV1"), ("vp9", "VP9"), ("h264", "H.264")];
 const VIDEO_DECODE: &[(&str, &str)] = &[("auto", tk("Auto")), ("hardware", tk("Hardware (VA-API)")), ("software", tk("Software"))];
-/// `panels.menu_rail`: names beside the main menu's icons, or icons only.
-const MENU_RAIL: &[(&str, &str)] = &[("compact", tk("Compact")), ("full", tk("Full"))];
-/// `panels.menu_rail_height`: as tall as its buttons, or as the panel.
-const MENU_RAIL_HEIGHT: &[(&str, &str)] = &[("hug", tk("Fit the buttons")), ("stretch", tk("Panel height"))];
 /// `bar.scroll`.
 const BAR_SCROLL: &[(&str, &str)] = &[("none", tk("Nothing")), ("workspaces", tk("Switch workspace")), ("volume", tk("Change volume"))];
 const AUTO_HIDE: &[(&str, &str)] = &[("never", tk("Never")), ("always", tk("Always")), ("overlap", tk("When a window covers it")), ("fullscreen", tk("Fullscreen only"))];
@@ -160,27 +155,11 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Bars, tk("Behaviour"), "/bar/auto_hide/mode", tk("Auto-hide"), tk("Slide the bar away; touch its edge to bring it back"), Choice(AUTO_HIDE)),
         s(Bars, tk("Behaviour"), "/bar/auto_hide/delay_ms", tk("Hide delay"), tk("How long the bar stays after the pointer leaves"), slider(0.0, 3000.0, 50.0, " ms")),
         s(Bars, tk("Behaviour"), "/bar/auto_hide/reveal_on_workspace_switch", tk("Peek on workspace switch"), tk("Show the hidden bar briefly when you change workspace or tag"), Toggle),
-        s(Bars, tk("Behaviour"), "/bar/click_through", tk("Click through empty space"), tk("Clicks between bar items reach the window below (no main menu on right-click there)"), Toggle),
+        s(Bars, tk("Behaviour"), "/bar/click_through", tk("Click through empty space"), tk("Clicks between bar items reach the window below"), Toggle),
         s(Bars, tk("Behaviour"), "/bar/right_click", tk("Right-click on empty bar space"), tk("What opens when you right-click the bar between and around its items"), Choice(BAR_RIGHT_CLICK)),
-        s(
-            Bars,
-            tk("Behaviour"),
-            "/bar/right_click_gaps",
-            tk("Main menu in the bar's gaps"),
-            tk("Right-clicking between a split bar's pieces opens the main menu; the rest of the desktop, and Main menu → Apps & tools → Desktop menu, still open the desktop's menu"),
-            Toggle,
-        ),
         s(Bars, tk("Behaviour"), "/bar/middle_click/action", tk("Middle-click on empty bar space"), tk("What a middle click between and around the bar's items does"), Choice(CORNER)),
         s(Bars, tk("Behaviour"), "/bar/middle_click/command", tk("Middle-click command"), tk("Run with sh -c when the action is Command"), Text { placeholder: "ghostty" }),
         s(Bars, tk("Behaviour"), "/bar/scroll", tk("Scroll on empty bar space"), tk("Scrolling between and around the bar's items switches workspace or changes the volume"), Choice(BAR_SCROLL)),
-        s(Bars, tk("Main menu"), "/panels/menu_translucent", tk("Glass menu"), tk("The main menu is see-through glass with solid cards on it"), Toggle),
-        s(Bars, tk("Main menu"), "/panels/menu_opacity", tk("Glass opacity"), tk("How see-through the main menu's glass is"), Control::Slider { min: 0.2, max: 1.0, step: 0.01, unit: "" }),
-        s(Bars, tk("Main menu"), "/panels/menu_rail", tk("Rail"), tk("Every entry's name beside its icon, or a narrow icon-only column"), Choice(MENU_RAIL)),
-        s(Bars, tk("Main menu"), "/panels/menu_rail_height", tk("Rail height"), tk("As tall as its buttons, or as tall as the panel beside it with the buttons spread evenly over it"), Choice(MENU_RAIL_HEIGHT)),
-        s(Bars, tk("Main menu"), "/panels/menu_patterns", tk("Tile patterns"), tk("Home cards and action tiles in the main menu wear faint geometric patterns"), Toggle),
-        s(Bars, tk("Main menu"), "/panels/menu_calligraphy", tk("Kufic calligraphy"), tk("The app and tool tiles wear a Kufic word instead of their geometric pattern"), Toggle),
-        s(Bars, tk("Main menu"), "/panels/menu_tile_surface", tk("Tile surface"), tk("Flat fills (the default), raised 3D tiles with a glass rim, or see-through glass"), Choice(MENU_TILE_SURFACE)),
-        s(Bars, tk("Main menu"), "/panels/menu_tile_shadow", tk("Tile shadow"), tk("How strong the shadow under Home cards and action tiles is (0 for none)"), Control::Slider { min: 0.0, max: 1.0, step: 0.05, unit: "" }),
         s(Bars, tk("Behaviour"), "/bar/over_fullscreen", tk("Show over fullscreen windows"), tk("Keeps the bar and its panels above fullscreen apps; applies after a shell restart"), Toggle),
         // Wallpaper
         s(Wallpaper, tk("Desktop"), "/wallpaper/fill", tk("Fill mode"), tk("How images that don't match the screen are placed"), Choice(FILL)),
@@ -233,7 +212,7 @@ pub(super) fn entries() -> Vec<Setting> {
         s(Themes, tk("Style"), "/style/backdrop_dim", tk("Dim behind panels"), tk("Darkens the desktop while a panel or the sidebar is open"), slider(0.0, 0.6, 0.02, "")),
         s(Themes, COMPONENTS, "/style/slider_design", tk("Slider design"), tk("How the volume, brightness and mixer sliders look; thin sliders keep the classic look"), Choice(SLIDER_DESIGN)),
         s(Themes, COMPONENTS, "/style/slider_handle", tk("Slider handle"), tk("The upright line between a slider's fill and its track; None shows the fill alone"), Choice(SLIDER_HANDLE)),
-        s(Themes, COMPONENTS, "/style/button_design", tk("Button design"), tk("The shape and motion of buttons in panels, the sidebar, the main menu and Studio"), Choice(BUTTON_DESIGN)),
+        s(Themes, COMPONENTS, "/style/button_design", tk("Button design"), tk("The shape and motion of buttons in panels, the sidebar and Studio"), Choice(BUTTON_DESIGN)),
         s(Themes, COMPONENTS, "/style/toggle_design", tk("Toggle design"), tk("How switches, check boxes and radio buttons look and move"), Choice(TOGGLE_DESIGN)),
         s(Themes, COMPONENTS, "/style/input_design", tk("Text field design"), tk("How text fields and search boxes are drawn"), Choice(INPUT_DESIGN)),
         s(Themes, COMPONENTS, "/style/chip_design", tk("Chip design"), tk("How chips and choices between options look"), Choice(CHIP_DESIGN)),

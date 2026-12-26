@@ -14,8 +14,8 @@ Start with one dial. Corner roundness scales every radius in the shell, from the
 
 The bar itself comes in several shapes. You can have an edge frame, flush or floating, glass pills, an island, a 24 px hairline dense with live stats, a single micro pill, a notch hanging from the top edge on curved shoulders, or a slim side bar on the left or right edge with an optional screen frame. Panels open sideways from a side bar.
 
-Each style carries its own radius, item padding and spacing, separators, and capsules. Capsules can be soft, card-toned, or accent coloured, with an optional outline. You also set centre-group alignment, accent tint, glass rim, shadow, text and icon size, text weight, and a hover highlight you can switch off. Keep extra space between the bar and your windows if you like room to breathe. Right-click, middle-click, and scrolling on empty bar space are yours to assign too: the main menu or the desktop menu, any hot-corner action, and workspaces or volume. `mandara msg bar hide`, `show`, and `toggle` put the bar away until you want it back.
-Right-clicking empty bar space opens your shortcuts menu (configurable in Bars → Right-click), and the bar’s edges can each hold a hover menu that opens from that edge. A pill per bar item can be switched on for one item alone without turning capsules on for the whole group, and a profile switcher can live behind the user chip.
+Each style carries its own radius, item padding and spacing, separators, and capsules. Capsules can be soft, card-toned, or accent coloured, with an optional outline. You also set centre-group alignment, accent tint, glass rim, shadow, text and icon size, text weight, and a hover highlight you can switch off. Keep extra space between the bar and your windows if you like room to breathe. Right-click, middle-click, and scrolling on empty bar space are yours to assign too: the desktop menu or the shortcuts menu, any hot-corner action, and workspaces or volume. `mandara msg bar hide`, `show`, and `toggle` put the bar away until you want it back.
+Right-clicking empty bar space opens the desktop menu or your shortcuts menu (configurable in Bars → Bar → Behaviour), and the bar’s edges can each hold a hover menu that opens from that edge. A pill per bar item can be switched on for one item alone without turning capsules on for the whole group, and a profile switcher can live behind the user chip.
 
 ### Bar presets
 
@@ -68,24 +68,6 @@ Drop-down panels get their own width, maximum height, padding, gap to the bar, a
 </tr>
 </table>
 
-### The main menu
-
-Right-click empty bar space for the main menu.
-
-<p align="center">
-  <img src="screenshots/main-menu.webp" alt="The main menu: a side rail, the demo user, the track playing, the time and weather, quick toggles and the volume" width="60%"/>
-  <br/>
-  <sub>Right-click empty bar space for the <b>main menu</b>.</sub>
-</p>
-
-The rail on its side switches the menu's own pages: **Home**, **Apps & tools**, and **Look**. Below a divider, under **Panels** in the full rail, shortcuts open Sound, Network, Bluetooth, the system monitor, weather, the calendar, or notifications in the menu's place. Studio and the power menu get buttons at the top, so the rail does not repeat them. **Reload config** lives on Apps & tools.
-
-**Rail** (Studio → Bars → Drop-down panels, under Main menu) shows each entry's name, or icons only. **Rail height** either keeps the rail as tall as its buttons or stretches it to the panel's height, with buttons spread evenly from top to foot. The divider then stays halfway between the pages and the shortcuts, over a mashrabiya lattice rising from its foot and fading out on its way up.
-
-On a split bar (glass pills, island, micro pill, notch, Segmented, Tile dock), the gaps between the pieces are the desktop, so right-clicking them opens the desktop menu. Turn on **Main menu in the bar's gaps** (Studio → Bars → Bar → Behaviour) and a right-click anywhere in the bar's strip opens the main menu instead. Studio keeps that switch locked until a right-click on empty bar space opens the main menu. First set **Right-click on empty bar space** to The bar's main menu and turn **Click through empty space** off, both in the same Behaviour section. See [Configuration → Main menu](configuration.md#main-menu). The desktop menu is still one right-click anywhere else on the desktop, or **Desktop menu** on the main menu's Apps & tools page, which opens it where you clicked.
-
-Open **Look** in the main menu to pick a theme. The cards fill the available height. Longer catalogues use compact scrolling rows. Built-in names follow your language in the menu and in Studio, while custom theme names stay as you wrote them.
-
 ### How Studio explains itself
 
 Every Studio page reads like a short table of contents. Related settings sit together in collapsible sections, each with a one-line preview of what is inside and a count of how many you have changed. A control that does not apply to your current layout says why, and every section has a one-click Reset.
@@ -96,7 +78,7 @@ Every Studio page reads like a short table of contents. Related settings sit tog
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="screenshots/looks-dark.webp"/>
     <source media="(prefers-color-scheme: light)" srcset="screenshots/looks-light.webp"/>
-    <img src="screenshots/looks-light.webp" alt="The six Looks, each on a wallpaper of its own: Corniche Dusk (glass pills and a stacked-digits clock over a rose sunset), Pharos Ink (a hairline bar over ink contours), Montaza Crimson (a calligraphy clock over a red and amber glow), Qaitbay Forest (a giant stacked clock over green hills), Anfushi Wave (a glowing wave over layered sea) and Night Frame (a side bar framing the northern lights), in dark mode or light mode to match your page" width="100%"/>
+    <img src="screenshots/looks-light.webp" alt="The six Looks, each on a wallpaper of its own: Corniche Dusk (glass pills and a stacked-digits clock over a rose sunset), Pharos Ink (a hairline bar over ink contours), Montaza Crimson (a classic clock over a red and amber glow), Qaitbay Forest (a giant stacked clock over green hills), Anfushi Wave (a glowing wave over layered sea) and Night Frame (a side bar framing the northern lights), in dark mode or light mode to match your page" width="100%"/>
   </picture>
   <br/>
   <sub>The six Looks, one click each in Studio → Themes.</sub>

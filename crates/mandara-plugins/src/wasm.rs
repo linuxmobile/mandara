@@ -84,7 +84,6 @@ pub const PLUGIN_COMMANDS: &[&str] = &[
     "launcher",
     "launcher search",
     "switcher",
-    "menu",
     "osd",
     "osd show",
     "media next",

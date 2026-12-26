@@ -627,7 +627,7 @@
     "section": "Wallpaper",
     "group": "Picker",
     "label": "Enable wallpaper picker",
-    "help": "The carousel opened from the bar, the main menu or `mandara msg wallpaper picker toggle`",
+    "help": "The carousel opened from the bar or `mandara msg wallpaper picker toggle`",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
@@ -4931,7 +4931,7 @@
     "section": "Bars",
     "group": "Behaviour",
     "label": "Click through empty space",
-    "help": "Clicks between bar items reach the window below (no main menu on right-click there)",
+    "help": "Clicks between bar items reach the window below",
     "kind": "bool",
     "minimum": null,
     "maximum": null,
@@ -4947,21 +4947,9 @@
     "minimum": null,
     "maximum": null,
     "values": [
-      "main-menu",
       "desktop-menu",
       "menu"
     ]
-  },
-  {
-    "path": "/bar/right_click_gaps",
-    "section": "Bars",
-    "group": "Behaviour",
-    "label": "Main menu in the bar's gaps",
-    "help": "Right-clicking between a split bar's pieces opens the main menu; the rest of the desktop, and Main menu → Apps & tools → Desktop menu, still open the desktop's menu",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
   },
   {
     "path": "/bar/middle_click/action",
@@ -5009,104 +4997,6 @@
       "workspaces",
       "volume"
     ]
-  },
-  {
-    "path": "/panels/menu_translucent",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Glass menu",
-    "help": "The main menu is see-through glass with solid cards on it",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/panels/menu_opacity",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Glass opacity",
-    "help": "How see-through the main menu's glass is",
-    "kind": "number",
-    "minimum": 0.2,
-    "maximum": 1.0,
-    "values": []
-  },
-  {
-    "path": "/panels/menu_rail",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Rail",
-    "help": "Every entry's name beside its icon, or a narrow icon-only column",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "compact",
-      "full"
-    ]
-  },
-  {
-    "path": "/panels/menu_rail_height",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Rail height",
-    "help": "As tall as its buttons, or as tall as the panel beside it with the buttons spread evenly over it",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "hug",
-      "stretch"
-    ]
-  },
-  {
-    "path": "/panels/menu_patterns",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Tile patterns",
-    "help": "Home cards and action tiles in the main menu wear faint geometric patterns",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/panels/menu_calligraphy",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Kufic calligraphy",
-    "help": "The app and tool tiles wear a Kufic word instead of their geometric pattern",
-    "kind": "bool",
-    "minimum": null,
-    "maximum": null,
-    "values": []
-  },
-  {
-    "path": "/panels/menu_tile_surface",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Tile surface",
-    "help": "Flat fills (the default), raised 3D tiles with a glass rim, or see-through glass",
-    "kind": "value-enum",
-    "minimum": null,
-    "maximum": null,
-    "values": [
-      "flat",
-      "3d",
-      "glass"
-    ]
-  },
-  {
-    "path": "/panels/menu_tile_shadow",
-    "section": "Bars",
-    "group": "Main menu",
-    "label": "Tile shadow",
-    "help": "How strong the shadow under Home cards and action tiles is (0 for none)",
-    "kind": "number",
-    "minimum": 0.0,
-    "maximum": 1.0,
-    "values": []
   },
   {
     "path": "/bar/over_fullscreen",
@@ -5688,7 +5578,7 @@
     "section": "Themes",
     "group": "Components",
     "label": "Button design",
-    "help": "The shape and motion of buttons in panels, the sidebar, the main menu and Studio",
+    "help": "The shape and motion of buttons in panels, the sidebar and Studio",
     "kind": "value-enum",
     "minimum": null,
     "maximum": null,

@@ -58,7 +58,7 @@ pub(crate) const HIDDEN_PLUGINS: &[&str] = &["compositor"];
 /// Built-in plugin categories, in order (built-ins by id; third-party
 /// plugins get their own group).
 pub(crate) const PLUGIN_CATEGORIES: &[(&str, &[&str])] = &[
-    (tk("Bar essentials"), &["workspaces", "active-window", "clock", "language", "keyboard-layout", "main-menu", "session", "quick-settings", "dock", "brightness"]),
+    (tk("Bar essentials"), &["workspaces", "active-window", "clock", "language", "keyboard-layout", "session", "quick-settings", "dock", "brightness"]),
     (tk("System"), &["network", "bluetooth", "tailscale", "phone-connect", "home-assistant", "audio", "tray", "resources", "mini-stats", "processes", "notifications", "osd", "clipboard", "drives", "displays", "input-devices", "power", "privacy", "users"]),
     (tk("Maintenance"), &["updates", "services", "containers", "app-installer", "app-permissions", "backups", "uptime", "crashes"]),
     (tk("Developer tools"), &["progress", "ports", "git-repos", "ci", "opencode-go", "local-ai"]),
@@ -409,7 +409,6 @@ pub(crate) fn plugin_icon(id: &str) -> &'static str {
         "clock" => "calendar",
         "keyboard-layout" => "keyboard",
         "language" => "globe",
-        "main-menu" => "sidebar",
         "session" => "power",
         "quick-settings" => "bolt",
         "network" => "wifi-4",

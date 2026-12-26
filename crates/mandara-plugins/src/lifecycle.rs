@@ -18,7 +18,6 @@ use crate::plugin::Zone;
 /// shell services, not plugins, so they never appear as switches at all.)
 pub const ESSENTIAL: &[(&str, &str)] = &[
     ("launcher", tk("It opens apps and runs Mandara's commands, including the one that turns plugins back on")),
-    ("main-menu", tk("It holds Mandara Studio, the settings and the session actions")),
     ("session", tk("It is the on-screen way to lock, log out, restart and shut down")),
 ];
 

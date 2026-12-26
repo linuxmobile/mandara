@@ -61,7 +61,7 @@ fn sparkle_icons_only_represent_ai() {
 }
 
 #[test]
-fn non_ai_icons_and_wave_ornament_have_no_sparkle_shape() {
+fn non_ai_icons_have_no_sparkle_shape() {
     let crescent = mandara_ui::icons::svg_source("crescent").unwrap();
     assert_eq!(
         crescent.matches("<path").count(),
@@ -73,7 +73,4 @@ fn non_ai_icons_and_wave_ornament_have_no_sparkle_shape() {
         mandara_ui::icons::svg_source("quote").unwrap(),
         mandara_ui::icons::svg_source("sparkles").unwrap()
     );
-    let ornament = include_str!("../src/plugins/main_menu/ornament.rs");
-    assert!(!ornament.contains("fn sparkle("));
-    assert!(!ornament.contains("SPARKLE_WAIST"));
 }

@@ -17,8 +17,6 @@
 //! - `art --dux [--only ID]` redraws each plugin icon on a Dux tile (its own
 //!   glyph kept, the tile painted from the icon's accent colour), then
 //!   rebuilds the covers and the embedded set.
-//! - `art --calligraphy` outlines the Kufic words behind the main menu's
-//!   tiles (see [`crate::calligraphy`]).
 //! - `art --check` validates the brand marks, plugin icons, covers, the
 //!   catalog, the asset index and the embedded set (also run by
 //!   `cargo test -p xtask`).
@@ -427,7 +425,7 @@ pub fn motif_svg(motif: &str, palette: &str) -> Result<String> {
                 push("<path d=\"M420 380h110l110-110h240M1430 470h-150l-110 110H870\"/>".into());
             }
         }
-        "keys" | "tiles" | "capture" | "frame" | "menu" => {
+        "keys" | "tiles" | "capture" | "frame" => {
             for j in 0..4 {
                 let (x, y) = (640 + j * 95, 180 + j * 92);
                 push(format!("<rect x=\"{x}\" y=\"{y}\" width=\"440\" height=\"290\" rx=\"56\" transform=\"rotate(-12 {} {})\"/>", x + 220, y + 145));
@@ -1112,7 +1110,6 @@ pub fn check_all() -> Report {
     check_artwork(&mut r, &records);
     check_panel_masks(&mut r, &records);
     check_embedded(&mut r);
-    crate::calligraphy::check(&mut r);
     r
 }
 
@@ -1133,9 +1130,6 @@ pub fn art(args: &[String]) -> Result<()> {
     }
     if flag(args, "--dux") {
         return dux_icons(args);
-    }
-    if flag(args, "--calligraphy") {
-        return crate::calligraphy::generate();
     }
     embed_all()
 }

@@ -27,11 +27,10 @@
 //!   release build — source fingerprint, binary SHA-256s and lines of code
 //!   in `<out>/mandara-<v>-<target>.build.toml` and the build-info
 //!   block (see [`buildinfo`]).
-//! - `art [--check | --compose [--only ID] [--out DIR] | --calligraphy]`:
+//! - `art [--check | --compose [--only ID] [--out DIR]]`:
 //!   plugin artwork — builds the icons and covers embedded in the binaries,
-//!   re-composes the marketplace covers, outlines the main menu's Kufic
-//!   words (see [`calligraphy`]), or validates every artwork deliverable
-//!   (see [`art`]).
+//!   re-composes the marketplace covers, or validates every artwork
+//!   deliverable (see [`art`]).
 //! - `delta`, `apply-delta`, `update-part`, `plugin-delta`: delta updates —
 //!   binary patches and the release's `update.json` (see [`delta`]).
 //! - `resource-check <BIN> [config.toml]`: the idle resource budget of a
@@ -55,7 +54,6 @@
 mod art;
 mod bootstrap;
 mod buildinfo;
-mod calligraphy;
 mod delta;
 mod fingerprint;
 mod headless;
@@ -553,7 +551,7 @@ fn main() {
         Some("release-key") => release_key::release_key(rest),
         Some("templates") => templates::templates(rest),
         _ => {
-            eprintln!("usage: cargo xtask <status [--json] | bump [--dry-run] [--commit] [--tag] [--init] | verify | changelog [VERSION] | dist --target <triple> [--bin PATH] [--variant NAME] [--out DIR] | plugins [--out DIR] | checksums [--out DIR] | build [--target <triple>] [--variant NAME] [--profile P] [--features F] [--no-default-features] [--out DIR] [--no-readme] | art [--check | --compose [--only ID] [--out DIR] | --calligraphy] | bootstrap [--check] | delta --old BIN --new BIN --out PATCH | apply-delta --old BIN --patch PATCH --out BIN [--sha256 HEX] | update-part --target <triple> [--variant NAME] [--out DIR] [--previous OLD.tar.gz] | plugin-delta --new ARCHIVE [--old ARCHIVE] --out DIR | langpacks [--version V | --bin PATH] [--dir DIR] [--out DIR] | resource-check BIN [config.toml] | nix-runner <prepare | report> | sandbox <up | down | shot | matte | msg | pointer | studio | shell | audio | notify | env> … | mosaic OUT.png --cols N [--width PX] [--gap PX] [--radius PX] [--theme dark|light] TILE… | prune [--max-gib N] [--watch MINUTES] [--dir PATH]… [--cargo-cache] [--dry-run] | timings [--report PATH] [--top N] [--json] | release-key <new [--repo OWNER/NAME] [--secret NAME] [--backup PATH] [--force] | sign FILE [--env NAME] | templates sync [--check | --pinned] [--keep-on-failure]>>");
+            eprintln!("usage: cargo xtask <status [--json] | bump [--dry-run] [--commit] [--tag] [--init] | verify | changelog [VERSION] | dist --target <triple> [--bin PATH] [--variant NAME] [--out DIR] | plugins [--out DIR] | checksums [--out DIR] | build [--target <triple>] [--variant NAME] [--profile P] [--features F] [--no-default-features] [--out DIR] [--no-readme] | art [--check | --compose [--only ID] [--out DIR]] | bootstrap [--check] | delta --old BIN --new BIN --out PATCH | apply-delta --old BIN --patch PATCH --out BIN [--sha256 HEX] | update-part --target <triple> [--variant NAME] [--out DIR] [--previous OLD.tar.gz] | plugin-delta --new ARCHIVE [--old ARCHIVE] --out DIR | langpacks [--version V | --bin PATH] [--dir DIR] [--out DIR] | resource-check BIN [config.toml] | nix-runner <prepare | report> | sandbox <up | down | shot | matte | msg | pointer | studio | shell | audio | notify | env> … | mosaic OUT.png --cols N [--width PX] [--gap PX] [--radius PX] [--theme dark|light] TILE… | prune [--max-gib N] [--watch MINUTES] [--dir PATH]… [--cargo-cache] [--dry-run] | timings [--report PATH] [--top N] [--json] | release-key <new [--repo OWNER/NAME] [--secret NAME] [--backup PATH] [--force] | sign FILE [--env NAME] | templates sync [--check | --pinned] [--keep-on-failure]>>");
             std::process::exit(EXIT_USAGE);
         }
     };

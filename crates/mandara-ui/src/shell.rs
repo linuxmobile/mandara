@@ -133,8 +133,6 @@ pub struct ShellView {
     /// Gives that room back once the panel stayed closed for
     /// [`crate::sidebar_tabs::RELEASE_AFTER`] (cancelled when one shows again).
     frames_release: Option<gpui::Task<()>>,
-    /// The main menu panel (right-click on empty bar space).
-    menu: Option<(PanelSpec, PanelCx)>,
     /// The detached panel's plugin id and instance (see [`DETACHED_SLOT`]).
     detached: Option<(String, PanelSpec, PanelCx)>,
     /// Only the currently shown panel owns capture work and transient feedback.
@@ -202,7 +200,6 @@ pub struct ShellView {
     edge_hold_wait: bool,
     /// Plugin ids that wear their own capsule on the primary bar.
     capsule_ids: Vec<String>,
-    menu_anchor: f32,
     /// Last mouse press anywhere on this surface. Focus/activation changes
     /// shortly after one (e.g. pressing play makes the player window emit
     /// focus events) must never dismiss the panel being used.
@@ -216,7 +213,7 @@ pub struct ShellView {
     bar_shift: f32,
     /// Wheel travel over empty bar space not yet turned into a step.
     empty_scroll: f32,
-    /// A redraw waiting for the main menu's frosted wallpaper.
+    /// A redraw waiting for a glass side bar's frosted wallpaper.
     frost_wait: Option<Task<()>>,
     /// Hot corners (and rounded screen corners).
     corners: crate::corners::HotCorners,
@@ -243,7 +240,7 @@ const FRAME_DARK_MIX: f32 = 0.55;
 const INITIAL_PILL_RADIUS_PX: f32 = 12.0;
 /// Element-id stride separating the slots of the three bar zones.
 const SLOT_ID_STRIDE: usize = 100;
-/// Width of the virtual chip that main-menu / detached panels morph out of.
+/// Width of the virtual chip detached panels morph out of.
 const ANCHOR_CHIP_W_PX: f32 = 40.0;
 /// Base UI text size before the typography scale, in px.
 const BASE_TEXT_PX: f32 = 12.5;
@@ -317,7 +314,7 @@ const SIDEBAR_TRIGGER_INSET: f32 = 0.1;
 /// fractions of the surface.
 const EDGE_TRIGGER_START: f32 = 0.3;
 const EDGE_TRIGGER_SPAN: f32 = 0.4;
-/// How soon the main menu looks again for a frosted wallpaper copy that
+/// How soon a glass side bar looks again for a frosted wallpaper copy that
 /// is still being made.
 const FROST_RETRY: Duration = Duration::from_millis(150);
 /// Exclusive-zone changes smaller than this are ignored, in px.
@@ -443,8 +440,6 @@ fn pointer_on_menu_strip(
 // Shared focus-out settle (see `crate::dismiss`).
 use crate::dismiss::DEACTIVATE_SETTLE;
 
-/// Pseudo slot address of the main menu panel.
-const MENU_SLOT: (usize, usize) = (usize::MAX, 0);
 /// A plugin panel opened while the plugin isn't placed in the bar (from
 /// the launcher or `panel open`): anchored at the bar's center.
 const DETACHED_SLOT: (usize, usize) = (usize::MAX - 1, 0);
@@ -653,7 +648,6 @@ impl ShellView {
             frames_grew: false,
             frames_release: None,
             tabs: crate::sidebar_tabs::SidebarTabs::new(),
-            menu: None,
             detached: None,
             panel_capture: None,
             placement: None,
@@ -692,7 +686,6 @@ impl ShellView {
             capsule_ids: Vec::new(),
             last_press: None,
             deactivate_task: None,
-            menu_anchor: 0.0,
             sidebar_cx: PanelCx::new(),
             autohide: crate::bar::autohide::AutoHide::new(monitor_for_autohide, |v: &mut ShellView| &mut v.autohide, cx),
             bar_shift: 0.0,
@@ -750,13 +743,6 @@ impl ShellView {
         let notif_tab = placement.notifications_tab && enabled(notif_id);
         // Cards are built when the sidebar shows them, not here.
         self.tabs.rebuild(&cfg.sidebar.tabs, &enabled, notif_tab.then_some(notif_id), notif_tab, &base_cx, cx);
-        if self.menu.is_none() {
-            let build = cx.global::<PluginRegistry>().get(crate::plugins::main_menu::ID).map(|f| f.build.clone());
-            if let Some(build) = build {
-                let menu_cx = base_cx.fork();
-                self.menu = mandara_plugins::guard("main menu startup", || build(window, cx, menu_cx.clone())).and_then(|i| i.panel).map(|p| (p, menu_cx));
-            }
-        }
         // A detached panel's plugin may have been reloaded or removed.
         if self.panel_slot != Some(DETACHED_SLOT) {
             self.detached = None;
@@ -998,7 +984,7 @@ impl ShellView {
     /// Instantiates the plugin of a requested panel that isn't in the bar.
     fn ensure_detached(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.shell.read(cx).panel_on(&self.monitor).map(str::to_string) else { return };
-        if id == crate::plugins::main_menu::ID || self.find_slot(&id).is_some() || self.detached.as_ref().is_some_and(|(d, _, _)| *d == id) {
+        if self.find_slot(&id).is_some() || self.detached.as_ref().is_some_and(|(d, _, _)| *d == id) {
             return;
         }
         // A different detached panel is requested while one is shown (or
@@ -1046,9 +1032,7 @@ impl ShellView {
     }
 
     fn slot_plugin(&self, (z, i): (usize, usize)) -> Option<&str> {
-        if z == MENU_SLOT.0 {
-            Some(crate::plugins::main_menu::ID)
-        } else if z == DETACHED_SLOT.0 {
+        if z == DETACHED_SLOT.0 {
             self.detached.as_ref().map(|(id, _, _)| id.as_str())
         } else {
             self.zone(z)?.get(i).map(|s| s.id.as_str())
@@ -1089,9 +1073,7 @@ impl ShellView {
     }
 
     fn panel_spec(&self, (z, i): (usize, usize)) -> Option<&PanelSpec> {
-        if z == MENU_SLOT.0 {
-            self.menu.as_ref().map(|(p, _)| p)
-        } else if z == DETACHED_SLOT.0 {
+        if z == DETACHED_SLOT.0 {
             self.detached.as_ref().map(|(_, p, _)| p)
         } else {
             self.zone(z)?.get(i)?.panel.as_ref()
@@ -1115,8 +1097,8 @@ impl ShellView {
         let (pos, surface) = (m.position, self.surface);
         let (along, away) = layout::bar_axes(m, surface);
         // The originating chip, top-oriented (bar space for a side bar).
-        let chip = if z == MENU_SLOT.0 || z == DETACHED_SLOT.0 {
-            let x = if z == MENU_SLOT.0 { self.menu_anchor } else { along / 2.0 };
+        let chip = if z == DETACHED_SLOT.0 {
+            let x = along / 2.0;
             Bounds {
                 origin: point(px(x - ANCHOR_CHIP_W_PX / 2.0), px(f32::from(m.frame(along).origin.y) + m.chip_inset())),
                 size: size(px(ANCHOR_CHIP_W_PX), px(m.height - m.chip_inset() * 2.0)),
@@ -1154,8 +1136,8 @@ impl ShellView {
         Some(layout::sidebar_span(self.surface.0, width, sidebar_edge_inset(cfg, &self.monitor, m), beside_bar, right))
     }
 
-    /// A right-click on empty bar space at `at` (surface px): the main menu
-    /// there, or the desktop's right-click menu (`bar.right_click`).
+    /// A right-click on empty bar space at `at` (surface px): the desktop's
+    /// right-click menu (`bar.right_click`).
     fn bar_right_click(&mut self, at: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         match crate::state::config(cx).read(cx).get().bar.right_click {
@@ -1166,10 +1148,6 @@ impl ShellView {
                 let dy = if self.metrics.position == BarPosition::Bottom { out_h - self.surface.1 } else { 0.0 };
                 crate::desktop_menu::open(&self.monitor, (x, y + dy), cx);
             }
-            mandara_config::surfaces::BarRightClick::MainMenu => {
-                let along = if self.metrics.vertical { y } else { x };
-                toggle_main_menu(&self.monitor, along, cx);
-            }
             mandara_config::surfaces::BarRightClick::Menu => {
                 let (_, out_h) = crate::plugins::dock::output_size(&self.monitor, cx);
                 let position = self.metrics.position;
@@ -1178,28 +1156,16 @@ impl ShellView {
                 } else {
                     0.0
                 };
-                crate::bar_menu::open_bar(&self.monitor, (x, y + dy), position.is_vertical(), cx);
+                crate::bar_menu::open_bar(&self.monitor, (x, y + dy), cx);
             }
         }
     }
 
-    /// Where a right-click at `at` (output px) on this bar's output, `output`
-    /// px big, falls along the bar: `Some` in the strip the bar takes along
-    /// its edge while the bar shows ([`layout::band_hit`], with the metrics
-    /// this frame already resolved), `None` elsewhere or while it is slid
-    /// away.
-    pub(crate) fn gap_hit(&self, output: (f32, f32), at: (f32, f32)) -> Option<f32> {
-        if self.autohide.is_hidden() {
-            return None;
-        }
-        layout::band_hit(&self.metrics, output, at)
-    }
-
-    /// The main menu's frosted wallpaper, decoded and ready to draw: `None`
-    /// without a wallpaper Mandara can read, or while the copy is still
-    /// being made (a redraw is scheduled) or decoded (GPUI redraws this view
-    /// when it is).
-    fn menu_frost(&mut self, cfg: &ShellConfig, window: &mut Window, cx: &mut Context<Self>) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    /// The frosted wallpaper shown through glass side bars, decoded and
+    /// ready to draw: `None` without a wallpaper Mandara can read, or while
+    /// the copy is still being made (a redraw is scheduled) or decoded
+    /// (GPUI redraws this view when it is).
+    fn glass_frost(&mut self, cfg: &ShellConfig, window: &mut Window, cx: &mut Context<Self>) -> Option<std::sync::Arc<gpui::RenderImage>> {
         let wall = mandara_config::desktop::effective_wallpaper(cfg.wallpaper.path.as_ref(), &cfg.wallpaper.variants, Some(&self.monitor), cfg.theme.mode.is_dark())?;
         match crate::wallpaper::frosted(&wall) {
             crate::wallpaper::Frost::Ready(path) => window.use_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Path(path.into()), cx)?.ok(),
@@ -1261,11 +1227,6 @@ impl ShellView {
             self.landed = None;
         }
         let wanted = match state.panel_on(&self.monitor) {
-            Some(id) if id == crate::plugins::main_menu::ID && self.menu.is_some() => {
-                // (Along the bar: x, or y beside a side bar.)
-                self.menu_anchor = state.panel_anchor.unwrap_or(layout::bar_axes(&self.metrics, self.surface).0 / 2.0);
-                Some(MENU_SLOT)
-            }
             Some(id) => self.panel_slot_for(id).or_else(|| {
                 self.detached.as_ref().filter(|(d, _, _)| d == id).map(|_| DETACHED_SLOT)
             }),
@@ -1673,19 +1634,6 @@ impl ShellView {
     }
 }
 
-/// Opens (or closes) the main menu on `monitor`'s bar, `along` px down the
-/// bar: a right-click on empty bar space, or in a split bar's gaps
-/// ([`crate::bar::gaps`]).
-pub(crate) fn toggle_main_menu(monitor: &str, along: f32, cx: &mut App) {
-    let shell = shell(cx);
-    crate::state::on_bar(monitor, cx, |cx| {
-        shell.update(cx, |s, cx| {
-            s.panel_anchor = Some(along);
-            s.toggle_panel(crate::plugins::main_menu::ID, cx);
-        })
-    })
-}
-
 #[derive(Copy, Clone)]
 enum EdgeAction {
     Launcher,
@@ -1848,13 +1796,8 @@ impl Render for ShellView {
         } else {
             crate::launcher_place::publish_anchor(&self.monitor, None, cx);
         }
-        // The main menu is glass with solid cards on it (panels.menu_*),
-        // over your frosted wallpaper; until that is decoded (or without a
-        // wallpaper Mandara can read) it stays solid, never see-through to
-        // the desktop's widgets.
-        let menu_frost = if self.panel_slot == Some(MENU_SLOT) && cfg.panels.menu_translucent { self.menu_frost(&cfg, window, cx) } else { None };
-        // Separate glass side bars show the same frosted wallpaper.
-        let side_frost = if cfg.side_bars.glass && !cfg.side_bars_join() && self.sides.iter().any(|b| b.on) { self.menu_frost(&cfg, window, cx) } else { None };
+        // Separate glass side bars show the frosted wallpaper.
+        let side_frost = if cfg.side_bars.glass && !cfg.side_bars_join() && self.sides.iter().any(|b| b.on) { self.glass_frost(&cfg, window, cx) } else { None };
         let shell_state = self.shell.read(cx);
         let panel_open = shell_state.panel_on(&self.monitor).is_some();
         self.autohide.update(&cfg, &self.monitor, panel_open || sidebar_up);
@@ -1901,8 +1844,7 @@ impl Render for ShellView {
         let bar_fill = if cfg.bar.tint > 0.0 { fill.mix(palette.primary, ranges::BAR_TINT.clamp(cfg.bar.tint, 0.0)) } else { fill };
         let bar_fill_h = bar_fill.with_alpha(fill.alpha() * ranges::OPACITY.clamp(cfg.bar.opacity, 1.0)).hsla();
         // Drop-down panels / side panels carry their own opacity.
-        let menu_glass = menu_frost.is_some();
-        let panel_alpha = ranges::OPACITY.clamp(if menu_glass { cfg.panels.menu_opacity.min(cfg.panels.opacity) } else { cfg.panels.opacity }, 1.0);
+        let panel_alpha = ranges::OPACITY.clamp(cfg.panels.opacity, 1.0);
         let side_alpha = ranges::OPACITY.clamp(cfg.sidebar.look.opacity, 1.0);
         let panel_radius = crate::style::panel_radius(&cfg.bar);
         let side_look = &cfg.sidebar.look;
@@ -1930,9 +1872,6 @@ impl Render for ShellView {
             for (i, slot) in self.zone(z).into_iter().flatten().enumerate() {
                 slot.panel_cx.set_progress(if self.panel_slot == Some((z, i)) { progress } else { 0.0 });
             }
-        }
-        if let Some((_, menu_cx)) = &self.menu {
-            menu_cx.set_progress(if self.panel_slot == Some(MENU_SLOT) { progress } else { 0.0 });
         }
         if let Some((_, _, d_cx)) = &self.detached {
             d_cx.set_progress(if self.panel_slot == Some(DETACHED_SLOT) { progress } else { 0.0 });
@@ -2050,7 +1989,7 @@ impl Render for ShellView {
                 }
             }));
 
-        // While a panel, the main menu or an unpinned sidebar is open, an
+        // While a panel or an unpinned sidebar is open, an
         // invisible full-surface layer joins the input region (beneath the
         // UI), so the first click anywhere else closes it — the reliable
         // popup-menu behaviour, independent of compositor focus hints.
@@ -2458,24 +2397,6 @@ impl Render for ShellView {
                     .when_some(crate::plugins::panel_fx::ink_texture(&palette), |el, t| el.overflow_hidden().child(t))
                     .into_any_element()
             };
-            // The main menu's glass shows your wallpaper, blurred, not
-            // whatever sits on the desktop behind it (clipped like the
-            // panel's content: square where it joins an attached bar).
-            if let Some(frost) = menu_frost {
-                let (out_w, out_h) = crate::plugins::dock::output_size(&self.monitor, cx);
-                let dy = if bottom { out_h - self.surface.1 } else { 0.0 };
-                root = root.child(
-                    place(b)
-                        .overflow_hidden()
-                        .opacity(panel_fade)
-                        .when(attached && bar_here && vertical && !right_bar, |el| el.rounded_r(px(panel_radius)))
-                        .when(attached && bar_here && vertical && right_bar, |el| el.rounded_l(px(panel_radius)))
-                        .when(attached && bar_here && !vertical && !bottom, |el| el.rounded_b(px(panel_radius)))
-                        .when(attached && bar_here && !vertical && bottom, |el| el.rounded_t(px(panel_radius)))
-                        .when(!attached || !bar_here, |el| el.rounded(px(panel_radius)))
-                        .child(gpui::StyledImage::object_fit(gpui::img(gpui::ImageSource::Render(frost)), gpui::ObjectFit::Cover).absolute().left(px(-x)).top(px(-(y + dy))).w(px(out_w)).h(px(out_h))),
-                );
-            }
             root = root.child(if panel_fade < 1.0 { div().absolute().size_full().opacity(panel_fade).child(drawer).into_any_element() } else { drawer });
             // Grain over an attached drawer's body (its rounded free corners).
             if p_attached {
@@ -2497,8 +2418,8 @@ impl Render for ShellView {
                         .children(bar_grain(pill_radius))
                         .shadow(bar_depth(&bar_rim))
                         .when(bar_ink > 0.0, |el| el.border(px(bar_ink)).border_color(ink_color.hsla()))
-                        // Empty space on a pill or the island: the main
-                        // menu or desktop edit mode (bar.right_click).
+                        // Empty space on a pill or the island: the desktop
+                        // menu or edit mode (`bar.right_click`).
                         .when(!click_through, |el| el.empty_bar_space(cx))
                         .when(!click_through, |el| el.child(self.mask.region())),
                 );
@@ -2704,7 +2625,7 @@ impl Render for ShellView {
                             }))
                             .on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, _: &gpui::MouseDownEvent, window, cx| {
                                 // A plugin's chip owns its right-click; never
-                                // fall through to the bar's main menu.
+                                // fall through to the bar's right-click menu.
                                 cx.stop_propagation();
                                 if let Some(handler) = this.zone(z).and_then(|zn| zn.get(i)).and_then(|s| s.on_secondary_click.clone()) {
                                     this.origin = Some((z, i));
@@ -2931,7 +2852,7 @@ impl Render for ShellView {
             let pinned = self.shell.read(cx).is_pinned(&id);
             let capture = self.capture_for(&id, cx);
             let fill = if p_attached { panel_bar_fill.with_alpha(panel_opacity(panel_bar_fill.alpha(), panel_alpha, over_sidebar)) } else { fill.with_alpha(panel_opacity(fill.alpha(), panel_alpha, over_sidebar)) };
-            let controls = if slot == MENU_SLOT { 1.0 } else { 3.0 };
+            let controls = 3.0;
             let len = controls * TAB_BUTTON_PX + (controls - 1.0) * TAB_GAP_PX + 2.0 * TAB_PAD_PX;
             let depth = TAB_BUTTON_PX + 2.0 * TAB_PAD_PX;
             let t = crate::floating::geom::tab(rect_of(self.panel.value()), pm.position, len, depth, panel_radius + TAB_FLARE_PX, crate::bidi::rtl());
@@ -2981,7 +2902,7 @@ impl Render for ShellView {
                         }
                         cx.notify();
                     }))
-                    .when(slot != MENU_SLOT, |row| { row.child(crate::kit::icon_button(
+                    .child(crate::kit::icon_button(
                         "panel-pin",
                         if pinned { "pin" } else { "pin-off" },
                         TAB_BUTTON_PX,
@@ -3005,7 +2926,7 @@ impl Render for ShellView {
                                 tracing::warn!("floating `{id}`: {err}");
                             }
                         });
-                    })) })
+                    }))
                     .child(crate::panel_capture::button(&capture, self.panel.value(), self.surface, TAB_BUTTON_PX, ink, &palette, window, cx))
                     .child(self.mask.region()),
             );

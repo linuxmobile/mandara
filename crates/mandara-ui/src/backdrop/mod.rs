@@ -335,10 +335,7 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
                     refresh(cx);
                 }
                 Event::Menu(output, x, y, size) => {
-                    // In a split bar's gaps it may be the bar's main menu.
-                    if let Err(output) = crate::bar::gaps::route(output, (x, y), size, cx) {
-                        crate::desktop_menu::open_pressed(&output, (x, y), size, cx);
-                    }
+                    crate::desktop_menu::open_pressed(&output, (x, y), size, cx);
                 }
                 Event::MenuDrag(output, x, y, released) => {
                     if released {
@@ -842,10 +839,10 @@ fn identity_data(d: &mut widgets::WidgetData, items: &[mandara_config::desktop_w
     for w in items {
         match &w.kind {
             K::Profile(_) if d.me.is_none() => {
-                let me = crate::plugins::main_menu::me();
+                let me = crate::identity::me();
                 let avatar = me.picture.as_deref().and_then(|p| crate::desktop_media::picture(p, edge(PROFILE_AVATAR_PX, w.place.scale()), cx));
                 let dnd = crate::hub::try_hub(cx).is_some_and(|h| h.read(cx).notifications.dnd);
-                d.me = Some(widgets::MeInfo { name: me.name, login: me.login, host: me.host, uptime_s: crate::plugins::main_menu::uptime_secs().unwrap_or(0), avatar, dnd });
+                d.me = Some(widgets::MeInfo { name: me.name, login: me.login, host: me.host, uptime_s: crate::identity::uptime_secs().unwrap_or(0), avatar, dnd });
             }
             K::Toggles(_) if d.toggles.is_empty() => {
                 d.toggles = crate::desktop_actions::TOGGLES.iter().filter_map(|t| crate::desktop_actions::toggle_state(t, cx).map(|on| (t.to_string(), on))).collect();

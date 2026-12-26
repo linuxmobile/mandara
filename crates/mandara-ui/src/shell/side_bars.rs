@@ -543,7 +543,7 @@ mod tests {
                 assert_eq!(split(MAIN_ZONES + s * GROUPS + g), Some((s, g)));
             }
         }
-        // Panel slot addresses stay clear of the menu / detached ones.
-        assert!(ZONES < DETACHED_SLOT.0 && ZONES < MENU_SLOT.0);
+        // Panel slot addresses stay clear of the detached one.
+        assert!(ZONES < DETACHED_SLOT.0);
     }
 }

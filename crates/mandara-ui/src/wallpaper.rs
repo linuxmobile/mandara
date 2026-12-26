@@ -2039,12 +2039,10 @@ impl WallpaperView {
         let Some(output) = self.monitor.clone() else { return };
         let vp = window.viewport_size();
         let size = Some((f32::from(vp.width), f32::from(vp.height)));
-        if let Err(output) = crate::bar::gaps::route(output, at, size, cx) {
-            if held {
-                crate::desktop_menu::open_pressed(&output, at, size, cx);
-            } else {
-                crate::desktop_menu::open_sized(&output, at, size, cx);
-            }
+        if held {
+            crate::desktop_menu::open_pressed(&output, at, size, cx);
+        } else {
+            crate::desktop_menu::open_sized(&output, at, size, cx);
         }
     }
 }

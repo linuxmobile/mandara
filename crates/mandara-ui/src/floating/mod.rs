@@ -296,9 +296,6 @@ pub(crate) fn window_emptied(output: &str, cx: &mut App) {
 /// off its docked panel or chip). A card already floating moves to `at`,
 /// or comes to the front.
 pub fn float(id: &str, output: Option<&str>, at: Option<(f32, f32)>, cx: &mut App) -> Result<Value, String> {
-    if id == crate::plugins::main_menu::ID {
-        return Err(t("The main menu opens from the bar only").to_string());
-    }
     prune(cx);
     let cfg = config(cx).read(cx).snapshot();
     let (build, generation) = {

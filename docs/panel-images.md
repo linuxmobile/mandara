@@ -2,8 +2,8 @@
 
 Hover a panel and click the **camera** beside its pin and float buttons.
 A green check confirms that its image is on the clipboard. Floating panels
-have the camera in their top control strip; the main menu has a camera in
-its corner tab. The host supplies it for every panel, including third-party
+have the camera in their top control strip; docked panels have it in their
+corner tab. The host supplies it for every panel, including third-party
 plugins.
 
 The copy shows the visible panel rectangle at native display resolution,

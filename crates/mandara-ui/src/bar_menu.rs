@@ -56,12 +56,11 @@ fn mark_shown(cx: &mut App, open: bool) {
 }
 
 /// Opens the configured bar menu at `at` on `output`.
-pub fn open_bar(output: &str, at: (f32, f32), vertical: bool, cx: &mut App) {
+pub fn open_bar(output: &str, at: (f32, f32), cx: &mut App) {
     let items = crate::state::config(cx).read(cx).get().bar_menu.items();
     open(
         output,
         at,
-        vertical,
         items,
         KeyboardInteractivity::Exclusive,
         cx,
@@ -91,7 +90,6 @@ pub fn open_edge(output: &str, which: usize, cx: &mut App) {
     open(
         output,
         at,
-        false,
         items,
         KeyboardInteractivity::OnDemand,
         cx,
@@ -101,7 +99,6 @@ pub fn open_edge(output: &str, which: usize, cx: &mut App) {
 fn open(
     output: &str,
     at: (f32, f32),
-    vertical: bool,
     items: Vec<BarMenuItem>,
     keyboard: KeyboardInteractivity,
     cx: &mut App,
@@ -125,15 +122,12 @@ fn open(
         keyboard,
         display,
     );
-    let output = output.to_string();
     match cx.open_window(options, move |window, cx| {
         cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
             BarMenu {
-                output,
                 at,
-                vertical,
                 size,
                 rows,
                 hover: Some(0),
@@ -166,7 +160,6 @@ fn label_of(item: &BarMenuItem) -> String {
         return item.profile.clone();
     }
     match item.id {
-        BarMenuItemId::MainMenu => t("Main menu").into(),
         BarMenuItemId::Studio => t("Mandara Studio").into(),
         BarMenuItemId::Launcher => t("Launcher").into(),
         BarMenuItemId::Screenshot => t("Screenshot").into(),
@@ -183,7 +176,6 @@ fn glyph_of(item: &BarMenuItem) -> &'static str {
         return crate::desktop_menu::icon_named(item.icon.trim());
     }
     match item.id {
-        BarMenuItemId::MainMenu => "menu",
         BarMenuItemId::Studio => "sliders",
         BarMenuItemId::Launcher => "search",
         BarMenuItemId::Screenshot => "camera",
@@ -194,12 +186,8 @@ fn glyph_of(item: &BarMenuItem) -> &'static str {
     }
 }
 
-fn run_item(item: &BarMenuItem, output: &str, at: (f32, f32), vertical: bool, cx: &mut App) {
+fn run_item(item: &BarMenuItem, cx: &mut App) {
     match item.id {
-        BarMenuItemId::MainMenu => {
-            let along = if vertical { at.1 } else { at.0 };
-            crate::shell::toggle_main_menu(output, along, cx);
-        }
         BarMenuItemId::Studio => crate::state::open_studio(cx),
         BarMenuItemId::Launcher => {
             let _ = crate::overlays::open_launcher_with(String::new(), cx);
@@ -259,9 +247,7 @@ fn dismiss(window: &mut Window, cx: &mut Context<BarMenu>) {
 }
 
 struct BarMenu {
-    output: String,
     at: (f32, f32),
-    vertical: bool,
     size: (f32, f32),
     rows: Vec<BarMenuItem>,
     hover: Option<usize>,
@@ -274,9 +260,8 @@ impl BarMenu {
         let Some(item) = self.rows.get(i).cloned() else {
             return;
         };
-        let (output, at, vertical) = (self.output.clone(), self.at, self.vertical);
         dismiss(window, cx);
-        cx.defer(move |cx| run_item(&item, &output, at, vertical, cx));
+        cx.defer(move |cx| run_item(&item, cx));
     }
 }
 

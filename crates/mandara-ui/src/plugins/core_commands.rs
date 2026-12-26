@@ -63,7 +63,7 @@ fn set_pointer(root: &mut serde_json::Value, ptr: &str, new: serde_json::Value) 
 /// The bar's panel, its pin and the floating panels (`panel …` replies).
 /// Whether `id`'s panel can open now; if not, why, and what to run instead.
 fn has_panel(id: &str, cx: &gpui::App) -> Result<(), String> {
-    if id == crate::plugins::main_menu::ID || crate::floating::is_floating(id, cx) {
+    if crate::floating::is_floating(id, cx) {
         return Ok(());
     }
     let cfg = config(cx).read(cx).snapshot();
@@ -307,9 +307,6 @@ pub fn register(r: &mut PluginRegistry) {
             mandara_i18n::tk("Pin a plugin's panel open in the bar: outside clicks, focus changes and the launcher leave it open (its chip, Esc or panel close still close it). A floating panel docks back pinned"),
             |a, cx| {
                 let id = a.str(0)?.to_string();
-                if id == crate::plugins::main_menu::ID {
-                    return Err("the main menu opens from the bar only".into());
-                }
                 if crate::floating::is_floating(&id, cx) {
                     crate::floating::dock(&id, true, cx)?;
                 } else {

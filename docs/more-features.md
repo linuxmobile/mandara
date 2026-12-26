@@ -63,10 +63,6 @@ fight. On MangoWM, Studio → Compositor can point Overview at the classic
 packed-card overview or at MangoWM 0.19+'s workspace overview (all /
 occupied / scrolling).
 
-Main menu theme cards preview each theme’s surfaces and accents. Home cards
-share the menu’s pattern, surface and shadow choices with action tiles;
-profile cards keep their wallpaper treatment.
-
 ## Clipboard history
 
 Clipboard history keeps pins that survive clears. It has size and image

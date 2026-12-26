@@ -57,7 +57,6 @@ fn item_label(item: &BarMenuItem) -> String {
         return item.profile.clone();
     }
     match item.id {
-        BarMenuItemId::MainMenu => t("Main menu").into(),
         BarMenuItemId::Studio => t("Mandara Studio").into(),
         BarMenuItemId::Launcher => t("Launcher").into(),
         BarMenuItemId::Screenshot => t("Screenshot").into(),

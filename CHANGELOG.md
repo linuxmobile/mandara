@@ -952,6 +952,7 @@ Redesign every panel in the poster language — the launcher search as a giant w
   times plugin and its adhan, and the Arabic font and OCR script settings
   were removed. Arabic remains available as an interface language. Older
   saved widgets still load and show as a surviving kind.
+- **The main menu panel is gone.** Its Home, Apps & tools and Look pages, the rail, its bar right-click entry and gap clicks, its Studio Drop-down panels settings, its plugin artwork and the Kufic calligraphy it used have been removed. The sidebar and its Quick settings card stay, and existing configs still load: old menu keys are ignored, and `bar.right_click = "main-menu"` now opens the desktop menu.
 
 ## 0.52.0 — 2026-12-15
 

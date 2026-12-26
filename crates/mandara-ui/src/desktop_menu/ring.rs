@@ -1295,16 +1295,6 @@ impl RingMenu {
                     self.held = Some(Held { press: p, on_item: true, ours: true });
                     return;
                 }
-                // In a split bar's gaps (`bar.right_click_gaps`) the bar's
-                // main menu takes over from this one.
-                if crate::bar::gaps::hit(&self.output, p, Some(self.size), cx).is_some() {
-                    let (output, size) = (self.output.clone(), self.size);
-                    cx.defer(move |cx| {
-                        super::close(cx);
-                        let _ = crate::bar::gaps::route(output, p, Some(size), cx);
-                    });
-                    return;
-                }
                 // Elsewhere: the ring moves there (and follows a drag).
                 self.relayout(p, self.size, true);
                 self.held = (self.gesture != MenuGesture::Click).then_some(Held { press: p, on_item: false, ours: true });

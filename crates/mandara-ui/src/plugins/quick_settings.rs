@@ -11,9 +11,8 @@
 //! filled primary tile with a check, off carries no state word, and a
 //! detail line survives only where it informs (recipients, Warm,
 //! Unlocked, Connecting…). A tile's visible surface is a child of its
-//! interactive frame, so a containing surface (the main menu's decorated
-//! tiles) can paint its own frame behind it without overriding the tile's
-//! tone.
+//! interactive frame, so a containing surface can decorate its tiles
+//! without overriding the tile's tone.
 
 use std::rc::Rc;
 

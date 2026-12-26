@@ -17,7 +17,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 
 | Page                                                             | What is in it                                                                                                     |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [Your desktop](desktop.md)                                       | Bar styles, the main menu, Looks, desktop widgets and their shapes, sound, and keyboard shortcut cards            |
+| [Your desktop](desktop.md)                                       | Bar styles, Looks, desktop widgets and their shapes, sound, and keyboard shortcut cards                             |
 | [Dock and launcher](dock-and-launcher.md)                        | The dock, stacks, and the fuzzy launcher                                                                          |
 | [Sidebar, notes and notifications](sidebar-and-notifications.md) | Sidebar tabs, to-do lists, Markdown notes, and the notification center                                            |
 | [Motion](motion.md)                                              | Spring presets, live preview, accessibility, and per-surface playback                                             |
@@ -38,7 +38,7 @@ For a visual tour, try the [Look previews on the website](https://thehamdiz.gith
 
 | Page                                               | What is in it                                                                                                                                                           |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Plugins](plugins.md)                              | The built-in plugins (96 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
+| [Plugins](plugins.md)                              | The built-in plugins (95 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
 | [Scripting, automation and agents](agent-ready.md) | Driving Mandara from scripts and AI agents, with hooks and skills                                                                                                       |
 | [Commands](commands.md)                            | The command tour, grouped by area                                                                                                                                       |
 | [Configuration](configuration.md)                  | Every setting, organised by Studio page                                                                                                                                 |

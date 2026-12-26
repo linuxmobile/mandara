@@ -19,7 +19,6 @@ pub mod ranges {
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BarMenuItemId {
-    MainMenu,
     Studio,
     Launcher,
     Screenshot,
@@ -33,8 +32,7 @@ pub enum BarMenuItemId {
 }
 
 impl BarMenuItemId {
-    pub const BUILTIN: [Self; 8] = [
-        Self::MainMenu,
+    pub const BUILTIN: [Self; 7] = [
         Self::Studio,
         Self::Launcher,
         Self::Screenshot,

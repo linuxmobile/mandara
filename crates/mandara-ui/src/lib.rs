@@ -39,6 +39,7 @@ pub mod icon_raster;
 pub mod launcher_art;
 pub mod icon_shape;
 pub mod image_cache;
+mod identity;
 pub mod installer_overlay;
 pub mod keepassxc_prompt;
 pub mod keyring_prompt;

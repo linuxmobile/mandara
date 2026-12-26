@@ -161,7 +161,7 @@ pub fn fetch(cx: &mut App) -> Option<FetchInfo> {
         }
         return None;
     };
-    let me = crate::plugins::main_menu::me();
+    let me = crate::identity::me();
     let desktop = crate::hub::try_hub(cx).and_then(|h| h.read(cx).compositor.as_ref().map(|c| format!("{:?}", c.kind()))).unwrap_or_default();
     let screen = cx.try_global::<crate::overlays::Outputs>().map(|o| o.0.iter().map(|g| format!("{}×{}", g.width, g.height)).collect::<Vec<_>>().join(", ")).unwrap_or_default();
     let logo = machine.logo_path.as_deref().and_then(|p| crate::desktop_media::picture(p, LOGO_PX, cx));
@@ -174,7 +174,7 @@ pub fn fetch(cx: &mut App) -> Option<FetchInfo> {
         cpu: machine.cpu,
         gpu: machine.gpu,
         memory: memory(),
-        uptime_s: crate::plugins::main_menu::uptime_secs().unwrap_or(0),
+        uptime_s: crate::identity::uptime_secs().unwrap_or(0),
         shell: machine.shell,
         screen,
         logo,

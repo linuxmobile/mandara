@@ -17,7 +17,7 @@ Switching a plugin off clears its snapshots, and a late refresh cannot bring the
 </tr>
 </table>
 
-The 96 first-party plugins (51 of them ship switched off, marked _opt-in_):
+The 95 first-party plugins (51 of them ship switched off, marked _opt-in_):
 
 | Plugin                        | What it does                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,7 +59,6 @@ The 96 first-party plugins (51 of them ship switched off, marked _opt-in_):
 | **Brightness**                | Screen brightness as a poster: the first display on a light hero that brightens with its level, its name and level stated once with its slider inside, and a compact slider card per remaining display (this panel's backlight and every external monitor over DDC/CI); scroll the bar icon to dim everything, and the brightness keys, the OSD and this panel always agree                                                                         |
 | **Screenshot**                | Region, window and screen capture, and screen recording (GPU Screen Recorder, wf-recorder or the built-in AV1 encoder) with pause, sound and recent recordings                                                                                                                                                                                                                     |
 | **Clipboard**                 | Clipboard history as a poster: the copy in focus as a content hero of its own kind (image, link, code, colour), entries sorted by kind with collections                                                                                                                                                                                                                                                                                     |
-| **Main menu**                 | Right-click empty bar space                                                                                                                                                                                                                                                                                                                                                        |
 | **Notifications**             | Notification center as a poster curtain: triage filter pills with their counts, separated pill rows grouped by app with screenshot image previews; popups drawn as posters, with a coral strip when a notification is critical, and the joined drawer headed by its on-screen count                                                                                                                                                                                                                                                                                                                                                  |
 | **Privacy**                   | Shows when apps use your microphone, camera or screen                                                                                                                                                                                                                                                                                                                              | _(opt-in)_ |
 | **To-do**                     | Tasks grouped into lists, for the sidebar, bar and a desktop card that also carries your notes                                                                                                                                                                                                                                                                        | _(opt-in)_ |
@@ -141,13 +140,13 @@ runs (bar item, sidebar card, launcher entries and any background polling),
 or **removed**: taken out of the bar and sidebar and parked under
 _Studio → Plugins → Removed Mandara plugins_ until you restore it to where it
 was (`mandara msg plugins disable|enable|remove|restore <id>`). The
-launcher, session menu and main menu are core and stay on.
+launcher and session menu are core and stay on.
 
 Mandara is **composable, not minimal**: a fresh install turns on a calm,
 complete desktop (workspaces, active window, clock, keyboard layout and
 language, network, Bluetooth, audio, tray, notifications, power, resources,
 quick settings, media, weather, wallpaper, screenshot and clipboard, plus
-the core launcher, session and main menus) and everything else ships
+the core launcher and session menu) and everything else ships
 switched off: the dock, mini stats, screen time, the wallpaper
 generator, Wallhaven, cursor themes, icon themes, Boot look, containers, services, drives, updates,
 the process hunter, the authenticator, soundscapes, world clock, network

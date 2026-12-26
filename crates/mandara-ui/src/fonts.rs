@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(display_family(&["Liberation Sans".into()], "Missing").as_ref(), "Liberation Sans");
     }
 
-    /// Section headings and nav rows that rendered in Reem Kufi at 600.
+    /// Arabic sample text across headings and nav rows.
     const ARABIC_SAMPLE: &str = "الساعة المظهر والإحساس سطح المكتب";
     const SAMPLE_PX: f32 = 16.0;
     /// Every weight the UI uses for text.

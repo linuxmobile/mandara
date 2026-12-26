@@ -158,8 +158,6 @@ const PERCENT: f32 = 100.0;
 /// Scroll on the bar item: pixels per notch, dead zone, step per notch.
 pub(crate) const SCROLL_PX_PER_LINE: f32 = 20.0;
 const SCROLL_DEAD_ZONE: f32 = 0.01;
-/// The main menu's volume level column.
-const VOLUME_LABEL_W: f32 = 44.0;
 
 /// The bar / header glyph: global mute has its own struck-through speaker.
 fn audio_icon(s: &AudioState) -> &'static str {
@@ -694,39 +692,6 @@ fn mic_block(s: &AudioState, devices: device_picker::Controls, lim: f32, palette
         .child(div().h(px(ROW_GAP)))
         .child(big_slider(IN_SLIDER, i.volume / lim, glyph, i.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetMicVolume(v * lim))));
     (el.into_any_element(), h)
-}
-
-/// Height of the main menu's volume readout pill.
-const MENU_READOUT_H: f32 = 24.0;
-
-/// The main menu's volume row: the output slider and its level.
-pub fn volume_row(palette: &MandaraPalette, cx: &App) -> AnyElement {
-    const KEY: &str = "menu-volume";
-    let o = hub(cx).read(cx).audio.output.clone();
-    let lim = limit(cx);
-    let volume = shown_volume(KEY, &o, lim);
-    div()
-        .flex()
-        .items_center()
-        .gap(px(tokens::SM))
-        .child(div().flex_1().min_w(px(0.0)).child(big_slider(KEY, o.volume / lim, volume_icon(volume, o.muted), o.muted, palette, move |v, _, cx| write(cx, AudioCommand::SetVolume(v * lim)))))
-        .child(
-            div()
-                .h(px(MENU_READOUT_H))
-                .w(px(VOLUME_LABEL_W))
-                .flex_none()
-                .rounded_full()
-                .bg(palette.surface_container_high.hsla())
-                .flex()
-                .items_center()
-                .justify_center()
-                .font_features(tabular_nums())
-                .text_size(px(text::LABEL))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.on_surface_variant.hsla())
-                .child(ltr_isolate(&volume_text(volume))),
-        )
-        .into_any_element()
 }
 
 /// The header's global mute switch: "Mute all" / coral "Unmute all".
