@@ -1,8 +1,7 @@
 # Versioning and releases
 
-Mandara releases itself. Every push to `main` runs the **Release** workflow:
-changed components get new versions, and when the shell's own version changes,
-GitHub builds, packages and publishes a release.
+This fork has no GitHub Actions workflows. Changed components get new
+versions and release builds are made locally with `cargo xtask`.
 
 ## Components and versions
 
@@ -76,7 +75,7 @@ are reproducible.
 ### Build fingerprint
 
 `cargo xtask build` is the fingerprinted release build. The installer's source
-builds (`mandara install --from-source`) and the Release workflow both use it.
+builds (`mandara install --from-source`) use it too.
 
 ```bash
 cargo xtask build                       # host target, release profile
@@ -99,10 +98,10 @@ It runs these steps:
    re-initialized history of the same sources fingerprints the same. The
    binary itself still embeds the git revision and the build date, so binary
    hashes match across builds only with the same commit and
-   `SOURCE_DATE_EPOCH`, as in the Release workflow. A fixed
+   `SOURCE_DATE_EPOCH`, as in a release build. A fixed
    list skips build output (`target/`, `dist/`), hidden folders (except
    `.cargo`), editor leftovers and agent notes. `.gitignore` isn't used
-   because it stays local and CI checkouts don't have it.
+   because it stays local.
 2. **Build:** `cargo build --locked --profile release -p mandara-app` with the
    fingerprint in `MANDARA_SOURCE_FINGERPRINT`. `mandara-version`'s build
    script embeds it, so `mandara --version` shows the first 12 hex digits.
@@ -132,84 +131,23 @@ To check a downloaded release, compare `mandara --version` and
 sources with the same toolchain and `cargo xtask build` to get the same source
 fingerprint.
 
-## CI (`.github/workflows/ci.yml`)
+## Local releases
 
-Every push and pull request runs:
+This fork has no GitHub Actions workflows. For a local release:
 
-- **Build and test** on x86_64 and aarch64: `cargo build` and `cargo test`
-  with `--locked`, plus `cargo xtask status`. Clippy gates the build.
-- **Plugins**: example plugins build for `wasm32-wasip2` and are packaged in
-  marketplace format.
-- **Nix flake** checks stable NixOS, unstable and 25.11. Hosted runners use
-  one derivation and compiler job with the release's adaptive swap setup
-  (up to 32 GiB, keeping 24 GiB free on its filesystem before the build); fat LTO and the
-  release profile stay unchanged.
-- **Installer**: the installer is the binary (`crates/mandara-install`); its
-  unit tests (argument parsing, per-family dry-run plans, package-manager
-  argv, SHA-256 checks, desktop entry, uninstall) run with the workspace
-  tests, then `mandara install --dry-run --no-deps --yes` walks every step
-  on the runner.
-
-## Release (`.github/workflows/release.yml`)
-
-On every push to `main` (not on its own `chore(release)` commits):
-
-1. **Version:** `cargo xtask bump --commit --tag` and `cargo xtask verify`,
-   then the release commit and tags are pushed. When the shell's version
-   changes, the bump also turns `CHANGELOG.md`'s **Unreleased** notes into
-   the new version's entry (dated today) and starts a fresh Unreleased
-   section. If nobody wrote notes, the release's commit subjects fill a
-   **Changes** list and the job shows a warning.
-2. **Build** (only when the shell's version changed), on Ubuntu 22.04 runners
-   so the binaries need glibc ≥ 2.35. Builds are fingerprinted
-   (`cargo xtask build --no-readme`) optimized release builds: fat LTO, one
-   codegen unit, stripped. Each build's manifest is added to the job summary.
-
-   | Artifact                                                   | Platform                                                                                                                   |
-   | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-   | `mandara-<v>-x86_64-linux-gnu.tar.gz`                      | any x86_64                                                                                                                 |
-   | `mandara-<v>-x86_64-linux-gnu-x86-64-v3.tar.gz`            | x86_64 with AVX2 (Haswell, Zen and later)                                                                                  |
-   | `mandara-<v>-aarch64-linux-gnu.tar.gz`                     | ARM64                                                                                                                      |
-   | `mandara_<v>-1_amd64.deb`, `mandara_<v>-1_arm64.deb`       | Debian, Ubuntu                                                                                                             |
-   | `mandara-<v>-1.x86_64.rpm`, `mandara-<v>-1.aarch64.rpm`    | Fedora, openSUSE                                                                                                           |
-   | `PKGBUILD`                                                 | Arch (`mandara-shell-bin`, the same recipe as the AUR package)                                                             |
-   | `<plugin>.mandara.tar.gz`                                  | bundled plugins                                                                                                            |
-   | `mandara-<v>-<target>[-<variant>].build.toml`              | build manifest: source fingerprint, toolchain, binary SHA-256, lines of code                                               |
-   | `mandara-<old>-to-<v>-<target>[-<variant>].patch.zst`      | delta update from each of the last five releases (see below)                                                               |
-   | `mandara-<v>-<code>.mlang`, `mandara-<v>-<code>.mlang.zst` | language packs, one per language (see [Language packs](#language-packs)); the `.zst` is what the shell downloads           |
-   | `update.json`                                              | update manifest: per target the tarball, `bin/mandara` and patches, with SHA-256s and sizes; `locales`: the language packs |
-   | `SHA256SUMS`                                               | checksums of everything                                                                                                    |
-   | `SHA256SUMS.sig`                                           | Ed25519 signature of `SHA256SUMS` by the release key (see [Signed releases](#signed-releases))                             |
-
-3. **Publish:** a GitHub release `v<version>` whose notes are the
-   version's `CHANGELOG.md` entry (`cargo xtask changelog <version>`),
-   followed by the install command, GitHub's generated notes, all
-   artifacts, and a signed **build provenance attestation** (verify with
-   `gh attestation verify <file> --repo <owner>/<repo>`).
-
-   Build uploads use artifact v7 and the publish job downloads them with
-   the pinned v8 action. It merges `dist-*` from this run into `dist/` and
-   keeps the default error on a digest mismatch, before signing any files.
-   The Node 24 action needs Actions Runner 2.327.1 or newer; the workflow
-   uses GitHub-hosted Ubuntu runners.
+1. Run `cargo check --workspace --all-targets`, `cargo test --workspace` and
+   `cargo clippy --workspace --all-targets`.
+2. Run `cargo xtask bump --commit --tag` and `cargo xtask verify`. The bump
+   turns `CHANGELOG.md`'s **Unreleased** notes into the new version's entry
+   and starts a fresh Unreleased section.
+3. Run `cargo xtask build --no-readme` for each target and variant you need,
+   then package the artifacts and language packs with `cargo xtask` as
+   described below.
+4. Publish the artifacts and write the release notes with
+   `cargo xtask changelog <version>`.
 
 Mandara is a Wayland desktop shell, so Linux is the only operating system it
 runs on. macOS and Windows have no Wayland compositors to host it.
-
-To re-publish artifacts for the current version without a code change, run
-the Release workflow manually with **rebuild** enabled.
-
-### Mandara OS (`.github/workflows/mandara-os.yml`)
-
-When a Release run finishes and it published a release, this workflow asks
-[Mandara OS](https://github.com/theHamdiz/mandara-os) to build its bootable
-image around that version. The signal is a `mandara-shell-updated`
-repository dispatch carrying the version. Mandara OS builds only on that
-signal. Runs that
-publish nothing send nothing. Run the workflow by hand, with an optional
-version, to rebuild the OS around an existing release. It needs the
-`OS_TRIGGER_PAT` secret: a fine-grained token for `theHamdiz/mandara-os`
-with **Contents: Read and write**; without it the run only warns.
 
 ## Changelog
 

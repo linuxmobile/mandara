@@ -1,7 +1,7 @@
 {
   description = "Mandara Shell: a design-first Wayland desktop shell for MangoWM, Niri, Hyprland, Sway, River Classic and Umbriel";
 
-  # Prebuilt Mandara from the binary cache (.github/workflows/nix-cache.yml).
+  # Prebuilt Mandara from the upstream binary cache.
   # Nix asks before it uses these, and only honours them for trusted users;
   # the NixOS module's `programs.mandara.binaryCache.enable` adds the cache
   # system-wide. The key must match nix/nixos-module.nix.
@@ -35,14 +35,13 @@
       # The `mandara` binary's version (crates/mandara-app/Cargo.toml).
       version = (lib.importTOML ./crates/mandara-app/Cargo.toml).package.version;
       rev = self.rev or (lib.removeSuffix "-dirty" (self.dirtyRev or "unknown"));
-      # What the build reads: everything but the docs, CI and these Nix
-      # files, so editing those in a checkout doesn't rebuild Mandara.
+      # What the build reads: everything but the docs and these Nix files,
+      # so editing those in a checkout doesn't rebuild Mandara.
       src = lib.fileset.toSource {
         root = ./.;
         fileset = lib.fileset.difference ./. (
           lib.fileset.unions [
             ./docs
-            ./.github
             ./nix
             ./flake.nix
             ./flake.lock

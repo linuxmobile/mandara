@@ -144,10 +144,8 @@ The process view of the same list, with lifetimes and supervision, is
   `literal_allowlist.tsv` (ratchet on magic numbers), `startup_budget.rs`,
   `mandara-i18n` coverage, `xtask` artwork, compositor emitter checkers.
 
-### Packaging and CI surfaces a change can break
+### Packaging surfaces a change can break
 
-- `.github/workflows/`: `ci.yml`, `release.yml`, `nix-cache.yml`,
-  `mandara-os.yml`.
 - `flake.nix`, `nix/{package,nixos-module,home-manager-module}.nix`, `nix/tests`.
 - `packaging/`: Arch `PKGBUILD`, AUR recipes, `org.mandara.studio.desktop`,
   icon, PAM file.
@@ -155,8 +153,8 @@ The process view of the same list, with lifetimes and supervision, is
   (per-component versions the release tooling bumps).
 
 Any crate split, target split or feature-gate change must update the Nix
-derivations, the package tables in `crates/mandara-install/src/packages.rs`
-and the release workflow in the same change.
+derivations and the package tables in `crates/mandara-install/src/packages.rs`
+in the same change.
 
 ## Findings to carry into later phases
 

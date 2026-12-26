@@ -11,8 +11,7 @@ editing.
 
 1. **100% Rust.** No shell, Python or other scripts in the repository. Tooling
    goes in `cargo xtask`, the installer is `mandara install`, and plugins are
-   Rust compiled to WebAssembly. CI workflow steps are the only shell, and they
-   only call cargo and packaging tools.
+   Rust compiled to WebAssembly.
 2. **Translate every user-visible string.** Wrap text in `mandara_i18n::t`
    (static), `tf` (with `{placeholders}`), `tr` (runtime keys), or mark it with
    `tk` for a later `tr`. English is the key. Add each string to all 17
@@ -165,7 +164,7 @@ the plugin guard and PAM conversation use `catch_unwind`, so never switch to
 - `cargo xtask resource-check target/release/mandara`: idle resource budget.
 - `cargo xtask timings [--top N] [--json]`: rank the newest build timings.
 - `cargo xtask bump --dry-run`: show what a release would bump. Do not edit
-  `versions.toml` by hand; CI bumps on push to `main`.
+  `versions.toml` by hand; bump versions with `cargo xtask bump`.
 
 Tests that guard the rules:
 

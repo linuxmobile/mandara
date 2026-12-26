@@ -30,7 +30,7 @@ let
   # crates/mandara-config/src/paths.rs).
   greeterStateDir = "/var/lib/mandara-greeter";
   loginWallpaperDir = "/var/lib/mandara-login/wallpapers";
-  # Mandara's binary cache, filled by .github/workflows/nix-cache.yml. The
+  # Mandara's upstream binary cache. The
   # key must match flake.nix's nixConfig.
   binaryCache = {
     url = "https://mandara.cachix.org";
