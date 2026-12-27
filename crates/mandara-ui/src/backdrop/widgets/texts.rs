@@ -130,7 +130,7 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
     let (sun_progress, sun_is_up) = sun_progress(&f.sunrise, &f.sunset, now, f.is_day);
     let temp = deg(f.temp);
     let temp_full = l.digits(scene.units.format_temperature(f.temp));
-    let motion = (w.animate && !scene.reduce_motion).then(|| super::motion_seconds(now.timestamp_millis()));
+    let motion = (w.animate && w.layout.animates() && !scene.reduce_motion).then(|| super::motion_seconds(now.timestamp_millis()));
     WeatherStrings {
         today: today_range,
         icon: f.icon,

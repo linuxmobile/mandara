@@ -163,11 +163,11 @@ sunset cards, moonphase, wind compass, thermometer, pressure, rain and bento
 grids. Each scales with its size setting and fits long text. In Studio, the
 Content face of each weather style lists only the switches that style paints:
 place name, condition, details, high and low, precipitation, next calendar
-event, updated time, forecast days and Animate where they apply. Animate is
-real on every weather card: the weather art drifts, the sun turns, rain falls,
-the sunrise and sunset flower fans breathe and turn, and the gauges pulse. A world clock lists your cities with their times, a countdown built
+event, updated time, forecast days and Animate where the layout animates: the
+Vertical Forecast Tower's wave and the sunrise and sunset flower fans. A world clock lists your cities with their times, a countdown built
 from tiles (minutes left today, days to the weekend, the month, the year, or
-your date), a painted month calendar or week strip with your events, the
+your date, with every countdown tile painted in a Material 3 Expressive shape
+library shape), a painted month calendar or week strip with your events, the
 player card (cover and transport while music plays), system stats as separate
 CPU, RAM, GPU, shared-memory, temperature or battery cards (or several side by
 side), screen time, your GitHub contribution year, and a dark To-Do & Notes
@@ -194,13 +194,14 @@ Typography's roundness setting on Google Sans Flex.
 
 Clocks and calendars redraw once a minute. Only a seconds hand, the stacked
 digits' small seconds or a running focus timer animates each second, and only
-while the desktop is in sight. Animated weather cards and a running Focus
-Session's wavy progress repaint their live plane at Material's 30 fps while
-visible; the waves travel one wavelength per second with the same geometry as
-`gpui-m3`'s wavy indicator. Turning a card's Animate switch off or reducing
-motion holds the weather art and waves still. Hover, press and click ripples
-repaint only the button's live area. GitHub contributions go online only once
-you switch that on.
+while the desktop is in sight. The Vertical Forecast Tower's wave, the sunrise
+and sunset flower fans and the Focus Session's wavy progress repaint their
+live plane at Material's 30 fps while visible; the waves travel one wavelength
+per second with the same geometry as `gpui-m3`'s wavy indicator, and the Focus
+Session wave travels even while the timer is paused. Turning a card's Animate
+switch off or reducing motion holds them still. Other weather cards are
+static. Hover, press and click ripples repaint only the button's live area.
+GitHub contributions go online only once you switch that on.
 
 A widget that still needs setting up, with no GitHub user for example or its
 plugin off, shows its icon and a short line saying why. Where a setting fixes

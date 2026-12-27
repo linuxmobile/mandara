@@ -42,7 +42,6 @@ use chrono::{DateTime, Datelike as _, Local, Timelike as _};
 use image::RgbImage;
 use mandara_config::Units;
 use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, Insets, WidgetKind, ranges};
-use mandara_core::shape::Shape;
 use mandara_core::shm_canvas::{Place, Planes, Rect, snap};
 use mandara_i18n::tk;
 use mandara_theme::Color;
@@ -766,20 +765,19 @@ pub(crate) fn wave_frame(now_ms: i64) -> i64 {
     now_ms.div_euclid(WAVE_FRAME_MS)
 }
 
-/// Whether `w` has continuous ambient motion while it is visible: weather
-/// cards animate their weather art and accents, a running Focus Session
-/// travels its wave.
+/// Whether `w` has continuous motion while it is visible: the Vertical
+/// Forecast Tower's wave, the sunrise/sunset flowers, and the Focus Session
+/// wave (running or paused).
 pub(crate) fn widget_animation(w: &DesktopWidget, scene: &WidgetScene) -> bool {
     if scene.reduce_motion {
         return false;
     }
     match &w.kind {
-        WidgetKind::Weather(ww) => ww.animate,
+        WidgetKind::Weather(ww) => ww.animate && ww.layout.animates(),
         WidgetKind::Productivity(pw) => {
             pw.layout == mandara_config::desktop_widgets::ProductivityLayout::FocusSession
                 && pw.show_progress
                 && pw.animate
-                && scene.data.pomodoro.as_ref().is_some_and(|p| p.running)
         }
         _ => false,
     }
@@ -1207,7 +1205,7 @@ fn feedback_shape(rect: (f32, f32, f32, f32), feedback: layout::HitFeedback, sca
         layout::HitFeedback::None => return None,
         layout::HitFeedback::Circle { ink } => Mark::new(MarkKind::Disc { c: (cx, cy), r: sw.min(sh) / 2.0 }, ink),
         layout::HitFeedback::Cookie { ink } => Mark::new(
-            MarkKind::Shaped { x: x0, y: y0, w: sw, h: sh, shape: Shape::Cookie { lobes: layout::FEEDBACK_COOKIE_LOBES, depth: layout::FEEDBACK_COOKIE_DEPTH }, width: 0.0 },
+            MarkKind::Poly { pts: layout::m3e_outline(gpui_m3::ShapeName::Cookie9, x0, y0, sw, sh) },
             ink,
         ),
         layout::HitFeedback::Round { radius, ink } => Mark::new(MarkKind::Rect { x: x0, y: y0, w: sw, h: sh, radius: radius * scale, width: 0.0 }, ink),
@@ -2102,7 +2100,7 @@ mod tests {
     }
 
     #[test]
-    fn every_weather_layout_animates_live_marks_and_stops_when_switched_off() {
+    fn only_wave_and_flower_weather_layouts_animate_and_animate_switch_stops_them() {
         use chrono::TimeZone as _;
         use mandara_config::desktop_widgets::{WeatherLayout, WeatherWidget};
         let fonts = FontNames::default();
@@ -2115,14 +2113,19 @@ mod tests {
         for layout in WeatherLayout::ALL {
             let widget = |animate| DesktopWidget { id: "weather".into(), kind: WidgetKind::Weather(WeatherWidget { layout, animate, ..Default::default() }), ..Default::default() };
             let animated = widget(true);
-            let a = lay_out(&animated, &o, &scene, &t0, &mut text).expect("animated weather layout");
-            let b = lay_out(&animated, &o, &scene, &t1, &mut text).expect("animated weather layout");
-            assert!(a.comp.marks.iter().any(|m| m.live && m.opacity > 0.0), "{layout:?} has no live animated mark");
-            assert_ne!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} did not move between frames");
-            let still = widget(false);
-            let a = lay_out(&still, &o, &scene, &t0, &mut text).expect("still weather layout");
-            let b = lay_out(&still, &o, &scene, &t1, &mut text).expect("still weather layout");
-            assert_eq!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} moved with Animate off");
+            let a = lay_out(&animated, &o, &scene, &t0, &mut text).expect("weather layout");
+            let b = lay_out(&animated, &o, &scene, &t1, &mut text).expect("weather layout");
+            if layout.animates() {
+                assert!(a.comp.marks.iter().any(|m| m.live && m.opacity > 0.0), "{layout:?} has a live animated mark");
+                assert_ne!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} did not move between frames");
+                let still = widget(false);
+                let a = lay_out(&still, &o, &scene, &t0, &mut text).expect("still weather layout");
+                let b = lay_out(&still, &o, &scene, &t1, &mut text).expect("still weather layout");
+                assert_eq!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} moved with Animate off");
+            } else {
+                assert!(!a.comp.marks.iter().any(|m| m.live && m.opacity > 0.0), "{layout:?} should stay still");
+                assert_eq!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} moved without an animation");
+            }
         }
     }
 
@@ -2179,12 +2182,14 @@ mod tests {
         s.visible.clear();
         assert!(next_wake(&widgets, &["DP-1"], &s, now, at).is_none(), "nothing wakes while hidden");
         let mut s = scene(vec![focus.clone()]);
-        s.data.pomodoro = Some(PomodoroInfo { running: true, ..Default::default() });
-        let wake = next_wake(&widgets, &["DP-1"], &s, now, at).expect("a running focus timer asks for frames");
+        s.data.pomodoro = Some(PomodoroInfo { running: false, ..Default::default() });
+        let wake = next_wake(&widgets, &["DP-1"], &s, now, at).expect("the focus wave asks for frames even paused");
         assert!(wake <= Duration::from_millis(WAVE_FRAME_MS as u64) + TICK_SLACK, "within a frame: {wake:?}");
-        s.data.pomodoro.as_mut().unwrap().running = false;
-        let paused = next_wake(&widgets, &["DP-1"], &s, now, at).expect("a paused timer still has its minute tick");
-        assert!(paused > Duration::from_millis(WAVE_FRAME_MS as u64) * 2, "paused holds the wave: {paused:?}");
+        if let WidgetKind::Productivity(p) = &mut s.items[0].kind {
+            p.animate = false;
+        }
+        let still = next_wake(&widgets, &["DP-1"], &s, now, at).expect("a still timer keeps its minute tick");
+        assert!(still > Duration::from_millis(WAVE_FRAME_MS as u64) * 2, "Animate off stops the wave: {still:?}");
     }
 
     #[test]

@@ -507,7 +507,7 @@ pub struct WeatherWidget {
     pub events: bool,
     /// The last-updated line (Weather Card 3).
     pub updated: bool,
-    /// Animate the card's weather art, waves and decorative motion.
+    /// Animate the Vertical Forecast Tower wave or the sunrise/sunset flowers.
     pub animate: bool,
     pub look: Look,
     pub locale: TextOptions,
@@ -569,6 +569,12 @@ pub enum WeatherLayout {
 }
 
 impl WeatherLayout {
+    /// Whether this layout has an animation (the tower's wave or the
+    /// sunrise/sunset flower fans).
+    pub fn animates(self) -> bool {
+        matches!(self, WeatherLayout::VerticalForecastTower | WeatherLayout::MaterialSunrise | WeatherLayout::MaterialSunset | WeatherLayout::MaterialSunriseSunset)
+    }
+
     pub const ALL: [WeatherLayout; 44] = [
         WeatherLayout::Hero,
         WeatherLayout::WeatherClockBar,
@@ -798,7 +804,7 @@ impl WeatherLayout {
                 details(&mut c);
             }
         }
-        c.animate = true;
+        c.animate = self.animates();
         c
     }
 }
@@ -2154,7 +2160,7 @@ mod tests {
             let c = layout.controls();
             let any = c.place || c.condition || c.details || c.high_low || c.precipitation || c.events || c.updated || c.animate || c.days.is_some();
             assert!(any, "{layout:?} would show an empty Content tab");
-            assert!(c.animate, "{layout:?} paints ambient motion and offers its Animate switch");
+            assert_eq!(c.animate, layout.animates(), "{layout:?}: Animate is offered exactly when the card animates");
             if let Some((lo, hi)) = c.days {
                 assert!(lo >= 1 && lo <= hi && hi <= ranges::WEATHER_DAYS.1, "{layout:?}: {lo}..{hi}");
             }

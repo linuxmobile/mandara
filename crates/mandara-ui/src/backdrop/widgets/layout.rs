@@ -301,17 +301,16 @@ pub enum HitFeedback {
     None,
     /// A round icon button.
     Circle { ink: InkRole },
-    /// A scalloped cookie button, matching [`FEEDBACK_COOKIE_LOBES`] and
-    /// [`FEEDBACK_COOKIE_DEPTH`].
+    /// A Cookie9 button from the M3E shape library.
     Cookie { ink: InkRole },
     /// A rounded rectangle (rows, pills, whole cards).
     Round { radius: f32, ink: InkRole },
 }
 
-/// Lobes and depth of the cookie buttons' feedback shape; shared with the
-/// Productivity painters so the state layer matches the button exactly.
-pub const FEEDBACK_COOKIE_LOBES: u32 = 9;
-pub const FEEDBACK_COOKIE_DEPTH: f32 = 0.084;
+/// `shape`'s Material 3 Expressive library outline in a `w × h` box at `(x, y)`.
+pub(crate) fn m3e_outline(shape: gpui_m3::ShapeName, x: f32, y: f32, w: f32, h: f32) -> Vec<(f32, f32)> {
+    shape.unit_points().iter().map(|&(u, v)| (x + u * w, y + v * h)).collect()
+}
 
 /// A clickable area of a widget (composition px) and what it does.
 #[derive(Clone, Debug, PartialEq)]
@@ -1083,8 +1082,6 @@ mod weather {
     /// Widest place, condition or detail value before it shrinks to fit
     /// its pane, reference px.
     pub const INFO_MAX_W: f32 = 320.0;
-    /// Air reserved around the hero icon for its ambient motion, reference px.
-    pub const ICON_MOTION_PAD: f32 = 2.0;
 }
 
 pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
@@ -1155,16 +1152,7 @@ pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &We
             marks.push(Mark::new(MarkKind::Rect { x: strip_x, y: 0.0, w: strip_w, h: card_h, radius: 0.0, width: 0.0 }, InkRole::Container).flat());
             // The temperature pane: icon over temperature, centred.
             let left_y = pad_y + (content_h - left_h) / 2.0;
-            let icon_x = temp_x + (left_w - icon) / 2.0;
-            if let Some(t) = s.motion {
-                let bob = (t * std::f32::consts::TAU / 3.2).sin() * px(1.0);
-                let side = icon * (1.0 + 0.015 * (t * std::f32::consts::TAU / 4.0).sin());
-                let pad = px(ICON_MOTION_PAD);
-                marks.push(Mark::new(MarkKind::Rect { x: icon_x - pad, y: left_y - pad, w: icon + 2.0 * pad, h: icon + 2.0 * pad, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0).live());
-                marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: icon_x + (icon - side) / 2.0, y: left_y + (icon - side) / 2.0 + bob, size: side }, InkRole::Accent).live());
-            } else {
-                marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: icon_x, y: left_y, size: icon }, InkRole::Accent));
-            }
+            marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: temp_x + (left_w - icon) / 2.0, y: left_y, size: icon }, InkRole::Accent));
             if !s.temp.is_empty() {
                 marks.push(Mark::new(MarkKind::Text { text: s.temp.clone(), style: temp_style, x: temp_x + (left_w - tw) / 2.0, y: left_y + icon + px(ICON_TEMP_GAP), w: tw, h: th }, temp_ink));
             }
@@ -1396,8 +1384,6 @@ mod countdown {
     pub const TILE_H: f32 = 168.0;
     /// Gap between tiles.
     pub const TILE_GAP: f32 = 12.0;
-    /// The cards' corners: Material 3's extra-large shape.
-    pub const TILE_RADIUS: f32 = 28.0;
     /// Text padding inside a tile.
     pub const PAD_X: f32 = 20.0;
     pub const PAD_Y: f32 = 18.0;
@@ -1448,6 +1434,34 @@ pub fn countdown(c: &CountdownWidget, s: &CountdownStrings, k: f32, _align: f32,
     comp
 }
 
+/// The M3E library shape for the minutes badge's chosen plate shape.
+fn badge_m3e_shape(shape: mandara_config::desktop_widgets::PlateShape) -> gpui_m3::ShapeName {
+    use gpui_m3::ShapeName as M;
+    use mandara_config::desktop_widgets::PlateShape as P;
+    match shape {
+        P::Rect => M::Square,
+        P::Circle => M::Circle,
+        P::Squircle => M::Puffy,
+        P::Cookie => M::Cookie12,
+        P::Flower => M::Flower,
+        P::Pentagon => M::Pentagon,
+        P::Chamfer => M::Gem,
+        P::Stadium => M::Pill,
+        P::Skew => M::Slanted,
+        P::Deckle => M::Ghostish,
+    }
+}
+
+/// The M3E library shape each countdown tile uses. The text tiles use the
+/// M3E rounded square so their corner labels stay on the card; the minute
+/// badge follows its own shape setting.
+fn countdown_tile_shape(c: &CountdownWidget, measure: CountdownMeasure) -> gpui_m3::ShapeName {
+    match measure {
+        CountdownMeasure::Minutes => badge_m3e_shape(c.badge_shape),
+        CountdownMeasure::Week | CountdownMeasure::Month | CountdownMeasure::Year | CountdownMeasure::Date => gpui_m3::ShapeName::Square,
+    }
+}
+
 /// A text style shrunk until `text` fits `avail`, with its measured size.
 fn fitted(text: &str, mut s: TextStyle, avail: f32, m: &mut dyn Measure) -> (TextStyle, (f32, f32)) {
     let (w, h) = m.measure(text, &s);
@@ -1477,10 +1491,10 @@ fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y):
     let label_style = tracked(style(role, px(LABEL), face::BOLD), LABEL_TRACKING);
     match t.measure {
         CountdownMeasure::Minutes => {
-            // The scalloped badge: the big number centred in it, its
-            // label under the number.
-            let shape = super::frame::shape_of(c.badge_shape, &c.look, k);
-            out.push(Mark::new(MarkKind::Shaped { x, y, w: tw, h: th, shape, width: 0.0 }, InkRole::Container));
+            // The M3E badge shape: the big number centred in it, its label
+            // under the number.
+            let shape = countdown_tile_shape(c, t.measure);
+            out.push(Mark::new(MarkKind::Poly { pts: m3e_outline(shape, x, y, tw, th) }, InkRole::Container).flat());
             let (big_style, (bw, bh)) = fitted(&t.big, style(role, px(BIG_MINUTES), face::BLACK), tw - 2.0 * px(PAD_X), m);
             let label = caps(&t.label);
             // The badge narrows above and below its middle, where the
@@ -1497,7 +1511,7 @@ fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y):
             } else {
                 (InkRole::Accent, InkRole::OnAccent)
             };
-            out.push(Mark::new(MarkKind::Rect { x, y, w: tw, h: th, radius: px(TILE_RADIUS).min(th / 2.0), width: 0.0 }, fill));
+            out.push(Mark::new(MarkKind::Poly { pts: m3e_outline(countdown_tile_shape(c, t.measure), x, y, tw, th) }, fill).flat());
             let label = caps(&t.label);
             let (lw, lh) = m.measure(&label, &label_style);
             out.push(Mark::new(MarkKind::Text { text: label, style: label_style, x: tile_start(x, tw, lw, rtl, k), y: y + px(PAD_Y), w: lw, h: lh }, ink).dim(face::DIM));
@@ -1515,7 +1529,7 @@ fn countdown_tile(c: &CountdownWidget, t: &CountdownTileStrings, k: f32, (x, y):
             }
         }
         CountdownMeasure::Date => {
-            out.push(Mark::new(MarkKind::Rect { x, y, w: tw, h: th, radius: px(TILE_RADIUS).min(th / 2.0), width: 0.0 }, InkRole::Container));
+            out.push(Mark::new(MarkKind::Poly { pts: m3e_outline(countdown_tile_shape(c, t.measure), x, y, tw, th) }, InkRole::Container).flat());
             let mut ly = y + px(PAD_Y);
             if !t.label.is_empty() {
                 let label = caps(&t.label);
@@ -1650,8 +1664,13 @@ pub(crate) mod tests {
         assert!(inside(&four), "four tiles inside the grid");
         assert_eq!(four.size.0, two.size.0, "two in a row and the grid are one width: {:?} vs {:?}", four.size, two.size);
         assert!(four.size.1 > two.size.1, "the grid adds its second row: {:?} vs {:?}", four.size, two.size);
-        assert_eq!(four.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).count(), 1, "only the minutes badge is shaped");
-        assert_eq!(four.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Rect { width: 0.0, .. })).count(), 3, "the other three are cards");
+        let shapes: Vec<_> = four.marks.iter().filter_map(|mk| match &mk.kind {
+            MarkKind::Poly { pts } => Some(pts.clone()),
+            _ => None,
+        }).collect();
+        assert_eq!(shapes.len(), 4, "all four tiles use M3E library shapes");
+        assert!(shapes.iter().all(|pts| pts.len() == gpui_m3::ShapeName::Cookie9.unit_points().len()), "M3E library outlines");
+        assert_ne!(shapes[0], shapes[1], "the minute badge and week tile use different M3E shapes");
         // The minutes tile: a filled badge with its number and label.
         let flower = countdown(&widget(vec![CountdownMeasure::Minutes]), &strings(&all[0..1], false), 1.0, 0.0, &mut Fixed);
         assert!(flower.marks.iter().any(|mk| matches!(&mk.kind, MarkKind::Text { text, .. } if text == "573")));
@@ -1666,7 +1685,7 @@ pub(crate) mod tests {
         // right) and everything still fits.
         let rtl = countdown(&widget(all.to_vec()), &strings(&all, true), 1.0, 0.0, &mut Fixed);
         assert!(inside(&rtl), "rtl grid inside its box");
-        let badge = rtl.marks.iter().find(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).expect("the badge");
+        let badge = rtl.marks.iter().find(|mk| matches!(mk.kind, MarkKind::Poly { .. }) && mk.ink == InkRole::Container).expect("the minutes badge");
         assert!(badge.bounds().0 > rtl.size.0 / 2.0, "the first tile leads in rtl: {:?}", badge.bounds());
         // A value phrase wraps onto a second line inside its card.
         let long = CountdownStrings { tiles: vec![CountdownTileStrings { measure: CountdownMeasure::Week, label: "Week".into(), value: "4 days to the weekend".into(), ..Default::default() }], rtl: false };

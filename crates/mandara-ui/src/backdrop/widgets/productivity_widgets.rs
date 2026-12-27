@@ -6,11 +6,10 @@
 //! the labelled samples in [`super::gallery::info`].
 
 use mandara_config::desktop_widgets::{ColorFormat, PomodoroDisplay, PomodoroProgress, ProductivityLayout, ProductivityWidget};
-use mandara_core::shape::Shape;
 use mandara_i18n::{fill, tk};
 
 use super::actions::Action;
-use super::layout::{Composition, FEEDBACK_COOKIE_DEPTH, FEEDBACK_COOKIE_LOBES, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, TextStyle, face, fit, reads_rtl, style};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, TextStyle, face, fit, m3e_outline, reads_rtl, style};
 use super::lingo::Lingo;
 use super::{ClipItem, ClipboardInfo, FocusPhase, PomodoroInfo, WidgetScene};
 
@@ -146,12 +145,8 @@ fn deep() -> InkRole {
     InkRole::Deep(0)
 }
 
-fn shape_a(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, shape: Shape, ink: InkRole, alpha: f32) {
-    out.push(Mark::new(MarkKind::Shaped { x, y, w, h, shape, width: 0.0 }, ink).flat().dim(alpha));
-}
-
 fn cookie(out: &mut Vec<Mark>, cx: f32, cy: f32, d: f32, ink: InkRole, alpha: f32) {
-    shape_a(out, cx - d / 2.0, cy - d / 2.0, d, d, Shape::Cookie { lobes: FEEDBACK_COOKIE_LOBES, depth: FEEDBACK_COOKIE_DEPTH }, ink, alpha);
+    out.push(Mark::new(MarkKind::Poly { pts: m3e_outline(gpui_m3::ShapeName::Cookie9, cx - d / 2.0, cy - d / 2.0, d, d) }, ink).flat().dim(alpha));
 }
 
 fn rect(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, radius: f32, ink: InkRole, alpha: f32) {
@@ -382,7 +377,7 @@ fn focus(w: &ProductivityWidget, l: &Lingo, data: Option<&PomodoroInfo>, reduce_
         let gap = px(FOCUS_WAVE_GAP);
         let active_w = if remaining >= 1.0 { line_w } else { (line_w - gap) * remaining };
         let track_w = if remaining <= 0.0 { line_w } else { (line_w - gap - active_w).max(0.0) };
-        let wave_phase = if running && !reduce_motion && w.animate { super::wave_phase_at(now_ms, false) } else { 0.0 };
+        let wave_phase = if !reduce_motion && w.animate { super::wave_phase_at(now_ms, false) } else { 0.0 };
         if active_w > px(FOCUS_WAVE_MIN_ACTIVE) {
             let waves = (active_w / px(FOCUS_WAVE_WAVELENGTH)).max(0.25);
             out.push(
@@ -605,7 +600,10 @@ mod tests {
             if layout == ProductivityLayout::Pomodoro {
                 assert!(matches!(c.marks.first().map(|m| &m.kind), Some(MarkKind::Rect { w, radius, .. }) if (*radius - w / 2.0).abs() < 1e-4), "the capsule is a full pill");
             } else {
-                assert!(c.marks.iter().any(|m| matches!(m.kind, MarkKind::Shaped { shape: Shape::Cookie { lobes: 9, .. }, .. })), "{layout:?} uses the M3 cookie shape");
+                assert!(
+                    c.marks.iter().any(|m| matches!(&m.kind, MarkKind::Poly { pts } if pts.len() == gpui_m3::ShapeName::Cookie9.unit_points().len())),
+                    "{layout:?} uses the M3E Cookie9 shape"
+                );
             }
         }
         let clipboard = productivity_widget(&card(ProductivityLayout::Clipboard), &sample_scene(ProductivityLayout::Clipboard), 1.0, 0, &mut Fixed);
@@ -729,28 +727,32 @@ mod tests {
     }
 
     #[test]
-    fn the_focus_wave_is_live_and_animates_only_while_running() {
+    fn the_focus_wave_is_live_and_animates_while_shown() {
         let mut scene = sample_scene(ProductivityLayout::FocusSession);
-        let card = card(ProductivityLayout::FocusSession);
-        let wave = |now: i64, scene: &WidgetScene| {
-            let c = productivity_widget(&card, scene, 1.0, now, &mut Fixed);
+        let mut card = card(ProductivityLayout::FocusSession);
+        let wave = |now: i64, card: &ProductivityWidget, scene: &WidgetScene| {
+            let c = productivity_widget(card, scene, 1.0, now, &mut Fixed);
             c.marks.into_iter().find_map(|m| match m.kind {
                 MarkKind::Wave { phase, .. } => Some((m.live, phase)),
                 _ => None,
             }).expect("a wave")
         };
-        let (live, early) = wave(1_000_000, &scene);
+        let (live, early) = wave(1_000_000, &card, &scene);
         assert!(live, "the wave lives on the live plane");
-        let (_, later) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &scene);
-        assert_ne!(early, later, "a running focus timer's wave travels");
+        let (_, later) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &card, &scene);
+        assert_ne!(early, later, "the focus wave travels whether running or paused");
         scene.data.pomodoro.as_mut().unwrap().running = false;
-        let (_, a) = wave(1_000_000, &scene);
-        let (_, b) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &scene);
-        assert_eq!((a, b), (0.0, 0.0), "a paused timer holds its wave still");
+        let (_, a) = wave(1_000_000, &card, &scene);
+        let (_, b) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &card, &scene);
+        assert_ne!(a, b, "a paused timer still travels its wave");
+        card.animate = false;
+        let (_, a) = wave(1_000_000, &card, &scene);
+        let (_, b) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &card, &scene);
+        assert_eq!((a, b), (0.0, 0.0), "motion off holds it still");
+        card.animate = true;
         scene.reduce_motion = true;
-        scene.data.pomodoro.as_mut().unwrap().running = true;
-        let (_, a) = wave(1_000_000, &scene);
-        let (_, b) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &scene);
+        let (_, a) = wave(1_000_000, &card, &scene);
+        let (_, b) = wave(1_000_000 + super::super::WAVE_FRAME_MS * 3, &card, &scene);
         assert_eq!((a, b), (0.0, 0.0), "reduced motion holds it still");
     }
 }
