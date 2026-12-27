@@ -3,11 +3,10 @@
 use mandara_config::Units;
 use mandara_config::desktop_widgets::{ScreenTimeWidget, StatsMeasure, StatsWidget, Tone};
 use mandara_config::widget_kinds::{count, ranges};
-use mandara_core::shape::Shape;
 use mandara_i18n::tk;
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, WidgetShape, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty};
 use super::{ScreenInfo, StatsInfo};
@@ -43,15 +42,11 @@ const STATS_TILE_GAP: f32 = 12.0;
 const STATS_TILE_RADIUS: f32 = 28.0;
 const STATS_TILE_PAD: f32 = 20.0;
 const STATS_BADGE: f32 = 34.0;
-/// Badge fits per measure (shape parameters and glyph share of the
-/// badge), the panels' own: CPU a four-sided cookie, memory a square,
-/// graphics a diagonal pill, temperature a sunny six-bump cookie,
-/// battery a bun. Glyph shares are fitted to each shape's body (a
-/// glyph sized for a square bursts a pinched or domed shape), measured
-/// against the M3E shape chart.
-const BADGE_COOKIE4_DEPTH: f32 = 0.2;
-const BADGE_SQUARE_R: f32 = 9.0;
-const BADGE_SUNNY_DEPTH: f32 = 0.15;
+/// Badge fits per measure (glyph share of the badge), the panels' own:
+/// CPU a Cookie4, memory a Square, graphics a Pill, shared an Arch,
+/// temperature a Cookie6, battery a Bun. Glyph shares are fitted to each
+/// M3E shape's body (a glyph sized for a square bursts a pinched or domed
+/// shape), measured against the M3E shape chart.
 const GLYPH_SHARE_COOKIE4: f32 = 0.52;
 const GLYPH_SHARE_SQUARE: f32 = 0.58;
 const GLYPH_SHARE_PILL: f32 = 0.48;
@@ -111,7 +106,7 @@ fn span(minutes: i64, l: &Lingo) -> String {
 struct StatCard {
     measure: StatsMeasure,
     icon: &'static str,
-    shape: Shape,
+    shape: WidgetShape,
     glyph_share: f32,
     turn: u16,
     label: String,
@@ -156,7 +151,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Cpu => s.cpu.map(|f| StatCard {
                 measure,
                 icon: "cpu",
-                shape: Shape::Cookie { lobes: 4, depth: BADGE_COOKIE4_DEPTH },
+                shape: WidgetShape::M3e(gpui_m3::ShapeName::Cookie4),
                 glyph_share: GLYPH_SHARE_COOKIE4,
                 turn: 0,
                 label: l.word(tk("CPU load")),
@@ -167,7 +162,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Memory => s.mem.map(|f| StatCard {
                 measure,
                 icon: "memory",
-                shape: Shape::Rect { radius: px(BADGE_SQUARE_R) },
+                shape: WidgetShape::M3e(gpui_m3::ShapeName::Square),
                 glyph_share: GLYPH_SHARE_SQUARE,
                 turn: 120,
                 label: l.word(tk("RAM load")),
@@ -182,7 +177,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Gpu => s.gpu.map(|f| StatCard {
                 measure,
                 icon: "monitor",
-                shape: Shape::Pill,
+                shape: WidgetShape::M3e(gpui_m3::ShapeName::Pill),
                 glyph_share: GLYPH_SHARE_PILL,
                 turn: 240,
                 label: l.word(tk("GPU load")),
@@ -193,7 +188,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Shared => s.shared.map(|f| StatCard {
                 measure,
                 icon: "layers",
-                shape: Shape::Arch,
+                shape: WidgetShape::M3e(gpui_m3::ShapeName::Arch),
                 glyph_share: GLYPH_SHARE_ARCH,
                 turn: 60,
                 label: l.word(tk("Shared GPU memory")),
@@ -206,7 +201,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Temperature => s.temp_c.map(|c| StatCard {
                 measure,
                 icon: "thermometer",
-                shape: Shape::Cookie { lobes: 6, depth: BADGE_SUNNY_DEPTH },
+                shape: WidgetShape::M3e(gpui_m3::ShapeName::Cookie6),
                 glyph_share: GLYPH_SHARE_SUNNY,
                 turn: 300,
                 label: l.word(tk("Temperature")),
@@ -217,7 +212,7 @@ pub fn stats(w: &StatsWidget, s: &StatsInfo, l: &Lingo, units: Units, k: f32, m:
             StatsMeasure::Battery => s.battery.map(|b| StatCard {
                 measure,
                 icon: "battery",
-                shape: Shape::Bun,
+                shape: WidgetShape::M3e(gpui_m3::ShapeName::Bun),
                 glyph_share: GLYPH_SHARE_BUN,
                 turn: 130,
                 label: l.word(tk("Battery")),
@@ -525,8 +520,8 @@ mod tests {
             let badges: Vec<&Mark> = c.marks.iter().filter(|mk| matches!(mk.kind, MarkKind::Shaped { .. })).collect();
             assert_eq!(badges.len(), 3, "k={k}: a badge per tile");
             assert_eq!(badges.iter().map(|b| b.ink).collect::<Vec<_>>(), [InkRole::Pastel(0), InkRole::Pastel(120), InkRole::Pastel(130)], "k={k}: each measure's own pastel turn");
-            // Each measure keeps its own badge shape: cookie-4, square, bun.
-            let badge_shapes: Vec<Shape> = badges
+            // Each measure keeps its own M3E badge shape: Cookie4, Square, Bun.
+            let badge_shapes: Vec<WidgetShape> = badges
                 .iter()
                 .map(|b| match &b.kind {
                     MarkKind::Shaped { shape, .. } => *shape,
@@ -536,11 +531,11 @@ mod tests {
             assert_eq!(
                 badge_shapes,
                 [
-                    Shape::Cookie { lobes: 4, depth: BADGE_COOKIE4_DEPTH },
-                    Shape::Rect { radius: BADGE_SQUARE_R * k },
-                    Shape::Bun,
+                    WidgetShape::M3e(gpui_m3::ShapeName::Cookie4),
+                    WidgetShape::M3e(gpui_m3::ShapeName::Square),
+                    WidgetShape::M3e(gpui_m3::ShapeName::Bun),
                 ],
-                "k={k}: each measure's own badge shape"
+                "k={k}: each measure's own M3E badge shape"
             );
             // Every mark is finite and inside the composition.
             assert!(c.size.0 > 0.0 && c.size.1 > 0.0, "k={k}: {:?}", c.size);

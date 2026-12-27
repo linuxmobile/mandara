@@ -11,7 +11,7 @@ use mandara_services::desktop_feeds::ContributionDay;
 use super::actions::Action;
 use super::empty::{self, Empty, Hint};
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, face, style};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, WidgetShape, face, style};
 use super::lingo::Lingo;
 use super::Feed;
 
@@ -63,7 +63,7 @@ pub fn github(w: &GithubWidget, id: &str, feed: &Feed<Vec<ContributionDay>>, l: 
     let first = end_col - chrono::Duration::days((weeks * DAYS_PER_WEEK) as i64 - 1);
     let (c, g) = (px(CELL), px(CELL_GAP));
     let shape = match shape_of(w.cell, &w.look, k) {
-        Shape::Rect { .. } => Shape::Rect { radius: c * 0.25 },
+        WidgetShape::Core(Shape::Rect { .. }) => WidgetShape::Core(Shape::Rect { radius: c * 0.25 }),
         s => s,
     };
     let mut marks = Vec::new();

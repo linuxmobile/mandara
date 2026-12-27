@@ -99,6 +99,40 @@ pub enum InkRole {
     OnRgb(u32),
 }
 
+/// A painted widget shape: a shared mandara-core outline or an exact
+/// `gpui-m3` Material 3 Expressive library shape.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub enum WidgetShape {
+    Core(Shape),
+    M3e(gpui_m3::ShapeName),
+}
+
+impl WidgetShape {
+    pub fn outline(&self, w: f32, h: f32) -> Vec<(f32, f32)> {
+        match self {
+            Self::Core(shape) => shape.outline(w, h),
+            Self::M3e(name) => m3e_outline(*name, 0.0, 0.0, w, h),
+        }
+    }
+
+    pub fn skia_path(&self, x: f32, y: f32, w: f32, h: f32) -> Option<tiny_skia::Path> {
+        match self {
+            Self::Core(shape) => shape.skia_path(x, y, w, h),
+            Self::M3e(name) => mandara_core::shape::to_skia(m3e_outline(*name, x, y, w, h)),
+        }
+    }
+
+    pub fn is_rect(&self) -> bool {
+        matches!(self, Self::Core(Shape::Rect { .. }))
+    }
+}
+
+impl From<Shape> for WidgetShape {
+    fn from(shape: Shape) -> Self {
+        Self::Core(shape)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum MarkKind {
     /// Top-left at `(x, y)`, measured `w × h`.
@@ -130,9 +164,9 @@ pub enum MarkKind {
     Graph { x: f32, y: f32, w: f32, h: f32, values: Vec<f32>, width: f32 },
     /// The plate behind a widget in `shape` (a rounded rectangle keeps its
     /// exact arcs), with a specular rim `rim` px wide (0 = none).
-    Plate { x: f32, y: f32, w: f32, h: f32, radius: f32, rim: f32, shape: Shape },
+    Plate { x: f32, y: f32, w: f32, h: f32, radius: f32, rim: f32, shape: WidgetShape },
     /// Any shared shape, filled when `width` is 0, else outlined.
-    Shaped { x: f32, y: f32, w: f32, h: f32, shape: Shape, width: f32 },
+    Shaped { x: f32, y: f32, w: f32, h: f32, shape: WidgetShape, width: f32 },
     /// An open stroked line through `pts`.
     Polyline { pts: Vec<(f32, f32)>, width: f32 },
     /// A picture drawn into `w × h` (covering it), clipped to `shape` and

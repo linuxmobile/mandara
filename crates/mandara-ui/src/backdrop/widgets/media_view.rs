@@ -7,7 +7,7 @@ use mandara_config::widget_kinds::{ranges, within};
 use mandara_core::shape::Shape;
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, face, fit, reads_rtl, style};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, WidgetShape, face, fit, reads_rtl, style};
 use super::lingo::Lingo;
 use super::MediaInfo;
 
@@ -30,7 +30,7 @@ const CARD_TEXT_W: f32 = 260.0;
 /// The play/pause badge, larger than the side buttons' hit boxes.
 const BADGE: f32 = 64.0;
 /// The badge's shape: an arch (below), a doorway for the glyph.
-const BADGE_SHAPE: Shape = Shape::Arch;
+const BADGE_SHAPE: WidgetShape = WidgetShape::M3e(gpui_m3::ShapeName::Arch);
 /// The arch badge's glyph sits this far below centre (its body is there).
 const BADGE_GLYPH_DY_FRAC: f32 = 0.05;
 /// Glyph sizes: the plain side icons, the badge's glyph, the corner icon.
@@ -125,7 +125,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
     match m.art.as_ref() {
         Some(p) => marks.push(Mark::new(MarkKind::Image { x: cover_box_x, y: 0.0, w: cover_w + radius, h: card_h, pic: p.clone(), shape: Shape::Rect { radius }, turn: 0.0 }, InkRole::Fg).flat()),
         None => {
-            marks.push(Mark::new(MarkKind::Shaped { x: cover_box_x, y: 0.0, w: cover_w + radius, h: card_h, shape: Shape::Rect { radius }, width: 0.0 }, InkRole::Container).flat());
+            marks.push(Mark::new(MarkKind::Shaped { x: cover_box_x, y: 0.0, w: cover_w + radius, h: card_h, shape: WidgetShape::Core(Shape::Rect { radius }), width: 0.0 }, InkRole::Container).flat());
             let icon = cover_w * FALLBACK_ICON_SHARE;
             marks.push(Mark::new(MarkKind::Icon { name: "music", x: cover_x + (cover_w - icon) / 2.0, y: (card_h - icon) / 2.0, size: icon }, InkRole::OnContainer).flat());
         }
@@ -188,7 +188,7 @@ mod tests {
         for text in ["Corniche", "Demo"] {
             assert!(c.marks.iter().any(|mk| mk.ink == InkRole::OnDark && matches!(&mk.kind, MarkKind::Text { text: t, x, w, .. } if t == text && *x >= cover_w && *x + *w <= c.size.0)), "{text}");
         }
-        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Shaped { w, h, shape: Shape::Arch, width: 0.0, .. } if (*w - BADGE).abs() < 1e-3 && (*h - BADGE).abs() < 1e-3)), "arch accent badge");
+        assert!(c.marks.iter().any(|mk| mk.ink == InkRole::Accent && matches!(&mk.kind, MarkKind::Shaped { w, h, shape: WidgetShape::M3e(gpui_m3::ShapeName::Arch), width: 0.0, .. } if (*w - BADGE).abs() < 1e-3 && (*h - BADGE).abs() < 1e-3)), "arch accent badge");
         let glyph = |c: &Composition| c.marks.iter().find_map(|mk| match &mk.kind { MarkKind::Icon { name, .. } if *name == "play" || *name == "pause" => Some(*name), _ => None });
         assert_eq!(glyph(&c), Some("pause"));
         let paused = MediaInfo { playing: false, ..m.clone() };

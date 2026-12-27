@@ -10,7 +10,7 @@ use mandara_i18n::tk;
 
 use super::actions::Action;
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, WidgetShape, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::EventItem;
 
@@ -52,12 +52,12 @@ const ROWS: usize = 6;
 const MARKER_RADIUS: f32 = 0.3;
 
 /// The marker shape for a cell of `side`.
-fn marker(w: &DateWidget, k: f32, side: f32) -> Shape {
+fn marker(w: &DateWidget, k: f32, side: f32) -> WidgetShape {
     // Small marks keep their corners in proportion to themselves.
     match shape_of(w.marker, &w.look, k) {
-        Shape::Rect { .. } => Shape::Rect { radius: side * MARKER_RADIUS },
-        Shape::Polygon { sides, .. } => Shape::Polygon { sides, radius: side * MARKER_RADIUS / 3.0 },
-        Shape::Skew { degrees, .. } => Shape::Skew { degrees, radius: side * MARKER_RADIUS / 3.0 },
+        WidgetShape::Core(Shape::Rect { .. }) => WidgetShape::Core(Shape::Rect { radius: side * MARKER_RADIUS }),
+        WidgetShape::Core(Shape::Polygon { sides, .. }) => WidgetShape::Core(Shape::Polygon { sides, radius: side * MARKER_RADIUS / 3.0 }),
+        WidgetShape::Core(Shape::Skew { degrees, .. }) => WidgetShape::Core(Shape::Skew { degrees, radius: side * MARKER_RADIUS / 3.0 }),
         s => s,
     }
 }

@@ -11,7 +11,7 @@ use mandara_config::desktop_widgets::{Chrome, Look, Plate, PlateShape};
 use mandara_config::widget_style::lobes;
 use mandara_core::shape::Shape;
 
-use super::layout::{Composition, InkRole, Mark, MarkKind, Measure, caps, face, style, tracked};
+use super::layout::{Composition, InkRole, Mark, MarkKind, Measure, WidgetShape, caps, face, style, tracked};
 
 /// Width of the glass plate's specular rim, reference px.
 const PLATE_RIM_PX: f32 = 1.0;
@@ -54,24 +54,35 @@ const DECKLE_SEED: u32 = 0x4D41_4E44;
 
 /// The shared shape for `look`'s plate in a box of `size`, at `k`
 /// physical px per reference px.
-pub fn plate_shape(look: &Look, k: f32) -> Shape {
+pub fn plate_shape(look: &Look, k: f32) -> WidgetShape {
     shape_of(look.plate_shape, look, k)
 }
 
-/// The shared shape `kind` with `look`'s parameters.
-pub fn shape_of(kind: PlateShape, look: &Look, k: f32) -> Shape {
+/// The shared shape `kind` with `look`'s parameters. Cookie and flower
+/// outlines come from the M3E shape library like every other painted cookie.
+pub fn shape_of(kind: PlateShape, look: &Look, k: f32) -> WidgetShape {
     let radius = look.plate_radius() * k;
     match kind {
-        PlateShape::Rect => Shape::Rect { radius },
-        PlateShape::Circle => Shape::Circle,
-        PlateShape::Squircle => Shape::Squircle,
-        PlateShape::Cookie => Shape::Cookie { lobes: lobes(look.plate_lobes), depth: look.plate_depth() },
-        PlateShape::Flower => Shape::Flower { petals: lobes(look.plate_lobes), depth: look.plate_depth() },
-        PlateShape::Pentagon => Shape::Polygon { sides: PENTAGON, radius },
-        PlateShape::Chamfer => Shape::Chamfer { cut: look.plate_chamfer() * k },
-        PlateShape::Stadium => Shape::Stadium,
-        PlateShape::Skew => Shape::Skew { degrees: look.plate_skew(), radius },
-        PlateShape::Deckle => Shape::Deckle { depth: look.plate_depth() / 4.0, seed: DECKLE_SEED },
+        PlateShape::Rect => WidgetShape::Core(Shape::Rect { radius }),
+        PlateShape::Circle => WidgetShape::Core(Shape::Circle),
+        PlateShape::Squircle => WidgetShape::Core(Shape::Squircle),
+        PlateShape::Cookie => WidgetShape::M3e(cookie_shape(look)),
+        PlateShape::Flower => WidgetShape::M3e(gpui_m3::ShapeName::Flower),
+        PlateShape::Pentagon => WidgetShape::Core(Shape::Polygon { sides: PENTAGON, radius }),
+        PlateShape::Chamfer => WidgetShape::Core(Shape::Chamfer { cut: look.plate_chamfer() * k }),
+        PlateShape::Stadium => WidgetShape::Core(Shape::Stadium),
+        PlateShape::Skew => WidgetShape::Core(Shape::Skew { degrees: look.plate_skew(), radius }),
+        PlateShape::Deckle => WidgetShape::Core(Shape::Deckle { depth: look.plate_depth() / 4.0, seed: DECKLE_SEED }),
+    }
+}
+
+/// The M3E library cookie for the configured lobe count.
+fn cookie_shape(look: &Look) -> gpui_m3::ShapeName {
+    match lobes(look.plate_lobes) {
+        0..=5 => gpui_m3::ShapeName::Cookie4,
+        6..=8 => gpui_m3::ShapeName::Cookie6,
+        9..=11 => gpui_m3::ShapeName::Cookie9,
+        _ => gpui_m3::ShapeName::Cookie12,
     }
 }
 
@@ -198,12 +209,12 @@ pub fn frame(mut comp: Composition, look: &Look, k: f32, align: f32, m: &mut dyn
 
 /// `shape` for a box `inset` px smaller on every side (keeps an outline's
 /// rounded corners concentric with the plate's).
-fn shrink(shape: Shape, inset: f32) -> Shape {
+fn shrink(shape: WidgetShape, inset: f32) -> WidgetShape {
     match shape {
-        Shape::Rect { radius } => Shape::Rect { radius: (radius - inset).max(0.0) },
-        Shape::Polygon { sides, radius } => Shape::Polygon { sides, radius: (radius - inset).max(0.0) },
-        Shape::Skew { degrees, radius } => Shape::Skew { degrees, radius: (radius - inset).max(0.0) },
-        Shape::Chamfer { cut } => Shape::Chamfer { cut: (cut - inset).max(0.0) },
+        WidgetShape::Core(Shape::Rect { radius }) => WidgetShape::Core(Shape::Rect { radius: (radius - inset).max(0.0) }),
+        WidgetShape::Core(Shape::Polygon { sides, radius }) => WidgetShape::Core(Shape::Polygon { sides, radius: (radius - inset).max(0.0) }),
+        WidgetShape::Core(Shape::Skew { degrees, radius }) => WidgetShape::Core(Shape::Skew { degrees, radius: (radius - inset).max(0.0) }),
+        WidgetShape::Core(Shape::Chamfer { cut }) => WidgetShape::Core(Shape::Chamfer { cut: (cut - inset).max(0.0) }),
         s => s,
     }
 }
@@ -316,6 +327,15 @@ mod tests {
     }
 
     #[test]
+    fn cookie_and_flower_shapes_come_from_the_m3e_library() {
+        for (count, expected) in [(4, gpui_m3::ShapeName::Cookie4), (6, gpui_m3::ShapeName::Cookie6), (9, gpui_m3::ShapeName::Cookie9), (12, gpui_m3::ShapeName::Cookie12)] {
+            let look = Look { plate_lobes: count, ..Look::default() };
+            assert_eq!(shape_of(PlateShape::Cookie, &look, 1.0), WidgetShape::M3e(expected), "{count} lobes");
+        }
+        assert_eq!(shape_of(PlateShape::Flower, &Look::default(), 1.0), WidgetShape::M3e(gpui_m3::ShapeName::Flower));
+    }
+
+    #[test]
     fn defaults_add_nothing() {
         let c = frame(content(), &Look::default(), 1.0, 0.0, &mut Fixed);
         assert_eq!(c, content());
@@ -328,7 +348,7 @@ mod tests {
         let MarkKind::Plate { w, h, shape, .. } = &c.marks[0].kind else { panic!("{:?}", c.marks[0]) };
         let pad = look.plate_padding();
         assert_eq!((*w, *h), (200.0 + 2.0 * pad, 80.0 + 2.0 * pad));
-        assert_eq!(*shape, Shape::Rect { radius: look.plate_radius() });
+        assert_eq!(*shape, WidgetShape::Core(Shape::Rect { radius: look.plate_radius() }));
     }
 
     #[test]
@@ -351,7 +371,7 @@ mod tests {
             let look = Look { plate: Plate::Solid, plate_shape: PlateShape::Stadium, plate_padding: padding, ..Look::default() };
             let c = frame(content(), &look, 1.0, 0.0, &mut Fixed);
             let MarkKind::Plate { x, y, w, h, shape, .. } = c.marks[0].kind.clone() else { panic!() };
-            assert_eq!(shape, Shape::Stadium);
+            assert_eq!(shape, WidgetShape::Core(Shape::Stadium));
             assert!(w > h, "a wide content makes a wide stadium: {w} × {h}");
             // Every content corner is inside the stadium (the caps are
             // semicircles of half the plate's height at its ends).
