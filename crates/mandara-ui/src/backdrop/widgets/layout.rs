@@ -1074,9 +1074,6 @@ pub struct WeatherStrings {
     /// Phase of the decorative travelling waves, radians (0 under reduced
     /// motion or in still previews).
     pub wave_phase: f32,
-    /// Ambient animation clock in seconds, `None` while still (motion off,
-    /// reduced motion or still previews).
-    pub motion: Option<f32>,
 }
 
 mod weather {

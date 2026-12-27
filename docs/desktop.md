@@ -164,7 +164,7 @@ grids. Each scales with its size setting and fits long text. In Studio, the
 Content face of each weather style lists only the switches that style paints:
 place name, condition, details, high and low, precipitation, next calendar
 event, updated time, forecast days and Animate where the layout animates: the
-Vertical Forecast Tower's wave and the sunrise and sunset flower fans. A world clock lists your cities with their times, a countdown built
+Vertical Forecast Tower's wave. A world clock lists your cities with their times, a countdown built
 from tiles (minutes left today, days to the weekend, the month, the year, or
 your date, with every countdown tile painted in a Material 3 Expressive shape
 library shape), a painted month calendar or week strip with your events, the
@@ -194,12 +194,12 @@ Typography's roundness setting on Google Sans Flex.
 
 Clocks and calendars redraw once a minute. Only a seconds hand, the stacked
 digits' small seconds or a running focus timer animates each second, and only
-while the desktop is in sight. The Vertical Forecast Tower's wave, the sunrise
-and sunset cookie fans and the Focus Session's wavy progress repaint their
-live plane at Material's 30 fps while visible; the waves travel one wavelength
-per second with the same geometry as `gpui-m3`'s wavy indicator, and the Focus
-Session wave travels even while the timer is paused. Turning a card's Animate
-switch off or reducing motion holds them still. Other weather cards are
+while the desktop is in sight. The Vertical Forecast Tower's wave and the Focus Session's wavy progress
+repaint their live plane at Material's 30 fps while visible; the waves travel
+one wavelength per second with the same geometry as `gpui-m3`'s wavy
+indicator, and the Focus Session wave travels even while the timer is paused.
+Turning a card's Animate switch off or reducing motion holds them still. Other
+weather cards, including the layered sunrise and sunset cookie fans, are
 static. Hover, press and click ripples repaint only the button's live area.
 GitHub contributions go online only once you switch that on.
 

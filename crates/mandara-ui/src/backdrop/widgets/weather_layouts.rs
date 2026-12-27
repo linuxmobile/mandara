@@ -459,9 +459,9 @@ fn material_sun_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Mea
             label_a(&mut out, m, title, style(role, px(14.0), face::MEDIUM), px(14.0), px(22.0), w - px(28.0), deep(), 0.5, s.rtl, 0.85);
         }
         label(&mut out, m, time, style(role, px(30.0), face::BOLD), px(14.0), px(44.0), w - px(28.0), deep(), 0.5, s.rtl);
-        sun_fan(&mut out, w / 2.0, h, px(184.0), px(100.0), &clip, s.motion);
+        sun_fan(&mut out, w / 2.0, h, px(184.0), px(100.0), &clip);
     } else {
-        fan_down(&mut out, w / 2.0, 0.0, px(184.0), px(100.0), &clip, s.motion);
+        fan_down(&mut out, w / 2.0, 0.0, px(184.0), px(100.0), &clip);
         if s.detailed {
             label_a(&mut out, m, title, style(role, px(14.0), face::MEDIUM), px(14.0), px(136.0), w - px(28.0), deep(), 0.5, s.rtl, 0.85);
         }
@@ -518,42 +518,27 @@ fn clip_polygon(subject: &[(f32, f32)], clip: &[(f32, f32)]) -> Vec<(f32, f32)> 
 /// Layered M3E Cookie12 fan centred on a card edge, clipped to the card.
 /// Every layer shares one breathing scale so the concentric smooth-lobed
 /// cookies stay aligned, and the square box keeps the cookie round.
-fn flower_fan(out: &mut Vec<Mark>, cx: f32, edge: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)], anim: Option<f32>) {
+fn flower_fan(out: &mut Vec<Mark>, cx: f32, edge: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)]) {
     let radius = (max_w / 2.0).min(max_h);
-    if anim.is_some() {
-        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        for &(x, y) in clip {
-            x0 = x0.min(x);
-            y0 = y0.min(y);
-            x1 = x1.max(x);
-            y1 = y1.max(y);
-        }
-        if x1 > x0 && y1 > y0 {
-            out.push(Mark::new(MarkKind::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0).live());
-        }
-    }
-    let t = anim.unwrap_or(0.0);
-    let breathe = 1.0 + if anim.is_some() { 0.025 * (t * TAU / 4.0).sin() } else { 0.0 };
     let layers = [(1.0_f32, 0.55_f32, soft()), (0.80, 1.0, soft()), (0.58, 1.0, panel())];
     for (scale, alpha, ink) in layers {
-        let r = radius * scale * breathe;
+        let r = radius * scale;
         let pts: Vec<(f32, f32)> = m3e_outline(gpui_m3::ShapeName::Cookie12, cx - r, edge - r, r * 2.0, r * 2.0);
         let clipped = clip_polygon(&pts, clip);
         if clipped.len() >= 3 {
-            let mark = Mark::new(MarkKind::Poly { pts: clipped }, ink).flat().dim(alpha);
-            out.push(if anim.is_some() { mark.live() } else { mark });
+            out.push(Mark::new(MarkKind::Poly { pts: clipped }, ink).flat().dim(alpha));
         }
     }
 }
 
 /// Layered M3E Cookie12 fan rising from the foot of a sun card.
-fn sun_fan(out: &mut Vec<Mark>, cx: f32, base: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)], anim: Option<f32>) {
-    flower_fan(out, cx, base, max_w, max_h, clip, anim);
+fn sun_fan(out: &mut Vec<Mark>, cx: f32, base: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)]) {
+    flower_fan(out, cx, base, max_w, max_h, clip);
 }
 
 /// Layered M3E Cookie12 fan hanging from the top of a sun card.
-fn fan_down(out: &mut Vec<Mark>, cx: f32, top: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)], anim: Option<f32>) {
-    flower_fan(out, cx, top, max_w, max_h, clip, anim);
+fn fan_down(out: &mut Vec<Mark>, cx: f32, top: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)]) {
+    flower_fan(out, cx, top, max_w, max_h, clip);
 }
 
 fn material_weather_bar(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure) -> Vec<Mark> {
@@ -586,12 +571,12 @@ fn material_sunrise_sunset(role: FontRole, s: &WeatherStrings, k: f32, m: &mut d
     }
     label(&mut out, m, &s.sunrise, style(role, px(24.0), face::BOLD), px(20.0), px(40.0), px(132.0), deep(), 0.0, s.rtl);
     let clip = Shape::Rect { radius: px(28.0) }.outline(w, h);
-    fan_down(&mut out, w - px(52.0), 0.0, px(96.0), px(62.0), &clip, s.motion);
+    fan_down(&mut out, w - px(52.0), 0.0, px(96.0), px(62.0), &clip);
     if s.detailed {
         label(&mut out, m, &s.label_sunset, style(role, px(12.0), face::MEDIUM), px(20.0), px(134.0), px(132.0), deep(), 0.0, s.rtl);
     }
     label(&mut out, m, &s.sunset, style(role, px(24.0), face::BOLD), px(20.0), px(152.0), px(132.0), deep(), 0.0, s.rtl);
-    sun_fan(&mut out, w - px(52.0), px(208.0), px(96.0), px(62.0), &clip, s.motion);
+    sun_fan(&mut out, w - px(52.0), px(208.0), px(96.0), px(62.0), &clip);
     out
 }
 

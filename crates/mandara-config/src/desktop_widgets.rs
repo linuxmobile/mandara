@@ -507,7 +507,7 @@ pub struct WeatherWidget {
     pub events: bool,
     /// The last-updated line (Weather Card 3).
     pub updated: bool,
-    /// Animate the Vertical Forecast Tower wave or the sunrise/sunset flowers.
+    /// Animate the Vertical Forecast Tower wave.
     pub animate: bool,
     pub look: Look,
     pub locale: TextOptions,
@@ -569,10 +569,9 @@ pub enum WeatherLayout {
 }
 
 impl WeatherLayout {
-    /// Whether this layout has an animation (the tower's wave or the
-    /// sunrise/sunset flower fans).
+    /// Whether this layout has an animation (the tower's wave).
     pub fn animates(self) -> bool {
-        matches!(self, WeatherLayout::VerticalForecastTower | WeatherLayout::MaterialSunrise | WeatherLayout::MaterialSunset | WeatherLayout::MaterialSunriseSunset)
+        self == WeatherLayout::VerticalForecastTower
     }
 
     pub const ALL: [WeatherLayout; 44] = [

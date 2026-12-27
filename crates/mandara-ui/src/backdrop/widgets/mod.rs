@@ -766,8 +766,7 @@ pub(crate) fn wave_frame(now_ms: i64) -> i64 {
 }
 
 /// Whether `w` has continuous motion while it is visible: the Vertical
-/// Forecast Tower's wave, the sunrise/sunset flowers, and the Focus Session
-/// wave (running or paused).
+/// Forecast Tower's wave and the Focus Session wave (running or paused).
 pub(crate) fn widget_animation(w: &DesktopWidget, scene: &WidgetScene) -> bool {
     if scene.reduce_motion {
         return false;
@@ -2100,7 +2099,7 @@ mod tests {
     }
 
     #[test]
-    fn only_wave_and_flower_weather_layouts_animate_and_animate_switch_stops_them() {
+    fn only_the_wave_weather_layout_animates_and_animate_switch_stops_it() {
         use chrono::TimeZone as _;
         use mandara_config::desktop_widgets::{WeatherLayout, WeatherWidget};
         let fonts = FontNames::default();
