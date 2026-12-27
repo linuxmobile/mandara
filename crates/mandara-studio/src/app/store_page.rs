@@ -2025,9 +2025,8 @@ mod tests {
     }
 
     #[test]
-    fn featured_plugins_have_dux_icons() {
+    fn featured_plugins_have_store_categories() {
         for id in FEATURED {
-            assert!(mandara_ui::plugin_art::has_art(id), "{id}");
             assert!(PLUGIN_CATEGORIES.iter().any(|(_, ids)| ids.contains(id)), "{id}");
         }
     }

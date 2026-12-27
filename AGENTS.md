@@ -131,7 +131,7 @@ notifications, OSDs, wallpaper engine, lock screen, login manager and more.
 - `xtask`: `cargo xtask` tooling. `tools/mandara-delta`: delta updates.
   `plugins/examples`: example WebAssembly plugin.
 - `docs`: user guides, `screenshots/`, architecture and performance notes.
-- `assets`: brand marks, plugin artwork, `catalog.json`, `README.md`.
+- `assets`: brand marks (banner, app icon, symbolic emblem) and bundled launcher icons. Built-in plugin tiles are native glyphs, not image files.
 - `packaging`: desktop entry, PAM file, Arch and AUR recipes.
 
 ## Build and verify
@@ -160,7 +160,6 @@ the plugin guard and PAM conversation use `catch_unwind`, so never switch to
 `cargo xtask` holds all project tooling:
 
 - `cargo xtask sandbox up|shot|msg|studio|down`: private headless demo desktop.
-- `cargo xtask art [--check]`: regenerate or validate embedded plugin Dux icons.
 - `cargo xtask resource-check target/release/mandara`: idle resource budget.
 - `cargo xtask timings [--top N] [--json]`: rank the newest build timings.
 - `cargo xtask bump --dry-run`: show what a release would bump. Do not edit
@@ -177,7 +176,7 @@ Tests that guard the rules:
 - Startup budget: `crates/mandara-ui/tests/startup_budget.rs`.
 - Plugin guide: `mandara-plugins` authoring tests check PLUGINS.md budgets and
   exports.
-- Artwork and counts: `cargo test -p xtask`.
+- Public counts: `cargo test -p xtask`.
 - Compositor configs: emitter tests run each installed compositor's checker
   (River runs headless). Checker output formats use fixtures in
   `crates/mandara-config/tests/fixtures/doctor/`.
@@ -288,11 +287,9 @@ Mandara is design-first; never ship an unstyled toolkit look.
 - **Built-in plugin.** Module in `crates/mandara-ui/src/plugins/` with
   `pub const ID` and `register`; call it from `register_builtin` in
   `plugins/mod.rs`; register must stay cheap (startup budget). Add a store
-  category (`PLUGIN_CATEGORIES` in
-  `crates/mandara-studio/src/app/store_page.rs`), artwork in
-  `assets/plugins/<id>/` plus `assets/catalog.json` and `assets/README.md`,
-  then run `cargo xtask art` and `cargo test -p xtask`. Add settings,
-  commands, translations, and update `docs/plugins.md`.
+  category and a Material glyph in `crates/mandara-studio/src/app/store_page.rs`
+  (`PLUGIN_CATEGORIES`, `plugin_icon`), then run `cargo test -p xtask`. Add
+  settings, commands, translations, and update `docs/plugins.md`.
 - **Studio setting.** Add an entry to the declarative registry
   (`crates/mandara-studio/src/registry.rs`, `registry/*.rs`) with section,
   group, JSON pointer, label, help and control. One engine reads and writes

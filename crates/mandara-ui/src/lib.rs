@@ -60,7 +60,7 @@ pub mod overlays;
 pub mod overview_typing;
 pub mod polkit;
 pub mod powerctl;
-pub mod plugin_art;
+pub mod brand_icon;
 pub mod plugins;
 pub mod scrollbar;
 pub mod shell;

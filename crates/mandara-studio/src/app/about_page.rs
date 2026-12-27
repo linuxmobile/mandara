@@ -140,7 +140,7 @@ impl StudioView {
                     .flex_wrap()
                     .items_center()
                     .gap(px(SPACE_24_PX))
-                    .child(gpui::img(gpui::ImageSource::from(mandara_ui::plugin_art::brand_icon())).size(px(brand)).flex_none())
+                    .child(gpui::img(gpui::ImageSource::from(mandara_ui::brand_icon::brand_icon())).size(px(brand)).flex_none())
                     .child(
                         div()
                             .flex_1()

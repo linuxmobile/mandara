@@ -821,22 +821,6 @@ impl StudioView {
         cx.notify();
     }
 
-    /// Frees the Dux icon art the modal was keeping, once it is gone:
-    /// leaving a page frees that page's own, so plugin art goes unless the
-    /// page underneath draws it too. Deferred past this window update, so
-    /// it leaves Studio's atlas as well; then the freed pages go back to
-    /// the system, off the UI thread.
-    fn release_modal_art(&self, cx: &mut Context<Self>) {
-        let art = !super::shows_plugin_art(self.section);
-        if !art {
-            return;
-        }
-        cx.defer(move |cx| {
-            mandara_ui::plugin_art::release(cx);
-            mandara_services::memory::request_trim();
-        });
-    }
-
     /// The modal layer (scrim + card), while one is open or animating out.
     pub(super) fn plugin_modal_layer(&mut self, cfg: &ShellConfig, p: &MandaraPalette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.modal.scale = window.scale_factor();
@@ -853,7 +837,6 @@ impl StudioView {
         let a = self.modal.appear.value();
         if !self.modal.open && a <= f32::EPSILON {
             self.modal.target = None;
-            self.release_modal_art(cx);
             return None;
         }
         let generation = cx.global::<PluginRegistry>().generation;
@@ -865,7 +848,6 @@ impl StudioView {
                     // Removed while it was up (or closing): gone all the same.
                     self.modal.target = None;
                     self.modal.manifest = None;
-                    self.release_modal_art(cx);
                     return None;
                 };
                 let m = std::rc::Rc::new(m);

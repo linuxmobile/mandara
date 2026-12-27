@@ -118,8 +118,9 @@ my-plugin/
 └── icon.png
 ```
 
-See [`assets/README.md`](assets/README.md) for the grid, palette and style the
-built-in Dux icon tiles use; matching it makes a plugin feel native.
+Built-in plugin tiles are drawn natively from the palette and their Material
+glyph, so no bitmap artwork is needed. A third-party package can still ship its
+own optional `icon.png` tile for Studio's store cards.
 
 ### `plugin.toml`
 

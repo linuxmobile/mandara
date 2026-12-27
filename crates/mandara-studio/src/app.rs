@@ -126,12 +126,6 @@ use crate::registry::{self, Control, PLACEMENTS, Section, Setting};
 use crate::text_field::TextField;
 use crate::tokens::*;
 
-/// Pages that draw built-in plugins' artwork (tiles, the bar designer's
-/// pool); leaving the last of them releases it.
-fn shows_plugin_art(section: Section) -> bool {
-    matches!(section, Section::Plugins | Section::Bars | Section::Themes)
-}
-
 /// Drags the window: the compositor's own grab where the standard
 /// `xdg_toplevel.move` is ignored (MangoWM), the standard request otherwise.
 /// Not for a touchscreen tap: GPUI delivers its press only once the finger
@@ -374,8 +368,6 @@ impl StudioView {
             // The recorder's device and display lists are read afresh.
             self.recorder_row.new_visit();
             let leaving = self.section;
-            let modal = self.modal.showing();
-            let art = shows_plugin_art(leaving) && !shows_plugin_art(section) && !modal;
             // Deferred past this window update, so the pictures leave
             // Studio's own atlas too (an updating window is out of reach).
             cx.defer(move |cx| {
@@ -390,13 +382,10 @@ impl StudioView {
                         wallgen_page::release(cx);
                         wallpaper_page::release(cx);
                     }
-                    Section::About => mandara_ui::plugin_art::release_brand(cx),
+                    Section::About => mandara_ui::brand_icon::release_brand(cx),
                     Section::Desktop => desktop_page::release(cx),
                     Section::Compositor => compositor_page::release(cx),
                     _ => {}
-                }
-                if art {
-                    mandara_ui::plugin_art::release(cx);
                 }
                 // Freed pages go back to the system, off the UI thread.
                 mandara_services::memory::request_trim();

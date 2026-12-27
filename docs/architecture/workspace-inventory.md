@@ -72,7 +72,7 @@ predicts incremental rebuild cost.
 | `mandara-webp`       |        782 |     1 |       1 | lib                                     | Lossless VP8L encoder, no dependencies                                                                          |
 | `mandara-i18n`       |      1,945 |     6 |      17 | lib + 1 test                            | Twenty-one language catalogs and language packs                                                                 |
 | `mandara-version`    |      1,223 |     4 |      16 | lib                                     | Version identity, git revision, content hashes                                                                  |
-| `xtask`              |     10,060 |    32 |     173 | bin `xtask`                             | Versioning, fingerprinted builds, packaging, artwork, sandbox, resource checks                                  |
+| `xtask`              |     10,060 |    32 |     173 | bin `xtask`                             | Versioning, fingerprinted builds, packaging, sandbox, resource checks                                  |
 
 Two numbers stand out and drive later phases:
 
@@ -139,10 +139,10 @@ The process view of the same list, with lifetimes and supervision, is
 - **Aliases** (`.cargo/config.toml`): `cargo dist`, `cargo native`,
   `cargo profiling`, `cargo fast`, `cargo xtask`.
 - **xtask**: `status`, `bump`, `verify`, `build`, `plugins`, `langpacks`,
-  `art`, `resource-check`, `mosaic`, `prune`, `sandbox {up,shot,msg,studio,down}`.
+  `resource-check`, `mosaic`, `prune`, `sandbox {up,shot,msg,studio,down}`.
 - **Guard tests** that fail the suite: `no_hardcoded.rs` +
   `literal_allowlist.tsv` (ratchet on magic numbers), `startup_budget.rs`,
-  `mandara-i18n` coverage, `xtask` artwork, compositor emitter checkers.
+  `mandara-i18n` coverage, `xtask` public counts, compositor emitter checkers.
 
 ### Packaging surfaces a change can break
 
