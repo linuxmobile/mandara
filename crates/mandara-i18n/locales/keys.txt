@@ -622,6 +622,7 @@ Analog
 Analog clock
 Anchor
 Animate opening applications
+Animate wave
 Animated current conditions, hourly and 5-day forecast
 Animated loaders from the most popular Plymouth collection
 Animated sky
@@ -1484,18 +1485,22 @@ Clicking a popup runs its default action
 Clicks between bar items reach the window below
 Client id
 Clipboard
+Clipboard Widget
 Clipboard history
 Clipboard history (images)
 Clipboard history sorted by kind, with collections
 Clipboard history, newest first, with each entry's kind and collections
 Clipboard in plain searches
+Clipboard isn't available
 Clipboard only
 Clipboard prefix
+Clipboard, focus timer, colour code and paste cards for the desktop
 Clock
 Clock color
 Clock formats, calendars, location and weather
 Clock size
 Clock style
+Clock time
 Clocks & time
 Clocks, weather and more on the wallpaper. Each kind comes from a plugin; nothing runs until you add one.
 Clocks, weather and more, right on your wallpaper
@@ -1526,6 +1531,7 @@ Collapse all
 Collecting 10-second averages…
 Collection name
 Color
+Color Code
 Color name
 Color picker
 Color picker preview
@@ -1542,6 +1548,7 @@ Colors from your wallpaper
 Colors, wallpaper, type and motion
 Colour
 Colour must be a tone (primary, secondary, tertiary, success, warning, urgent) or hue:<0-359>
+Colours follow the active theme. Font and roundness follow Typography.
 Colours from your wallpaper, a big stacked clock and a tonal card with a scalloped avatar, chips and tonal buttons
 Colours of the art drawn for each station
 Colours, light and dark, shapes and app themes
@@ -1597,6 +1604,7 @@ Compositor shortcuts: Keyboard shortcuts → Compositor
 Compositor window animations
 Computed shortcuts must be edited in their source configuration.
 Concave curve where the edge frame or the notch meets the screen, panels and the sidebar
+Condition
 Conditional access; the native rule decides at app startup.
 Conditions Bento
 Config
@@ -1700,6 +1708,8 @@ Copy (right-click pastes)
 Copy a history entry back (by id), optionally pasting it
 Copy a topic's notes (or all) into a folder as .md files
 Copy as
+Copy button
+Copy buttons
 Copy dropped picture files
 Copy everything
 Copy from desktop
@@ -1952,6 +1962,7 @@ Days
 Days an article stays after it has left its feed; saved articles stay until you remove them
 Days must be a whole number
 Days of screen time kept
+Days shown
 Days since
 Days the calendar sets apart; automatic picks Friday and Saturday for a Saturday-first week
 Days until
@@ -2048,6 +2059,7 @@ Desktop follows
 Desktop ids listed first, in this order (Ctrl+P in the launcher pins too)
 Desktop ids never listed
 Desktop info
+Desktop productivity
 Desktop toolkits
 Desktop weather
 Desktop widgets
@@ -2535,6 +2547,7 @@ Extracting…
 Extreme
 Eye breaks
 Eye breaks are off
+Eyedropper button
 Facets
 Factory reset
 Fade
@@ -2617,6 +2630,7 @@ Filesystem maintenance
 Fill
 Fill color
 Fill mode
+Fill shows
 Fill style
 Fill the screen
 Filled
@@ -2734,6 +2748,7 @@ Flush with the screen edge, or floating clear of the edges and the bar (sidebar 
 Focus
 Focus / cycle windows
 Focus / unfocus
+Focus Session
 Focus a window (by id from `window list`)
 Focus and close windows
 Focus and cycle its windows, or minimize and restore
@@ -3087,6 +3102,7 @@ H {high}  L {low}
 H.264 plays everywhere; HEVC and AV1 are smaller at the same quality
 HISTORY
 HLS streams aren't supported yet
+HSL
 HTTP {code}
 Hairline
 Hairline and micro pill only
@@ -3127,6 +3143,7 @@ Height on the screen
 Height when attached
 Helper
 Hero clocks on the desktop: an analog dial and stacked digits
+Hex
 Hexagon
 Hibernate
 Hidden
@@ -3160,6 +3177,7 @@ Hide while typing
 Hides the cursor while you use a touchscreen (Hyprland)
 High
 High / low in the bar
+High and low
 High contrast
 Higher is sharper and larger
 Higher is snappier
@@ -3896,6 +3914,7 @@ Lines of code, CSS and Markdown shown in a row (0 = one line)
 Lines of lyrics shown around the one being sung
 Link
 Link copied
+Link row
 Link up · nothing moving this second
 Links
 Links it into ~/.config/Kvantum and runs kvantummanager --set Mandara
@@ -4309,6 +4328,7 @@ Media keys and controls
 Media players
 Media remote control
 Medium
+Meeting notes, Friday 3 PM
 Meeting planner
 Memory
 Memory profile
@@ -4356,6 +4376,7 @@ Minimized shelves go to
 Minimized windows
 Minimizing
 Minimum brightness
+Minutes
 Minutes before events without their own alarm
 Minutes left
 Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four
@@ -4626,6 +4647,7 @@ News headlines
 News unavailable
 Next
 Next boot
+Next calendar event
 Next edge
 Next favourite station
 Next hours
@@ -4723,6 +4745,7 @@ No clipboard collection {id}
 No clipboard collection {name}
 No clipboard entry {id}
 No closed shelf to restore
+No color picked
 No colors yet
 No comments yet
 No compositor configuration was found at {path}.
@@ -5087,6 +5110,7 @@ Number-key hints
 Numbers
 OFF AIR
 OK
+OKLCH
 OP
 OS
 OSD
@@ -5459,6 +5483,7 @@ Password saved in your keyring
 Password symbols
 Passwords don't match
 Passwords match
+Paste
 Paste (right-click copies)
 Paste a password without line breaks
 Paste after copying
@@ -5528,6 +5553,7 @@ PgUp
 Pharos
 Pharos Beam
 Pharos Night
+Phase label
 Phase offset between neighbouring cells; spread of the ripple
 Phone
 Phone Connect
@@ -5728,6 +5754,7 @@ Power saver at low battery
 Powers off
 Preamp
 Prebuilt releases require Linux on an x86_64 or aarch64 CPU, or FreeBSD on x86_64.
+Precipitation
 Precipitation chance
 Precision
 Preferred apps
@@ -5817,6 +5844,7 @@ Program file
 Program, e.g. ghostty
 Programming
 Progress bars
+Progress line
 Progress reported by an app's notifications, on its icon
 Project
 Projects
@@ -5885,6 +5913,7 @@ RAM
 RAM load
 RECENT
 RECONNECTING · {n}
+RGB
 RSS, Atom or JSON feed address
 RTL
 Radio
@@ -6353,8 +6382,10 @@ Rotation
 Round
 Round at rest; the corners square off while you press and spring back
 Round buttons, tonal tiles and a scalloped rail inside a frame round the screen
+Round count
 Round flat app icons with long shadows; no longer maintained
 Round flat app icons with soft colors; no longer maintained
+Round {round} of {total}
 Rounded
 Rounded app icons that blend a Big Sur look with Adwaita
 Rounded numerals
@@ -6480,6 +6511,7 @@ Saved articles
 Saved articles of one feed or every feed, newest first, with their read and saved flags
 Saved as {name}
 Saved colors: {n}
+Saved count
 Saved display profiles and which one matches the connected monitors
 Saved files; the clipboard always gets PNG
 Saved in your desktop keyring for this server, separate from Mandara's configuration.
@@ -7512,6 +7544,7 @@ Text is sent once you stop typing for this long; Enter pastes the translation in
 Text recognition
 Text recognition failed: {error}
 Text recognition models aren't installed yet ({models}) — download them in Studio → Maintenance
+Text row
 Text scale
 Text shown inside the empty password field (empty uses the default prompt)
 Text size
@@ -7757,6 +7790,7 @@ The filesystem tool returned too much data.
 The fill, a small gap, an upright handle, then the rest of the track ending in a dot
 The first matching rule decides. Patterns are case-insensitive regular expressions; plain words match anywhere. Also from the command line: `mandara msg notifications rules add silent Spotify`.
 The floating panels with their output, position and size, and every remembered position
+The focus timer as a vertical progress capsule
 The focused wallpaper's name under the picker
 The focused window
 The full article is on its website.
@@ -7784,6 +7818,7 @@ The island keeps its groups together
 The job ended without a result
 The keyring is locked
 The laptop panel and external monitors move together
+The last color you picked, with copy and eyedropper buttons
 The last log lines of a container
 The last one played
 The latest releases in plain words. Run mandara changelog to see every release in a terminal.
@@ -8224,6 +8259,7 @@ Tiling layout
 Tilt
 Time between forecast updates
 Time between wallpapers, in minutes
+Time display
 Time for a break
 Time for a longer break
 Time for an eye break
@@ -8629,6 +8665,7 @@ Update state
 Update template
 Update the system in Mandara, with progress and Mandara's password dialog (system, AUR, Flatpak; Cargo is a separate job)
 Updated 1 package
+Updated time
 Updated to {version} with a binary patch: {sizes}
 Updated to {version} with the full download: {sizes}
 Updated {count} packages
@@ -9180,6 +9217,7 @@ Your feeds
 Your ffmpeg can't read this clip's video: some systems' ffmpeg leaves out H.264 and HEVC. Install the full ffmpeg (on Fedora, RPM Fusion's: sudo dnf swap ffmpeg-free ffmpeg --allowerasing), or convert the clip elsewhere: ffmpeg -i clip.mp4 -c:v libsvtav1 -crf 34 -an clip.webm
 Your ffmpeg has no AV1 encoder: install one with SVT-AV1 or libaom, or convert the clip yourself: ffmpeg -i clip.mp4 -c:v libsvtav1 -crf 34 -an clip.webm
 Your first favourite
+Your focus timer with a wavy progress line and round count
 Your graphics card can't encode this with GPU Screen Recorder
 Your graphics card doesn't report this
 Your home favourites, sensors and scenes
@@ -9198,6 +9236,7 @@ Your kernel command line has no splash option, so the splash won't show until yo
 Your keyring may ask you to unlock it
 Your keys
 Your latest changes are not saved yet ({error}).
+Your latest clipboard text and link, ready to paste
 Your local repositories at a glance: branch, uncommitted changes, unpushed commits
 Your location
 Your logo or picture at boot
@@ -9216,6 +9255,7 @@ Your package manager couldn't fit this package with what is already installed.
 Your pinned and running apps in the bar
 Your plugin provides these
 Your presets
+Your recent clipboard items, with copy buttons
 Your session starts these (systemd's xdg-autostart).
 Your session's units
 Your settings couldn't be saved
@@ -9946,6 +9986,7 @@ zero
 {count} running
 {count} running · {checked}
 {count} s
+{count} saved
 {count} selected
 {count} sessions
 {count} shortcuts

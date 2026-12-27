@@ -33,7 +33,7 @@ impl WidgetKind {
             // plate drawn around the whole widget only duplicates them.
             Self::Countdown(_) | Self::Stats(_) => true,
             // Cards that paint their whole surface themselves.
-            Self::WorldClock(_) | Self::Tasks(_) => true,
+            Self::WorldClock(_) | Self::Tasks(_) | Self::Productivity(_) => true,
             // The hero weather paints its own two-pane card.
             Self::Weather(_) => true,
             Self::Date(d) => d.layout == DateLayout::Week,
@@ -57,7 +57,7 @@ impl TextControls for WidgetKind {
         // and label (their painter takes no align either), and all of
         // them paint their own face, so no header alignment can reach
         // any of them: always the honest locked control.
-        if matches!(self, Self::Weather(_)) || matches!(self, Self::Date(d) if d.layout == DateLayout::Week) || matches!(self, Self::Tasks(_)) || matches!(self, Self::Stats(_)) {
+        if matches!(self, Self::Weather(_)) || matches!(self, Self::Date(d) if d.layout == DateLayout::Week) || matches!(self, Self::Tasks(_)) || matches!(self, Self::Productivity(_)) || matches!(self, Self::Stats(_)) {
             return Alignment::Fixed;
         }
         let content = match self {
@@ -142,6 +142,7 @@ mod tests {
             WidgetKind::Weather(Default::default()),
             WidgetKind::Date(DateWidget { layout: DateLayout::Week, ..Default::default() }),
             WidgetKind::Tasks(TasksWidget::default()),
+            WidgetKind::Productivity(crate::desktop_widgets::ProductivityWidget::default()),
             WidgetKind::Stats(StatsWidget::default()),
         ] {
             assert!(kind.paints_own_face(), "{kind:?}");

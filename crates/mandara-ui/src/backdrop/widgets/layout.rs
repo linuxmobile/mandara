@@ -95,6 +95,8 @@ pub enum InkRole {
     Sun,
     /// The white cloud tone (always light, so clouds read on dark cards).
     Fluff,
+    /// Ink that reads over a colour of its own (`0xRRGGBB`).
+    OnRgb(u32),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -118,8 +120,10 @@ pub enum MarkKind {
     /// filled when `width` is 0, else an outline: a connected button
     /// group's segments, whose inner corners differ from their outer ones.
     RectCorners { x: f32, y: f32, w: f32, h: f32, corners: [f32; 4], width: f32 },
-    /// A horizontal sine line `waves` periods long.
-    Wave { x: f32, y: f32, w: f32, amp: f32, waves: f32, width: f32 },
+    /// A horizontal travelling sine line `waves` periods long, in the M3
+    /// Expressive wave geometry (`phase` in radians, one wavelength per
+    /// second).
+    Wave { x: f32, y: f32, w: f32, amp: f32, waves: f32, width: f32, phase: f32 },
     /// A bundled icon.
     Icon { name: &'static str, x: f32, y: f32, size: f32 },
     /// A sparkline of `values` (0..=1, oldest first) filling the box.
@@ -535,7 +539,7 @@ pub(crate) mod face {
 }
 
 pub(super) fn style(role: FontRole, size: f32, weight: u16) -> TextStyle {
-    TextStyle { role, size, weight, tracking: 0.0, roundness: 0.0 }
+    TextStyle { role, size, weight, tracking: 0.0, roundness: crate::fonts::text_roundness() }
 }
 
 pub(super) fn tracked(mut s: TextStyle, tracking: f32) -> TextStyle {
@@ -1012,6 +1016,11 @@ pub struct WeatherStrings {
     pub label_air: String,
     pub label_moon: String,
     pub label_aqi: String,
+    /// Secondary labels and readings (the widget's Details switch).
+    pub detailed: bool,
+    /// Phase of the decorative travelling waves, radians (0 under reduced
+    /// motion or in still previews).
+    pub wave_phase: f32,
 }
 
 mod weather {
@@ -2397,4 +2406,13 @@ pub(crate) mod tests {
         let comp = Composition::of(vec![outlined]);
         assert_eq!(comp.size, (101.5, 39.5), "the stroke counts in the size");
     }
+    #[test]
+    fn painted_text_styles_take_the_typography_roundness() {
+        let previous = crate::fonts::text_roundness();
+        crate::fonts::set_text_roundness(72.0);
+        let st = style(FontRole::Widgets, 16.0, face::MEDIUM);
+        crate::fonts::set_text_roundness(previous);
+        assert_eq!(st.roundness, 72.0, "style carries the global ROND axis");
+    }
+
 }

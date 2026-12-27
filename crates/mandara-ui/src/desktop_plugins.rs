@@ -18,7 +18,7 @@ use gpui::App;
 use mandara_config::ShellConfig;
 use mandara_config::desktop_widgets::{
     AnalogOptions, ClockFace, ClockWidget, CountdownMeasure, CountdownWidget, DateLayout, DateStyle, DesktopWidget, DialMarks, Effect, HandStyle, Plate, PlateShape, SecondsStyle, Look, MediaLayout, MediaWidget,
-    StatsMeasure, StatsWidget, ScreenTimeWidget, GithubWidget, TasksWidget, DateWidget, WeatherLayout, WeatherWidget, WidgetKind, WorldClockWidget, plugin_ids as ids,
+    StatsMeasure, StatsWidget, ScreenTimeWidget, GithubWidget, TasksWidget, DateWidget, WeatherLayout, WeatherWidget, ProductivityLayout, ProductivityWidget, WidgetKind, WorldClockWidget, plugin_ids as ids,
 };
 use mandara_i18n::tk;
 use mandara_plugins::{DesktopWidgetStyle, DesktopWidgetType, PluginInstance, PluginManifest, PluginRegistry};
@@ -66,6 +66,13 @@ pub fn label(w: &DesktopWidget) -> (&'static str, &'static str) {
         WidgetKind::ScreenTime(_) => (tk("Screen time"), "timer"),
         WidgetKind::Github(_) => (tk("GitHub contributions"), "grid"),
         WidgetKind::Tasks(_) => (tk("To-Do & Notes"), "list-check"),
+        WidgetKind::Productivity(p) => match p.layout {
+            ProductivityLayout::Clipboard => (tk("Clipboard Widget"), "clipboard"),
+            ProductivityLayout::FocusSession => (tk("Focus Session"), "timer"),
+            ProductivityLayout::ColorCode => (tk("Color Code"), "palette"),
+            ProductivityLayout::Paste => (tk("Paste"), "copy"),
+            ProductivityLayout::Pomodoro => (tk("Pomodoro"), "flame"),
+        },
         WidgetKind::Card(_) => (tk("Plugin widget"), "package"),
     }
 }
@@ -227,6 +234,18 @@ pub fn register(r: &mut PluginRegistry) {
     plugin(r, ids::COUNTDOWN, tk("Countdown"), tk("Minutes left today, days to the weekend, the month and the year — pick one tile, two, or all four"));
     r.desktop_widget(DesktopWidgetType::new(ids::COUNTDOWN, "days", tk("Countdown"), tk("Days until (or since) a date"), "timer", || one(WidgetKind::Countdown(countdown_tiles()))).in_menu());
 
+    plugin(r, ids::PRODUCTIVITY, tk("Desktop productivity"), tk("Clipboard, focus timer, colour code and paste cards for the desktop"));
+    let productivity: [(ProductivityLayout, &'static str, &'static str, &'static str); 5] = [
+        (ProductivityLayout::Clipboard, tk("Clipboard Widget"), tk("Your recent clipboard items, with copy buttons"), "clipboard"),
+        (ProductivityLayout::FocusSession, tk("Focus Session"), tk("Your focus timer with a wavy progress line and round count"), "timer"),
+        (ProductivityLayout::ColorCode, tk("Color Code"), tk("The last color you picked, with copy and eyedropper buttons"), "palette"),
+        (ProductivityLayout::Paste, tk("Paste"), tk("Your latest clipboard text and link, ready to paste"), "copy"),
+        (ProductivityLayout::Pomodoro, tk("Pomodoro"), tk("The focus timer as a vertical progress capsule"), "flame"),
+    ];
+    for (layout, name, description, icon) in productivity {
+        r.desktop_widget(DesktopWidgetType::new(ids::PRODUCTIVITY, layout.id(), name, description, icon, move || one(WidgetKind::Productivity(productivity_preset(layout)))).in_menu());
+    }
+
     // The to-do plugin's card (opt-in, like the plugin itself): its kind
     // is registered under the plugin that owns its data, so the gallery
     // tile and the widget appear only while that plugin is on. A cheap
@@ -267,14 +286,22 @@ pub fn clock_preset(face: ClockFace) -> ClockWidget {
 
 /// A new weather widget of `layout`, styled as the layout is meant to be
 /// seen.
+/// A new Productivity card of `layout`, painting its own tonal face.
+pub fn productivity_preset(layout: ProductivityLayout) -> ProductivityWidget {
+    ProductivityWidget { layout, look: Look { plate: Plate::None, ..Look::default() }, ..ProductivityWidget::default() }
+}
+
 pub fn weather_preset(layout: WeatherLayout) -> WeatherWidget {
     let mut w = WeatherWidget { layout, ..WeatherWidget::default() };
     // Every weather face paints its own tonal surface, so the generic
     // plate sits behind none of them.
     w.look.plate = Plate::None;
-    if layout == WeatherLayout::Hero {
-        w.days = 0;
-    }
+    w.days = match layout {
+        WeatherLayout::Hero => 0,
+        WeatherLayout::WeatherForecast7Days => 7,
+        WeatherLayout::DailyRangeStrip | WeatherLayout::ForecastTimeline => 5,
+        _ => 4,
+    };
     w
 }
 

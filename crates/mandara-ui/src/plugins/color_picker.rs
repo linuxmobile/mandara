@@ -271,7 +271,25 @@ fn picked(rgb: [u8; 3], cx: &mut App) -> String {
         crate::state::shell(cx).update(cx, |sh, cx| sh.set_panel(Some(ID.into()), cx));
     }
     views().notify(cx);
+    refresh_desktop(cx);
     cp::to_hex(rgb)
+}
+
+/// The newest picked colour (`#rrggbb` history first), if any; loads the
+/// history once when the Color Code desktop card first asks.
+pub(crate) fn latest_picked() -> Option<[u8; 3]> {
+    ensure_loaded();
+    state().borrow().colors.first().and_then(|c| c.rgb())
+}
+
+/// Opens the eyedropper from a desktop card's button.
+pub(crate) fn start_pick_from_widget(cx: &mut App) {
+    start_pick(None, cx);
+}
+
+/// Notifies the desktop cards that show the picked color.
+fn refresh_desktop(cx: &mut App) {
+    crate::backdrop::refresh(cx);
 }
 
 /// Sends the reply exactly once; dropping it unanswered reports a cancel.
@@ -946,6 +964,7 @@ pub fn register(r: &mut PluginRegistry) {
             };
             persist(colors);
             views().notify(cx);
+            refresh_desktop(cx);
             Ok(json!(cp::formats(rgb)))
         })
         .arg(ArgSpec::required("color", ArgKind::String, tk("hex color")))
@@ -963,6 +982,7 @@ pub fn register(r: &mut PluginRegistry) {
             }
             persist(Vec::new());
             views().notify(cx);
+            refresh_desktop(cx);
             Ok(json!("ok"))
         }),
     );

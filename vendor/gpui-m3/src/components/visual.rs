@@ -705,14 +705,15 @@ impl RenderOnce for WavyProgress {
 
                 // Active wave: advances one wavelength per second.
                 if end - start > 0.5 {
-                    let wavelength = 20. * k;
-                    let amplitude = (3.0 * k).min((end - start) / 6.);
-                    let phase = (t % 1.) * wavelength;
+                    let geometry = crate::wave::Geometry::at_height(f32::from(self.height));
+                    let wavelength = geometry.wavelength;
+                    let amplitude = geometry.amplitude.min((end - start) / 6.);
+                    let phase = crate::wave::phase(t);
                     let steps = ((end - start) / (1.5 * k)).ceil().max(2.) as usize;
                     let points: Vec<Point<Pixels>> = (0..=steps)
                         .map(|i| {
                             let x = start + (end - start) * i as f32 / steps as f32;
-                            let y = cy - amplitude * ((x + phase) / wavelength * TAU).sin();
+                            let y = crate::wave::y(x, cy, amplitude, wavelength, phase);
                             point(px(x0 + x), px(y))
                         })
                         .collect();

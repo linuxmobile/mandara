@@ -146,7 +146,7 @@ impl EditorTab {
 }
 
 enum PaintJob {
-    Layer { id: String, key: u64, widget: DesktopWidget, frame: (u32, u32), palette: MandaraPalette },
+    Layer { id: String, key: u64, widget: Box<DesktopWidget>, frame: (u32, u32), palette: MandaraPalette },
     Tile { tile: String, key: u64, widgets: Vec<DesktopWidget>, size: (u32, u32), palette: MandaraPalette },
 }
 
@@ -589,7 +589,7 @@ impl StudioView {
             }
             let mine = format!("layer:{}", w.id);
             if !s.inflight.contains(&mine) && !s.queue.iter().any(|j| job_dedupe(j) == mine) {
-                s.queue.push(PaintJob::Layer { id: w.id.clone(), key: k, widget: w.clone(), frame, palette: palette.clone() });
+                s.queue.push(PaintJob::Layer { id: w.id.clone(), key: k, widget: Box::new(w.clone()), frame, palette: palette.clone() });
             }
         }
         // Replaced pictures leave the GPU atlas at once.
@@ -1124,11 +1124,12 @@ impl StudioView {
             row(p, t("Displays"), displays(&id, &w.place.displays, cfg, p, cx)),
         ];
         let mut place = place;
-        if w.kind.look().is_some() {
+        let self_painted = matches!(w.kind, WidgetKind::Weather(_) | WidgetKind::Productivity(_));
+        if w.kind.look().is_some() && !self_painted {
             place.push(row(p, t("Rotation"), slider(&id, "rotation", w.place.rotation, (style::ROTATION_DEG.min, style::ROTATION_DEG.max), style::ROTATION_DEG.step, "°", Rc::new(|w, v| w.place.rotation = v), p)));
             place.push(row(p, t("Mirror left to right"), toggle(&id, "flip-x", w.place.flip_x, Rc::new(|w, v| w.place.flip_x = v), p, cx)));
             place.push(row(p, t("Mirror top to bottom"), toggle(&id, "flip-y", w.place.flip_y, Rc::new(|w, v| w.place.flip_y = v), p, cx)));
-        } else {
+        } else if !self_painted {
             place.push(hint(t("Interactive cards stay upright: they can't be turned or mirrored."), p));
         }
         let styles = self.style_row(w, p, cx);
@@ -1588,8 +1589,35 @@ impl StudioView {
                 rows.push(row(p, t("Total and streak"), toggle(&id, "ghsum", x.summary, github_set(|x, v| x.summary = v), p, cx)));
             }
             WidgetKind::Weather(ww) => {
-                rows.push(row(p, t("Place name"), toggle(&id, "wplace", ww.location, weather_set(|x, v| x.location = v), p, cx)));
-                rows.push(row(p, t("Details"), toggle(&id, "wdetails", ww.details, weather_set(|x, v| x.details = v), p, cx)));
+                let c = ww.layout.controls();
+                if c.place {
+                    rows.push(row(p, t("Place name"), toggle(&id, "wplace", ww.location, weather_set(|x, v| x.location = v), p, cx)));
+                }
+                if c.condition {
+                    rows.push(row(p, t("Condition"), toggle(&id, "wcondition", ww.condition, weather_set(|x, v| x.condition = v), p, cx)));
+                }
+                if c.details {
+                    rows.push(row(p, t("Details"), toggle(&id, "wdetails", ww.details, weather_set(|x, v| x.details = v), p, cx)));
+                }
+                if c.high_low {
+                    rows.push(row(p, t("High and low"), toggle(&id, "whighlow", ww.high_low, weather_set(|x, v| x.high_low = v), p, cx)));
+                }
+                if c.precipitation {
+                    rows.push(row(p, t("Precipitation"), toggle(&id, "wprecip", ww.precipitation, weather_set(|x, v| x.precipitation = v), p, cx)));
+                }
+                if c.events {
+                    rows.push(row(p, t("Next calendar event"), toggle(&id, "wevents", ww.events, weather_set(|x, v| x.events = v), p, cx)));
+                }
+                if c.updated {
+                    rows.push(row(p, t("Updated time"), toggle(&id, "wupdated", ww.updated, weather_set(|x, v| x.updated = v), p, cx)));
+                }
+                if let Some((lo, hi)) = c.days {
+                    rows.push(row(p, t("Days shown"), slider(&id, "wdays", ww.days().clamp(lo, hi) as f32, rng((lo, hi)), 1.0, "", weather_set(|x, v: f32| x.days = as_count(v)), p)));
+                }
+                if c.animate {
+                    rows.push(row(p, t("Animate wave"), toggle(&id, "wanimate", ww.animate, weather_set(|x, v| x.animate = v), p, cx)));
+                }
+                rows.push(hint(t("Colours follow the active theme. Font and roundness follow Typography."), p));
             }
             WidgetKind::Date(x) => {
                 rows.push(choice_row(t("Layout"), &id, "dlayout", x.layout, &[(dw::DateLayout::Month, tk("Month")), (dw::DateLayout::Week, tk("Week strip"))], date_set(|x, v| x.layout = v), p, cx));
@@ -1733,6 +1761,47 @@ impl StudioView {
                 rows.push(choice_row(t("Tab"), &id, "ttab", x.tab, &[(dw::TasksTab::Todo, tk("To-do")), (dw::TasksTab::Notes, tk("Notes"))], tasks_set(|x, v| x.tab = v), p, cx));
                 rows.push(hint(t("Tick and delete tasks on the card, or click a note to open it. Adding happens in the panel, with the card's +."), p));
             }
+            WidgetKind::Productivity(pw) => {
+                match pw.layout {
+                    dw::ProductivityLayout::Clipboard => {
+                        rows.push(row(p, t("Rows"), slider(&id, "prows", pw.rows as f32, rng(ranges::PRODUCTIVITY_ROWS), 1.0, "", productivity_set(|x, v: f32| x.rows = as_count(v)), p)));
+                        rows.push(row(p, t("Saved count"), toggle(&id, "pcount", pw.show_count, productivity_set(|x, v| x.show_count = v), p, cx)));
+                        rows.push(row(p, t("Copy buttons"), toggle(&id, "pcopy", pw.show_copy, productivity_set(|x, v| x.show_copy = v), p, cx)));
+                    }
+                    dw::ProductivityLayout::Paste => {
+                        rows.push(row(p, t("Text row"), toggle(&id, "ptext", pw.show_text, productivity_set(|x, v| x.show_text = v), p, cx)));
+                        rows.push(row(p, t("Link row"), toggle(&id, "plink", pw.show_link, productivity_set(|x, v| x.show_link = v), p, cx)));
+                        rows.push(row(p, t("Copy buttons"), toggle(&id, "pcopy", pw.show_copy, productivity_set(|x, v| x.show_copy = v), p, cx)));
+                    }
+                    dw::ProductivityLayout::FocusSession => {
+                        rows.push(row(p, t("Phase label"), toggle(&id, "pphase", pw.show_phase, productivity_set(|x, v| x.show_phase = v), p, cx)));
+                        rows.push(row(p, t("Round count"), toggle(&id, "prounds", pw.show_rounds, productivity_set(|x, v| x.show_rounds = v), p, cx)));
+                        rows.push(row(p, t("Progress line"), toggle(&id, "pprogress", pw.show_progress, productivity_set(|x, v| x.show_progress = v), p, cx)));
+                        rows.push(row(p, t("Animate wave"), toggle(&id, "panimate", pw.animate, productivity_set(|x, v| x.animate = v), p, cx)));
+                    }
+                    dw::ProductivityLayout::ColorCode => {
+                        rows.push(choice_row(t("Format"), &id, "pformat", pw.color_format, &[
+                            (dw::ColorFormat::Hex, tk("Hex")),
+                            (dw::ColorFormat::Rgb, tk("RGB")),
+                            (dw::ColorFormat::Hsl, tk("HSL")),
+                            (dw::ColorFormat::Oklch, tk("OKLCH")),
+                        ], productivity_set(|x, v| x.color_format = v), p, cx));
+                        rows.push(row(p, t("Copy button"), toggle(&id, "pcopy", pw.show_copy, productivity_set(|x, v| x.show_copy = v), p, cx)));
+                        rows.push(row(p, t("Eyedropper button"), toggle(&id, "ppicker", pw.show_picker, productivity_set(|x, v| x.show_picker = v), p, cx)));
+                    }
+                    dw::ProductivityLayout::Pomodoro => {
+                        rows.push(choice_row(t("Time display"), &id, "pdisplay", pw.display, &[
+                            (dw::PomodoroDisplay::Minutes, tk("Minutes")),
+                            (dw::PomodoroDisplay::Clock, tk("Clock time")),
+                        ], productivity_set(|x, v| x.display = v), p, cx));
+                        rows.push(choice_row(t("Fill shows"), &id, "pprogressfill", pw.progress, &[
+                            (dw::PomodoroProgress::Remaining, tk("Remaining")),
+                            (dw::PomodoroProgress::Elapsed, tk("Elapsed")),
+                        ], productivity_set(|x, v| x.progress = v), p, cx));
+                    }
+                }
+                rows.push(hint(t("Colours follow the active theme. Font and roundness follow Typography."), p));
+            }
             WidgetKind::Card(c) if dc::parse_plugin_card(&c.card).is_some() => {
                 let opts: PluginCardOptions = dc::options(c);
                 let set = |f: fn(&mut PluginCardOptions, f32)| -> Set<f32> { Rc::new(move |w, v| plugin_card_edit(w, |o| f(o, v))) };
@@ -1793,6 +1862,12 @@ impl StudioView {
                 p,
             )]
         };
+        // Weather and Productivity cards paint their own theme-toned
+        // surface and fix their layout: tone, accent, alignment and
+        // effects never reach their painters.
+        if matches!(kind, WidgetKind::Weather(_) | WidgetKind::Productivity(_)) {
+            return rows;
+        }
         if kind.has_foreground() {
             rows.push(choice_row(t("Colour"), id, "tone", look.tone, &TONES, look_set(|l, v| l.tone = v), p, cx));
         } else {
@@ -1979,7 +2054,7 @@ macro_rules! kind_setter {
     )*};
 }
 
-kind_setter!(media_set: Media(dw::MediaWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), github_set: Github(dw::GithubWidget), world_set: WorldClock(dw::WorldClockWidget), tasks_set: Tasks(dw::TasksWidget));
+kind_setter!(media_set: Media(dw::MediaWidget), screen_set: ScreenTime(dw::ScreenTimeWidget), weather_set: Weather(dw::WeatherWidget), date_set: Date(dw::DateWidget), github_set: Github(dw::GithubWidget), world_set: WorldClock(dw::WorldClockWidget), tasks_set: Tasks(dw::TasksWidget), productivity_set: Productivity(dw::ProductivityWidget));
 
 /// What a world clock city row's buttons do.
 #[derive(Copy, Clone)]

@@ -27,6 +27,7 @@ pub mod lingo;
 pub mod media_view;
 pub mod passive;
 pub mod productivity;
+pub mod productivity_widgets;
 pub mod progress;
 pub mod sky;
 pub mod texts;
@@ -123,6 +124,9 @@ pub struct WidgetScene {
     /// pointer as they are (a subsurface move, no repaint) and are painted
     /// once more where it lands.
     pub moving: Option<String>,
+    /// Motion is reduced: travelling waves hold their phase and no frame
+    /// wakes are scheduled for them.
+    pub reduce_motion: bool,
     /// The theme's surface (widget plates).
     pub surface: Color,
     /// The theme's warning amber (the weather sun and warm highlights).
@@ -163,6 +167,57 @@ pub struct WidgetData {
     /// Each To-Do & Notes card's snapshot, by widget id: its list's
     /// counts and shown tasks, and the recent notes.
     pub tasks: std::collections::BTreeMap<String, TasksInfo>,
+    /// Clipboard history for the Clipboard and Paste cards.
+    pub clipboard: Option<ClipboardInfo>,
+    /// The shared Pomodoro timer for the Focus Session and Pomodoro cards.
+    pub pomodoro: Option<PomodoroInfo>,
+    /// The newest picked colour (`0xRRGGBB`), for the Color Code card.
+    pub color: Option<u32>,
+}
+
+/// One clipboard entry a Productivity card shows: its stable id (the
+/// `Restore` reference), its display text and whether it looks like a link.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClipItem {
+    pub id: u64,
+    pub text: String,
+    pub link: bool,
+}
+
+/// Clipboard history for the Clipboard and Paste cards: how many entries
+/// are saved, the newest two text entries and the newest text / link.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClipboardInfo {
+    pub total: usize,
+    pub entries: Vec<ClipItem>,
+    pub text: Option<ClipItem>,
+    pub link: Option<ClipItem>,
+}
+
+/// Which phase the Pomodoro timer is in.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum FocusPhase {
+    #[default]
+    Focus,
+    ShortBreak,
+    LongBreak,
+}
+
+/// The shared Pomodoro timer, as the Focus Session and Pomodoro cards show it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PomodoroInfo {
+    /// Remaining time as `mm:ss`.
+    pub clock: String,
+    /// Remaining whole minutes, rounded up, for the vertical capsule.
+    pub minutes: u32,
+    pub phase: FocusPhase,
+    /// The current round within its cycle, 1-based.
+    pub round: u32,
+    /// Rounds in one cycle (the long-break interval).
+    pub rounds: u32,
+    /// Remaining fraction of the current phase, `0..=1`.
+    pub remaining: f32,
+    pub running: bool,
 }
 
 /// One task a To-Do & Notes card shows (its stable id, title and state).
@@ -585,6 +640,7 @@ impl Default for WidgetScene {
             h24: true,
             rtl: false,
             moving: None,
+            reduce_motion: false,
             surface: Color::oklch(0.22, 0.02, 250.0),
             warning: Color::oklch(0.79, 0.16, 78.0),
             theme_primary: Color::oklch(0.5, 0.11, 200.0),
@@ -621,6 +677,50 @@ fn shifted(r: Rect, (dx, dy): (f32, f32), scale120: u32) -> Rect {
     let g = mandara_core::shm_canvas::grid_step(scale120).max(1) as f32;
     let step = |d: f32| ((d / g).round() * g) as i32;
     Rect { x: r.x + step(dx), y: r.y + step(dy), ..r }
+}
+
+/// The travelling wave's frame period: Material's 30 fps ambient rate.
+pub(crate) const WAVE_FRAME_MS: i64 = (1000.0 / gpui_m3::wave::FPS) as i64;
+
+/// The wave travel phase at `now_ms` (Unix ms), in radians; 0 under reduced
+/// motion. One wavelength travels per second at normal motion speed.
+pub(crate) fn wave_phase_at(now_ms: i64, reduce_motion: bool) -> f32 {
+    if reduce_motion {
+        return 0.0;
+    }
+    let speed = f64::from(mandara_core::spring::time_scale().max(0.01));
+    gpui_m3::wave::phase((now_ms as f64 / 1000.0 / speed) as f32)
+}
+
+/// Frame bucket of the travelling-wave widgets, for repaint keys and wakes.
+pub(crate) fn wave_frame(now_ms: i64) -> i64 {
+    now_ms.div_euclid(WAVE_FRAME_MS)
+}
+
+/// Whether `w` has a wave that travels continuously while it is visible.
+pub(crate) fn wave_animation(w: &DesktopWidget, scene: &WidgetScene) -> bool {
+    if scene.reduce_motion {
+        return false;
+    }
+    match &w.kind {
+        WidgetKind::Weather(ww) => ww.layout == mandara_config::desktop_widgets::WeatherLayout::VerticalForecastTower && ww.animate,
+        WidgetKind::Productivity(pw) => {
+            pw.layout == mandara_config::desktop_widgets::ProductivityLayout::FocusSession
+                && pw.show_progress
+                && pw.animate
+                && scene.data.pomodoro.as_ref().is_some_and(|p| p.running)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `w` carries a travelling-wave mark at all (still or moving).
+fn wave_widget(w: &DesktopWidget) -> bool {
+    match &w.kind {
+        WidgetKind::Weather(ww) => ww.layout == mandara_config::desktop_widgets::WeatherLayout::VerticalForecastTower,
+        WidgetKind::Productivity(pw) => pw.layout == mandara_config::desktop_widgets::ProductivityLayout::FocusSession && pw.show_progress,
+        _ => false,
+    }
 }
 
 /// Applies the theme palette to a scene (surface tones, accents and sun).
@@ -679,6 +779,7 @@ pub(crate) fn data_key(w: &DesktopWidget, scene: &WidgetScene, now_ms: i64) -> u
         WidgetKind::ScreenTime(_) => cache_key::debug(&scene.data.screen),
         WidgetKind::Github(_) => cache_key::debug(&scene.data.github.get(&w.id)),
         WidgetKind::Tasks(_) => cache_key::debug(&scene.data.tasks.get(&w.id)),
+        WidgetKind::Productivity(_) => key((cache_key::debug(&scene.data.clipboard), cache_key::debug(&scene.data.pomodoro), scene.data.color)),
         // The track and the art; not the moving position.
         WidgetKind::Media(_) => cache_key::debug(&scene.data.media.as_ref().map(|m| (&m.title, &m.artist, m.playing, &m.art, m.length_ms, m.live))),
         _ => 0,
@@ -1005,6 +1106,7 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
         WidgetKind::ScreenTime(st) => (info::screen_time(st, scene.data.screen.as_ref(), &Lingo::of(&st.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Github(gw) => (feeds::github(gw, &w.id, scene.data.github.get(&w.id).unwrap_or(&Feed::default()), &Lingo::of(&gw.locale, scene.rtl), k, &mut m), 0.0),
         WidgetKind::Tasks(tw) => (productivity::tasks(tw, scene.data.tasks.get(&w.id), &Lingo::of(&tw.locale, scene.rtl), k, now.timestamp_millis(), &mut m), 0.0),
+        WidgetKind::Productivity(pw) => (productivity_widgets::productivity_widget(pw, scene, k, now.timestamp_millis(), &mut m), 0.0),
         WidgetKind::Card(_) => return None,
     };
     // A widget that paints its own face already is its own container: the
@@ -1160,7 +1262,7 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
         let skey = key((
             (cfg, tick, o.physical, o.scale120, wallpaper_key),
             (scene.on_surface.to_rgba8(), scene.surface.to_rgba8(), o.primary.to_rgba8(), o.fonts, &scene.weather),
-            (scene.h24, scene.rtl, mandara_i18n::language()),
+            (scene.h24, scene.rtl, mandara_i18n::language(), scene.reduce_motion),
             (cache_key::debug(&(scene.units, scene.wind_unit)),scene.week_start),
             data_key(w, scene, now.timestamp_millis()),
             morph_tick,
@@ -1233,6 +1335,9 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
 
 /// The live content's tick: the second (seconds clocks, progress lines).
 fn live_tick_key(w: &DesktopWidget, scene: &WidgetScene, now: &DateTime<Local>) -> u64 {
+    if wave_widget(w) {
+        return if wave_animation(w, scene) { key(("wave", wave_frame(now.timestamp_millis()))) } else { key(("wave-still", 0)) };
+    }
     match &w.kind {
         // Paused: the position stays.
         WidgetKind::Media(_) if !scene.data.media.as_ref().is_some_and(|m| m.playing) => key(("paused", scene.data.media.as_ref().map(|m| m.position_ms))),
@@ -1258,7 +1363,7 @@ pub fn step_live(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>, 
         let rect = st.live_rect;
         let opacity = w.place.opacity();
         match &w.kind {
-            WidgetKind::Clock(_) | WidgetKind::Media(_) => {
+            WidgetKind::Clock(_) | WidgetKind::Media(_) | WidgetKind::Weather(_) | WidgetKind::Productivity(_) => {
                 let k = live_tick_key(w, scene, &now);
                 if st.live_key == Some(k) {
                     continue;
@@ -1303,7 +1408,21 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
                     soon(until(MS_PER_SECOND));
                 }
             }
-            WidgetKind::Weather(_) if w.enabled && visible => soon(until(MS_PER_MINUTE)),
+            WidgetKind::Weather(_) if w.enabled && visible => {
+                soon(until(MS_PER_MINUTE));
+                if wave_animation(w, scene) {
+                    soon(until(WAVE_FRAME_MS));
+                }
+            }
+            WidgetKind::Productivity(_) if w.enabled && visible => {
+                soon(until(MS_PER_MINUTE));
+                if scene.data.pomodoro.as_ref().is_some_and(|p| p.running) {
+                    soon(until(MS_PER_SECOND));
+                }
+                if wave_animation(w, scene) {
+                    soon(until(WAVE_FRAME_MS));
+                }
+            }
             // Their times and the day count change with the minute.
             WidgetKind::WorldClock(_) | WidgetKind::Countdown(_) | WidgetKind::Date(_) => soon(until(MS_PER_MINUTE)),
             // A tab morph runs for a few hundred ms of frames, then never.
@@ -1838,6 +1957,33 @@ mod tests {
         assert!(next_wake(&widgets, &["DP-1"], &s, after, at).is_none(), "a settled card never wakes the renderer");
         s.visible.clear();
         assert!(next_wake(&widgets, &["DP-1"], &s, during, at).is_none(), "nor does a hidden desktop morph");
+    }
+
+    #[test]
+    fn travelling_wave_widgets_wake_per_frame_only_while_visible_and_unreduced() {
+        use chrono::TimeZone as _;
+        use mandara_config::desktop_widgets::{ProductivityLayout, ProductivityWidget, WeatherLayout, WeatherWidget};
+        let tower = DesktopWidget { kind: WidgetKind::Weather(WeatherWidget { layout: WeatherLayout::VerticalForecastTower, ..Default::default() }), ..Default::default() };
+        let focus = DesktopWidget { kind: WidgetKind::Productivity(ProductivityWidget { layout: ProductivityLayout::FocusSession, ..Default::default() }), ..Default::default() };
+        let widgets = OutWidgets::default();
+        let at = Instant::now();
+        let now = Local.timestamp_millis_opt(3_000_100).single().expect("a time");
+        let mut s = scene(vec![tower.clone()]);
+        let wake = next_wake(&widgets, &["DP-1"], &s, now, at).expect("the tower's wave asks for frames");
+        assert!(wake <= Duration::from_millis(WAVE_FRAME_MS as u64) + TICK_SLACK, "wakes within a wave frame: {wake:?}");
+        s.reduce_motion = true;
+        let still = next_wake(&widgets, &["DP-1"], &s, now, at).expect("the tower still needs its minute tick");
+        assert!(still > Duration::from_millis(WAVE_FRAME_MS as u64) * 2, "reduced motion stops wave wakes: {still:?}");
+        s.reduce_motion = false;
+        s.visible.clear();
+        assert!(next_wake(&widgets, &["DP-1"], &s, now, at).is_none(), "nothing wakes while hidden");
+        let mut s = scene(vec![focus.clone()]);
+        s.data.pomodoro = Some(PomodoroInfo { running: true, ..Default::default() });
+        let wake = next_wake(&widgets, &["DP-1"], &s, now, at).expect("a running focus timer asks for frames");
+        assert!(wake <= Duration::from_millis(WAVE_FRAME_MS as u64) + TICK_SLACK, "within a frame: {wake:?}");
+        s.data.pomodoro.as_mut().unwrap().running = false;
+        let paused = next_wake(&widgets, &["DP-1"], &s, now, at).expect("a paused timer still has its minute tick");
+        assert!(paused > Duration::from_millis(WAVE_FRAME_MS as u64) * 2, "paused holds the wave: {paused:?}");
     }
 
     #[test]

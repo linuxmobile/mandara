@@ -168,7 +168,7 @@ fn mock_kind(m: &PluginManifest) -> MockKind {
         "wallpaper" | "wallpaper-generator" | "wallhaven" | "cursors" | "icon-themes" | "boot-look" | "sound-themes" | "typography" | "motion" | "presentation" => MockKind::Look,
         "ports" | "git-repos" | "ci" | "opencode-go" | "local-ai" | "containers" | "services" | "processes" | "crashes" | "progress" | "fetch" => MockKind::Code,
         "displays" | "input-devices" | "default-apps" | "keybinds" | "breaks" | "automations" | "backups" | "app-permissions" | "users" | "privacy-center" | "profiles" | "maintenance" | "performance" | "window-switcher" | "date-time" | "shortcuts" | "privacy" => MockKind::Settings,
-        "desktop-clocks" | "desktop-now-playing" | "desktop-calendar" | "desktop-weather" | "desktop-world-clock" | "desktop-countdown" | "desktop-info" => MockKind::Desktop,
+        "desktop-clocks" | "desktop-now-playing" | "desktop-calendar" | "desktop-weather" | "desktop-world-clock" | "desktop-countdown" | "desktop-info" | "desktop-productivity" => MockKind::Desktop,
         "todo" | "notes" | "pomodoro" | "weather" | "authenticator" | "screen-time" | "translator" | "feeds" | "reddit" | "stash" | "bubble" | "home-assistant" | "phone-connect" | "app-installer" | "uptime" => MockKind::Panel,
         _ => MockKind::Bar,
     }

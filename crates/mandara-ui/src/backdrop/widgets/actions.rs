@@ -36,6 +36,14 @@ pub enum Action {
     TaskDelete(u64),
     /// Switch a To-Do & Notes card's tab: `true` shows the notes.
     TaskTab(bool),
+    /// Put a clipboard history entry back on the clipboard.
+    ClipCopy(u64),
+    /// Copy `text` to the clipboard.
+    Copy(String),
+    /// Open the colour picker's eyedropper.
+    ColorPick,
+    /// Start or pause the shared Pomodoro timer.
+    PomodoroToggle,
 }
 
 impl fmt::Display for Action {
@@ -53,6 +61,10 @@ impl fmt::Display for Action {
             Action::TaskToggle(id) => write!(f, "task-toggle:{id}"),
             Action::TaskDelete(id) => write!(f, "task-delete:{id}"),
             Action::TaskTab(notes) => write!(f, "task-tab:{}", if *notes { "notes" } else { "todo" }),
+            Action::ClipCopy(id) => write!(f, "clip-copy:{id}"),
+            Action::Copy(text) => write!(f, "copy:{text}"),
+            Action::ColorPick => f.write_str("color-pick"),
+            Action::PomodoroToggle => f.write_str("pomodoro-toggle"),
         }
     }
 }
@@ -90,6 +102,10 @@ impl std::str::FromStr for Action {
                 "notes" => Action::TaskTab(true),
                 other => return Err(format!("task-tab takes todo or notes ({other:?})")),
             },
+            "clip-copy" => Action::ClipCopy(need(arg)?.parse().map_err(|_| format!("clip-copy needs a clip id ({arg:?})"))?),
+            "copy" => Action::Copy(need(arg)?),
+            "color-pick" => Action::ColorPick,
+            "pomodoro-toggle" => Action::PomodoroToggle,
             other => return Err(format!("unknown action {other:?}")),
         })
     }
@@ -115,6 +131,10 @@ mod tests {
             Action::TaskDelete(7),
             Action::TaskTab(false),
             Action::TaskTab(true),
+            Action::ClipCopy(42),
+            Action::Copy("#D81921".into()),
+            Action::ColorPick,
+            Action::PomodoroToggle,
         ];
         for a in all {
             assert_eq!(a.to_string().parse::<Action>(), Ok(a.clone()), "{a}");
@@ -122,5 +142,6 @@ mod tests {
         assert!("toggle".parse::<Action>().is_err() && "dance".parse::<Action>().is_err());
         assert!("task-toggle".parse::<Action>().is_err() && "task-toggle:x".parse::<Action>().is_err() && "task-delete:".parse::<Action>().is_err() && "task-tab:later".parse::<Action>().is_err() && "task-tab".parse::<Action>().is_err());
         assert!("read:media".parse::<Action>().is_err() && "read".parse::<Action>().is_err() && "read::2:255".parse::<Action>().is_err());
+        assert!("clip-copy".parse::<Action>().is_err() && "clip-copy:x".parse::<Action>().is_err() && "copy".parse::<Action>().is_err());
     }
 }

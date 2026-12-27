@@ -52,7 +52,35 @@ pub fn perform(widget: &str, action: &Action, cx: &mut App) -> Result<(), String
         Action::TaskToggle(id) => toggle_task(*id, cx)?,
         Action::TaskDelete(id) => delete_task(*id, cx)?,
         Action::TaskTab(notes) => set_tasks_tab(widget, *notes, cx)?,
+        Action::ClipCopy(id) => clip_copy(*id, cx)?,
+        Action::Copy(text) => copy_text(text)?,
+        Action::ColorPick => crate::plugins::color_picker::start_pick_from_widget(cx),
+        Action::PomodoroToggle => pomodoro_toggle(cx)?,
     }
+    Ok(())
+}
+
+/// Puts clipboard history entry `id` back on the clipboard through the
+/// clipboard service, the same verb the clipboard panel's rows use.
+fn clip_copy(id: u64, cx: &mut App) -> Result<(), String> {
+    let service = crate::hub::try_hub(cx)
+        .and_then(|h| h.read(cx).clipboard_service.clone())
+        .ok_or_else(|| t("Clipboard isn't available").to_string())?;
+    service.send(mandara_services::ClipboardCommand::Restore { id, paste: false });
+    Ok(())
+}
+
+/// Copies a short value (a color code) to the clipboard, owning it the way
+/// the color picker's copy buttons do.
+fn copy_text(text: &str) -> Result<(), String> {
+    mandara_services::clipboard::serve(text.as_bytes().to_vec(), None)
+}
+
+/// Starts or pauses the shared Pomodoro timer.
+fn pomodoro_toggle(cx: &mut App) -> Result<(), String> {
+    let entity = productivity(cx)?;
+    entity.update(cx, |p, cx| p.toggle(cx));
+    crate::backdrop::refresh(cx);
     Ok(())
 }
 

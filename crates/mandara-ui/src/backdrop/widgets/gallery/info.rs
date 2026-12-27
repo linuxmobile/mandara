@@ -13,7 +13,7 @@ use mandara_i18n::t;
 use mandara_services::desktop_feeds::ContributionDay;
 use mandara_theme::MandaraPalette;
 
-use super::super::{Feed, NoteItem, ScreenInfo, StatsInfo, TaskItem, TasksInfo, WidgetScene, feeds};
+use super::super::{ClipItem, ClipboardInfo, Feed, FocusPhase, NoteItem, PomodoroInfo, ScreenInfo, StatsInfo, TaskItem, TasksInfo, WidgetScene, feeds};
 
 /// Today's screen time last, minutes a day.
 const SCREEN_MINUTES: [u64; 7] = [190, 245, 160, 320, 235, 110, 155];
@@ -36,20 +36,17 @@ const HASH_SHIFT: u32 = 27;
 /// switched on (with a sample user). Only the picture's own copy of the
 /// widget changes.
 pub(super) fn prepare(widget: &mut DesktopWidget) {
-    match &mut widget.kind {
-        WidgetKind::Github(g) => {
-            if g.user.trim().is_empty() {
-                g.user = GITHUB_USER.into();
-            }
-            g.online = true;
+    if let WidgetKind::Github(g) = &mut widget.kind {
+        if g.user.trim().is_empty() {
+            g.user = GITHUB_USER.into();
         }
-        _ => {}
+        g.online = true;
     }
 }
 
 /// Whether a widget's preview shows sample data (Studio labels it).
 pub fn has_sample(kind: &WidgetKind) -> bool {
-    matches!(kind, WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Github(_) | WidgetKind::Tasks(_))
+    matches!(kind, WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Github(_) | WidgetKind::Tasks(_) | WidgetKind::Productivity(_))
 }
 
 /// Fills `scene` with the example `widget` shows. A feed that still needs
@@ -87,7 +84,38 @@ pub fn populate(scene: &mut WidgetScene, widget: &DesktopWidget, palette: Option
         WidgetKind::Tasks(_) => {
             d.tasks.insert(widget.id.clone(), sample_tasks(palette));
         }
+        WidgetKind::Productivity(p) => match p.layout {
+            mandara_config::desktop_widgets::ProductivityLayout::Clipboard
+            | mandara_config::desktop_widgets::ProductivityLayout::Paste => d.clipboard = Some(sample_clipboard()),
+            mandara_config::desktop_widgets::ProductivityLayout::FocusSession
+            | mandara_config::desktop_widgets::ProductivityLayout::Pomodoro => d.pomodoro = Some(sample_pomodoro()),
+            mandara_config::desktop_widgets::ProductivityLayout::ColorCode => d.color = Some(SAMPLE_COLOR),
+        },
         _ => {}
+    }
+}
+
+/// The sample colour code the Color Code preview shows (`#D81921`).
+const SAMPLE_COLOR: u32 = 0xD81921;
+
+/// Two sample clipboard entries (a note and a link) and their Text / Link
+/// slots. Labelled preview data only; live scenes never get it.
+fn sample_clipboard() -> ClipboardInfo {
+    let text = ClipItem { id: 1, text: t("Meeting notes, Friday 3 PM").into(), link: false };
+    let link = ClipItem { id: 2, text: "example.com/phone".into(), link: true };
+    ClipboardInfo { total: 2, entries: vec![text.clone(), link.clone()], text: Some(text), link: Some(link) }
+}
+
+/// The sample timer: round 3 of 4, 14:32 left of a 25 minute focus phase.
+fn sample_pomodoro() -> PomodoroInfo {
+    PomodoroInfo {
+        clock: "14:32".into(),
+        minutes: 16,
+        phase: FocusPhase::Focus,
+        round: 3,
+        rounds: 4,
+        remaining: 0.65,
+        running: true,
     }
 }
 

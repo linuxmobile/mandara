@@ -1,6 +1,7 @@
 //! Font resolution with graceful fallbacks, plus shared font features.
 
 use std::borrow::Cow;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Once};
 
 use gpui::{App, FontFeatures, Global, SharedString};
@@ -74,6 +75,21 @@ pub struct Fonts {
 }
 
 impl Global for Fonts {}
+
+/// The process-wide `ROND` value painted widget text uses: the Typography
+/// roundness setting, installed to the GPUI text system and the software
+/// painters (which rasterize glyphs themselves) together.
+static TEXT_ROUNDNESS_BITS: AtomicU32 = AtomicU32::new(0);
+
+/// The ROND (roundness) variation axis value, 0–100, for painted text.
+pub fn text_roundness() -> f32 {
+    f32::from_bits(TEXT_ROUNDNESS_BITS.load(Ordering::Relaxed))
+}
+
+/// Sets the ROND axis value software-painted text uses, 0–100.
+pub fn set_text_roundness(roundness: f32) {
+    TEXT_ROUNDNESS_BITS.store(roundness.clamp(0.0, 100.0).to_bits(), Ordering::Relaxed);
+}
 
 /// Colour emoji families, best first.
 pub const EMOJI_FAMILIES: &[&str] = &["Noto Color Emoji", "Twemoji", "Twitter Color Emoji", "JoyPixels", "Apple Color Emoji", "Segoe UI Emoji", "EmojiOne Color"];
@@ -246,7 +262,9 @@ impl Fonts {
     /// renders in an Arabic face.
     pub fn resolve(cfg: &TypographyConfig, cx: &App) -> Self {
         register_bundled_fonts(cx);
-        gpui_wgpu::set_font_roundness(cfg.roundness.clamp(*mandara_config::ROUNDNESS_RANGE.start(), *mandara_config::ROUNDNESS_RANGE.end()));
+        let roundness = cfg.roundness.clamp(*mandara_config::ROUNDNESS_RANGE.start(), *mandara_config::ROUNDNESS_RANGE.end());
+        gpui_wgpu::set_font_roundness(roundness);
+        set_text_roundness(roundness);
         let installed = cx.text_system().all_font_names();
         gpui_wgpu::set_default_font_fallbacks(language_chain(mandara_i18n::language(), &installed));
         const UI_FALLBACKS: [&str; 4] = ["Google Sans Flex", "Cantarell", "Noto Sans", "DejaVu Sans"];

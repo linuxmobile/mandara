@@ -15,7 +15,7 @@ See [Credits](#credits).
 
 Everything upstream ships is here: one native binary with the bar, dock,
 launcher, panels, sidebar, notifications, lock screen, login manager and
-Studio; 94 built-in plugins and sandboxed WebAssembly plugins; native drivers
+Studio; 95 built-in plugins and sandboxed WebAssembly plugins; native drivers
 for 12 compositors; and 18 interface languages.
 
 ## What this fork changes

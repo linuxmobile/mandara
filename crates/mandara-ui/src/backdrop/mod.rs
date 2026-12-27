@@ -372,11 +372,12 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
     cx.observe(&theme, |_, cx| refresh(cx)).detach();
     if let Some(hub) = cx.try_global::<crate::hub::GlobalHub>().map(|g| g.0.clone()) {
         // Only the sources a scene reads rebuild it: windows (visibility,
-        // playback), audio (Steam/browser playback), media, weather and
-        // notifications (widgets). Network, clipboard and keyboard changes
-        // leave it as it was.
+        // playback), audio (Steam/browser playback), media, clipboard
+        // history (Clipboard and Paste cards), weather and notifications
+        // (widgets). Network and keyboard changes leave it as it was.
         let sources = crate::hub::Domains::MEDIA
             .union(crate::hub::Domains::AUDIO)
+            .union(crate::hub::Domains::CLIPBOARD)
             .union(crate::hub::Domains::WEATHER)
             .union(crate::hub::Domains::NOTIFICATIONS)
             .union(crate::hub::Domains::NAVIGATION)
@@ -469,7 +470,7 @@ pub(crate) fn refresh(cx: &mut App) {
     if !scene.video_play.is_empty() || !scene.live.is_empty() || scene_has_video(&scene, &outputs) {
         watch_power(&driver, cx);
     }
-    if scene.widgets.items.iter().any(|w| matches!(w.kind, mandara_config::desktop_widgets::WidgetKind::Tasks(_))) {
+    if scene.widgets.items.iter().any(|w| matches!(w.kind, mandara_config::desktop_widgets::WidgetKind::Tasks(_) | mandara_config::desktop_widgets::WidgetKind::Productivity(_))) {
         watch_tasks(&driver, cx);
     }
     // Live scenes pause where the desktop can't be seen, like videos.
@@ -631,7 +632,16 @@ pub(crate) fn widget_scene(cfg: &mandara_config::ShellConfig, outputs: &[String]
     if items.is_empty() {
         return widgets::WidgetScene::default();
     }
-    let mut ws = widgets::WidgetScene { items, units: cfg.units(), wind_unit: cfg.weather.wind_unit, h24: cfg.general.clock_24h, rtl: cfg.general.locale.is_rtl(), week_start: crate::plugins::clock::week_start_days(cx), ..widgets::WidgetScene::default() };
+    let mut ws = widgets::WidgetScene {
+        items,
+        units: cfg.units(),
+        wind_unit: cfg.weather.wind_unit,
+        h24: cfg.general.clock_24h,
+        rtl: cfg.general.locale.is_rtl(),
+        week_start: crate::plugins::clock::week_start_days(cx),
+        reduce_motion: cfg.motion.reduced(mandara_core::spring::system_reduced_motion()),
+        ..widgets::WidgetScene::default()
+    };
     let palette = mandara_core::theme_entity(cx).read(cx).target().clone();
     widgets::use_palette(&mut ws, &palette);
     let weather_wanted = ws.items.iter().any(|w| matches!(&w.kind, WidgetKind::Clock(c) if c.weather));
@@ -673,6 +683,15 @@ fn widget_data(items: &[mandara_config::desktop_widgets::DesktopWidget], cfg: &m
     if has(|k| matches!(k, K::Tasks(_))) {
         tasks_data(&mut d, items, cfg.motion.reduced(mandara_core::spring::system_reduced_motion()), cx);
     }
+    if items.iter().any(|w| matches!(&w.kind, K::Productivity(p) if matches!(p.layout, mandara_config::desktop_widgets::ProductivityLayout::Clipboard | mandara_config::desktop_widgets::ProductivityLayout::Paste))) {
+        d.clipboard = Some(clipboard_data(cx));
+    }
+    if items.iter().any(|w| matches!(&w.kind, K::Productivity(p) if matches!(p.layout, mandara_config::desktop_widgets::ProductivityLayout::FocusSession | mandara_config::desktop_widgets::ProductivityLayout::Pomodoro))) {
+        d.pomodoro = pomodoro_data(cx);
+    }
+    if items.iter().any(|w| matches!(&w.kind, K::Productivity(p) if p.layout == mandara_config::desktop_widgets::ProductivityLayout::ColorCode)) {
+        d.color = color_data();
+    }
     feeds_data(&mut d, items, outputs, cx);
     crate::desktop_media::retain_asked(cx);
     d
@@ -691,6 +710,88 @@ fn stats_data() -> widgets::StatsInfo {
 /// painter fits it to the row either way, so a longer one only costs
 /// memory and repaint hashing.
 const SNAPSHOT_TITLE_CHARS: usize = 200;
+
+/// The clipboard history for the Clipboard and Paste cards: bounded text
+/// projections of the newest entries, a link and a plain text slot. The
+/// service owns the entries; nothing is fabricated while it is empty.
+fn clipboard_data(cx: &mut App) -> widgets::ClipboardInfo {
+    use mandara_services::clipboard::ClipContent;
+    const SCAN_MAX: usize = 64;
+    let entries = crate::hub::try_hub(cx).map(|h| h.read(cx).clipboard.entries.clone()).unwrap_or_default();
+    fn text_of(e: &mandara_services::clipboard::ClipEntry) -> Option<&str> {
+        match &e.content {
+            ClipContent::Text { text } if !text.trim().is_empty() => Some(text),
+            ClipContent::TextFile { preview, .. } if !preview.trim().is_empty() => Some(preview),
+            ClipContent::Files { uris } => uris.first().map(String::as_str),
+            _ => None,
+        }
+    }
+    let mut info = widgets::ClipboardInfo { total: entries.len(), ..Default::default() };
+    for e in entries.iter().take(SCAN_MAX) {
+        let Some(raw) = text_of(e) else { continue };
+        let text: String = raw.chars().take(SNAPSHOT_TITLE_CHARS).collect();
+        let link = looks_like_link(&text);
+        let item = widgets::ClipItem { id: e.id, text, link };
+        if info.entries.len() < 2 {
+            info.entries.push(item.clone());
+        }
+        if link {
+            if info.link.is_none() {
+                info.link = Some(item);
+            }
+        } else if info.text.is_none() {
+            info.text = Some(item);
+        }
+        if info.entries.len() >= 2 && info.text.is_some() && info.link.is_some() {
+            break;
+        }
+    }
+    info
+}
+
+/// Whether a clipboard line looks like a web address (`https://…`, a
+/// `www.` host or a bare domain with a dot and no spaces).
+fn looks_like_link(text: &str) -> bool {
+    let t = text.trim();
+    let lower = t.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("www.") {
+        return true;
+    }
+    !t.is_empty() && !t.chars().any(char::is_whitespace) && t.find('.').is_some_and(|i| i > 0 && i + 1 < t.len())
+}
+
+/// The shared Pomodoro timer for the Focus Session and Pomodoro cards.
+fn pomodoro_data(cx: &mut App) -> Option<widgets::PomodoroInfo> {
+    use crate::productivity::{Phase, PomodoroRules};
+    let entity = cx.try_global::<crate::productivity::GlobalProductivity>()?.0.clone();
+    let rules = PomodoroRules::from_config(cx);
+    let p = entity.read(cx).pomodoro.clone();
+    let left = p.left();
+    let len = p.length.as_secs_f32();
+    let remaining = if len > 0.0 { (left.as_secs_f32() / len).clamp(0.0, 1.0) } else { 0.0 };
+    let phase = match p.phase {
+        Phase::Focus => widgets::FocusPhase::Focus,
+        Phase::ShortBreak => widgets::FocusPhase::ShortBreak,
+        Phase::LongBreak => widgets::FocusPhase::LongBreak,
+    };
+    let rounds = rules.long_every.max(1);
+    let round = (p.completed % rounds) + 1;
+    Some(widgets::PomodoroInfo {
+        clock: p.clock(),
+        minutes: u32::try_from(left.as_millis().div_ceil(60_000)).unwrap_or(u32::MAX),
+        phase,
+        round,
+        rounds,
+        remaining,
+        running: p.running(),
+    })
+}
+
+/// The newest colour picked by the Color picker, as `0xRRGGBB`.
+fn color_data() -> Option<u32> {
+    let [r, g, b] = crate::plugins::color_picker::latest_picked()?;
+    Some((u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b))
+}
 
 /// Each To-Do & Notes card's snapshot from the shared productivity
 /// model: the counts of the list it shows (its own, else every list —

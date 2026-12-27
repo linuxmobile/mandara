@@ -66,6 +66,9 @@ const MAX_POINTS: usize = 720;
 const SQUIRCLE_EXPONENT: f32 = 5.0;
 /// Points per corner arc of a rounded polygon.
 const CORNER_STEPS: usize = 10;
+/// Points per lobe of a cookie outline, enough for a smooth raised cosine
+/// even on large buttons (16 points per lobe at every lobe count).
+const COOKIE_STEPS: usize = 16;
 /// Fewest and most sides / lobes a polygon or a cookie can have.
 pub const MIN_SIDES: u32 = 3;
 pub const MAX_LOBES: u32 = 24;
@@ -121,7 +124,7 @@ impl Shape {
                 // A four-sided cookie sits on its corners (lobes on the
                 // diagonals, dents at the edge midpoints).
                 let phase = if lobes == 4.0 { PI / 4.0 } else { 0.0 };
-                polar(n.max(lobes as usize * CORNER_STEPS), |a| 1.0 - d * (1.0 - (lobes * (a - phase)).cos()) / 2.0, (cx, cy, rx, ry))
+                polar(n.max(lobes as usize * COOKIE_STEPS), |a| 1.0 - d * (1.0 - (lobes * (a - phase)).cos()) / 2.0, (cx, cy, rx, ry))
             }
             Shape::Flower { petals, depth } => {
                 let (petals, d) = (petals.clamp(MIN_SIDES, MAX_LOBES) as f32, depth.clamp(0.0, MAX_DEPTH));

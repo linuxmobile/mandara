@@ -92,7 +92,7 @@ impl Host {
             let k = cache_key((
                 (content_key(w), widgets::data_key(w, &scene, now.timestamp_millis()), tick),
                 (primary.to_rgba8(), scene.surface.to_rgba8(), scene.on_surface.to_rgba8(), &fonts, lang, physical),
-                (scene.h24, scene.rtl, scene.week_start, scene.units.is_imperial(), &scene.weather),
+                (scene.h24, scene.rtl, scene.reduce_motion, scene.week_start, scene.units.is_imperial(), &scene.weather),
             ));
             if self.layers.get(&w.id).is_some_and(|layer| layer.key == k) {
                 continue;
@@ -158,9 +158,13 @@ fn layer_tick(w: &mandara_config::desktop_widgets::DesktopWidget, scene: &widget
     if let Some(frame) = widgets::tasks_morph_frame(w, scene, now_ms) {
         return cache_key(frame);
     }
+    if widgets::wave_animation(w, scene) {
+        return cache_key(widgets::wave_frame(now_ms));
+    }
     match &w.kind {
         WidgetKind::Clock(c) if widgets::ticks_seconds(c) => cache_key(second),
         WidgetKind::Stats(_) => cache_key(now_ms.div_euclid(widgets::STATS_SAMPLE_MS)),
+        WidgetKind::Productivity(_) if scene.data.pomodoro.as_ref().is_some_and(|p| p.running) => cache_key(second),
         _ => cache_key(minute),
     }
 }
@@ -200,6 +204,17 @@ fn wake_after(scene: &widgets::WidgetScene) -> Option<Duration> {
         && scene.items.iter().any(|w| widgets::tasks_morph_frame(w, scene, now.timestamp_millis()).is_some())
     {
         push(&mut soon, Duration::from_millis(widgets::productivity::TAB_FRAME_MS as u64));
+    }
+    // Travelling waves run at Material's 30 fps only while visible.
+    if desktop_seen && scene.items.iter().any(|w| widgets::wave_animation(w, scene)) {
+        push(&mut soon, Duration::from_millis(u64::try_from(widgets::WAVE_FRAME_MS).unwrap_or(33)));
+    }
+    // A running Pomodoro updates its clock every second.
+    if desktop_seen
+        && scene.items.iter().any(|w| matches!(w.kind, WidgetKind::Productivity(_)))
+        && scene.data.pomodoro.as_ref().is_some_and(|p| p.running)
+    {
+        push(&mut soon, Duration::from_millis(until_ms(MS_PER_SECOND)));
     }
     // The system stats tiles re-read on their sample bucket, only while seen.
     if desktop_seen && scene.items.iter().any(|w| matches!(w.kind, WidgetKind::Stats(_))) {

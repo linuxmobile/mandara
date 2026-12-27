@@ -80,6 +80,9 @@ pub mod ranges {
     /// Weather: forecast days shown.
     pub const WEATHER_DAYS: (u32, u32) = (0, 7);
     pub const WEATHER_DAYS_DEFAULT: u32 = 4;
+    /// Productivity clipboard card rows.
+    pub const PRODUCTIVITY_ROWS: (u32, u32) = (1, 4);
+    pub const PRODUCTIVITY_ROWS_DEFAULT: u32 = 2;
     /// Analog hands' width, reference px.
     pub const HAND_WIDTH_PX: (f32, f32) = (2.0, 24.0);
     pub const HAND_WIDTH_DEFAULT_PX: f32 = 5.0;
@@ -334,6 +337,9 @@ pub enum WidgetKind {
     /// `todo`: the removed `todo` / `note` / `notebook` spellings above
     /// still read as the calendar widget, and this kind must not steal them.
     Tasks(TasksWidget),
+    /// A Productivity collection card: clipboard history, focus timer,
+    /// colour code, paste card or the vertical Pomodoro capsule.
+    Productivity(ProductivityWidget),
     /// An interactive card (a third-party plugin's widget) on its own small
     /// layer surface, drawn by the shell's card host: `card` names it,
     /// `options` holds its settings.
@@ -363,6 +369,7 @@ impl WidgetKind {
             WidgetKind::ScreenTime(_) => "screen-time",
             WidgetKind::Github(_) => "github",
             WidgetKind::Tasks(_) => "tasks",
+            WidgetKind::Productivity(_) => "productivity",
             WidgetKind::Card(_) => "card",
         }
     }
@@ -385,6 +392,7 @@ impl WidgetKind {
             WidgetKind::ScreenTime(x) => Some(&x.look),
             WidgetKind::Github(x) => Some(&x.look),
             WidgetKind::Tasks(x) => Some(&x.look),
+            WidgetKind::Productivity(x) => Some(&x.look),
             WidgetKind::Card(_) => None,
         }
     }
@@ -401,6 +409,7 @@ impl WidgetKind {
             WidgetKind::ScreenTime(x) => Some(&mut x.look),
             WidgetKind::Github(x) => Some(&mut x.look),
             WidgetKind::Tasks(x) => Some(&mut x.look),
+            WidgetKind::Productivity(x) => Some(&mut x.look),
             WidgetKind::Card(_) => None,
         }
     }
@@ -418,6 +427,7 @@ impl WidgetKind {
             WidgetKind::ScreenTime(x) => Some(&x.locale),
             WidgetKind::Github(x) => Some(&x.locale),
             WidgetKind::Tasks(x) => Some(&x.locale),
+            WidgetKind::Productivity(x) => Some(&x.locale),
             WidgetKind::Card(_) => None,
         }
     }
@@ -434,6 +444,7 @@ impl WidgetKind {
             WidgetKind::ScreenTime(x) => Some(&mut x.locale),
             WidgetKind::Github(x) => Some(&mut x.locale),
             WidgetKind::Tasks(x) => Some(&mut x.locale),
+            WidgetKind::Productivity(x) => Some(&mut x.locale),
             WidgetKind::Card(_) => None,
         }
     }
@@ -450,6 +461,7 @@ impl WidgetKind {
             WidgetKind::Media(_) => plugin_ids::NOW_PLAYING,
             WidgetKind::Stats(_) | WidgetKind::ScreenTime(_) | WidgetKind::Github(_) => plugin_ids::INFO,
             WidgetKind::Tasks(_) => plugin_ids::TODO,
+            WidgetKind::Productivity(_) => plugin_ids::PRODUCTIVITY,
             WidgetKind::Card(c) => crate::desktop_cards::card_plugin(&c.card),
         }
     }
@@ -465,11 +477,12 @@ pub mod plugin_ids {
     pub const WORLD_CLOCK: &str = "desktop-world-clock";
     pub const COUNTDOWN: &str = "desktop-countdown";
     pub const INFO: &str = "desktop-info";
+    pub const PRODUCTIVITY: &str = "desktop-productivity";
     /// The to-do plugin, which owns the [`super::WidgetKind::Tasks`] card.
     /// Not a `desktop-*` plugin, so it is not in [`ALL`].
     pub const TODO: &str = "todo";
     /// Every desktop widget plugin of them.
-    pub const ALL: [&str; 7] = [CLOCKS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, INFO];
+    pub const ALL: [&str; 8] = [CLOCKS, NOW_PLAYING, CALENDAR, WEATHER, WORLD_CLOCK, COUNTDOWN, INFO, PRODUCTIVITY];
 }
 
 /// The current weather, painted (needs the weather plugin and a location).
@@ -479,10 +492,23 @@ pub struct WeatherWidget {
     pub layout: WeatherLayout,
     /// The place name.
     pub location: bool,
-    /// Humidity and wind (the hero card's foot row).
+    /// Secondary details (humidity, wind, feels-like, labels), where the
+    /// card draws them.
     pub details: bool,
-    /// Days of forecast under it (0 = none).
+    /// Forecast days shown, where the card has a day list.
     pub days: u32,
+    /// The condition sentence ("Partly cloudy").
+    pub condition: bool,
+    /// High and low temperatures.
+    pub high_low: bool,
+    /// Rain chance and precipitation.
+    pub precipitation: bool,
+    /// The next calendar event (Weather and Calendar).
+    pub events: bool,
+    /// The last-updated line (Weather Card 3).
+    pub updated: bool,
+    /// Travel the decorative wave (Vertical Forecast Tower).
+    pub animate: bool,
     pub look: Look,
     pub locale: TextOptions,
 }
@@ -644,17 +670,298 @@ impl WeatherLayout {
             WeatherLayout::UvDial => "uv-dial",
         }
     }
+
+    /// The real content settings of this layout.
+    pub fn controls(self) -> WeatherControls {
+        use WeatherLayout::*;
+        let mut c = WeatherControls::default();
+        let place = |c: &mut WeatherControls| c.place = true;
+        let condition = |c: &mut WeatherControls| c.condition = true;
+        let details = |c: &mut WeatherControls| c.details = true;
+        let high_low = |c: &mut WeatherControls| c.high_low = true;
+        match self {
+            Hero => {
+                place(&mut c);
+                condition(&mut c);
+                details(&mut c);
+            }
+            WeatherClockBar => condition(&mut c),
+            VerticalForecastTower => {
+                place(&mut c);
+                condition(&mut c);
+                c.days = Some((1, 4));
+                c.animate = true;
+            }
+            WeatherForecast4Days => c.days = Some((1, 4)),
+            WeatherAndCalendar => {
+                condition(&mut c);
+                high_low(&mut c);
+                c.events = true;
+            }
+            MaterialWeatherCard => place(&mut c),
+            MaterialWeatherCompact => condition(&mut c),
+            WeatherForecastWeekly => {
+                place(&mut c);
+                condition(&mut c);
+            }
+            MaterialWeatherRounded => condition(&mut c),
+            MaterialAirQuality | MaterialUvIndex => {
+                place(&mut c);
+                details(&mut c);
+            }
+            WeatherForecastHourly => {
+                place(&mut c);
+                condition(&mut c);
+            }
+            MaterialSunrise | MaterialSunset | MaterialSunriseSunset => details(&mut c),
+            MaterialWeatherBar => {
+                place(&mut c);
+                condition(&mut c);
+            }
+            MaterialWeatherForecast4Days => {
+                place(&mut c);
+                condition(&mut c);
+                c.days = Some((1, 4));
+            }
+            CloverAirQuality | CloverUvIndex => details(&mut c),
+            TriCellRibbon => {
+                condition(&mut c);
+                high_low(&mut c);
+            }
+            QuatrefoilNight => {
+                place(&mut c);
+                condition(&mut c);
+                c.precipitation = true;
+            }
+            ConditionsBento => {
+                place(&mut c);
+                condition(&mut c);
+                details(&mut c);
+                c.precipitation = true;
+            }
+            FourHourStrip => details(&mut c),
+            TriHourSquare => {
+                condition(&mut c);
+                details(&mut c);
+            }
+            Moonphase => details(&mut c),
+            WeatherCard3 => {
+                place(&mut c);
+                condition(&mut c);
+                details(&mut c);
+                c.precipitation = true;
+                c.updated = true;
+            }
+            WindSpeedDirection | WindCompass => details(&mut c),
+            MaterialWeatherPill => condition(&mut c),
+            WeatherBento => {
+                place(&mut c);
+                condition(&mut c);
+                details(&mut c);
+                high_low(&mut c);
+            }
+            HourlyCurve => {
+                place(&mut c);
+                condition(&mut c);
+            }
+            DailyRangeStrip => c.days = Some((1, 5)),
+            WeatherForecast7Days => c.days = Some((1, 7)),
+            WeatherSummary => {
+                place(&mut c);
+                condition(&mut c);
+                details(&mut c);
+                high_low(&mut c);
+            }
+            FeelsLikeTile => {
+                place(&mut c);
+                condition(&mut c);
+            }
+            RainForecast => place(&mut c),
+            PressureCard => {
+                place(&mut c);
+                condition(&mut c);
+            }
+            MoonriseCard => details(&mut c),
+            SunriseArc | SunsetArc => place(&mut c),
+            WeatherMosaic => {
+                place(&mut c);
+                condition(&mut c);
+                details(&mut c);
+            }
+            ForecastTimeline => {
+                place(&mut c);
+                condition(&mut c);
+                c.days = Some((2, 5));
+            }
+            AirQualityBars | UvDial => {
+                place(&mut c);
+                details(&mut c);
+            }
+        }
+        c
+    }
 }
 
 impl Default for WeatherWidget {
     fn default() -> Self {
-        Self { layout: WeatherLayout::Hero, location: true, details: true, days: ranges::WEATHER_DAYS_DEFAULT, look: Look::default(), locale: TextOptions::default() }
+        Self {
+            layout: WeatherLayout::Hero,
+            location: true,
+            details: true,
+            days: ranges::WEATHER_DAYS_DEFAULT,
+            condition: true,
+            high_low: true,
+            precipitation: true,
+            events: true,
+            updated: true,
+            animate: true,
+            look: Look::default(),
+            locale: TextOptions::default(),
+        }
     }
+}
+
+/// Which content controls a weather layout actually draws, so Studio
+/// offers only settings that change the card.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct WeatherControls {
+    pub place: bool,
+    pub condition: bool,
+    pub details: bool,
+    pub high_low: bool,
+    pub precipitation: bool,
+    pub events: bool,
+    pub updated: bool,
+    pub animate: bool,
+    /// Inclusive day-count range, for cards with a day list.
+    pub days: Option<(u32, u32)>,
 }
 
 impl WeatherWidget {
     pub fn days(&self) -> u32 {
         self.days.clamp(ranges::WEATHER_DAYS.0, ranges::WEATHER_DAYS.1)
+    }
+}
+
+/// How the Color Code card writes and copies its color.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ColorFormat {
+    #[default]
+    Hex,
+    Rgb,
+    Hsl,
+    Oklch,
+}
+
+/// How the Pomodoro capsule writes its time.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PomodoroDisplay {
+    #[default]
+    Minutes,
+    Clock,
+}
+
+/// Which part of the timer the Pomodoro capsule's fill shows.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PomodoroProgress {
+    #[default]
+    Remaining,
+    Elapsed,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProductivityWidget {
+    pub layout: ProductivityLayout,
+    /// Clipboard: how many recent items show (1–4).
+    pub rows: u32,
+    /// Clipboard: the "N saved" header count.
+    pub show_count: bool,
+    /// Clipboard, Paste and Color Code: copy buttons.
+    pub show_copy: bool,
+    /// Focus Session: the phase label ("Focus", "Short break"…).
+    pub show_phase: bool,
+    /// Focus Session: "Round 3 of 4".
+    pub show_rounds: bool,
+    /// Focus Session: the wavy progress line and its track.
+    pub show_progress: bool,
+    /// Focus Session: travel the wavy progress line while running.
+    pub animate: bool,
+    /// Paste: the Text row.
+    pub show_text: bool,
+    /// Paste: the Link row.
+    pub show_link: bool,
+    /// Color Code: the eyedropper button.
+    pub show_picker: bool,
+    pub color_format: ColorFormat,
+    pub display: PomodoroDisplay,
+    pub progress: PomodoroProgress,
+    pub look: Look,
+    pub locale: TextOptions,
+}
+
+impl Default for ProductivityWidget {
+    fn default() -> Self {
+        Self {
+            layout: ProductivityLayout::default(),
+            rows: ranges::PRODUCTIVITY_ROWS_DEFAULT,
+            show_count: true,
+            show_copy: true,
+            show_phase: true,
+            show_rounds: true,
+            show_progress: true,
+            animate: true,
+            show_text: true,
+            show_link: true,
+            show_picker: true,
+            color_format: ColorFormat::default(),
+            display: PomodoroDisplay::default(),
+            progress: PomodoroProgress::default(),
+            look: Look::default(),
+            locale: TextOptions::default(),
+        }
+    }
+}
+
+/// The Productivity collection cards (clipboard, focus timer, colour code,
+/// paste and the vertical Pomodoro capsule).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProductivityLayout {
+    #[default]
+    Clipboard,
+    FocusSession,
+    ColorCode,
+    Paste,
+    Pomodoro,
+}
+
+impl ProductivityLayout {
+    pub const ALL: [ProductivityLayout; 5] = [
+        ProductivityLayout::Clipboard,
+        ProductivityLayout::FocusSession,
+        ProductivityLayout::ColorCode,
+        ProductivityLayout::Paste,
+        ProductivityLayout::Pomodoro,
+    ];
+
+    /// The layout for a stable id, when known.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|layout| layout.id() == id)
+    }
+
+    /// The stable kebab-case id used by the widget registry and config.
+    pub fn id(self) -> &'static str {
+        match self {
+            ProductivityLayout::Clipboard => "clipboard",
+            ProductivityLayout::FocusSession => "focus-session",
+            ProductivityLayout::ColorCode => "color-code",
+            ProductivityLayout::Paste => "paste",
+            ProductivityLayout::Pomodoro => "pomodoro",
+        }
     }
 }
 
@@ -1840,4 +2147,32 @@ mod tests {
         assert_eq!(picked, [StatsMeasure::Gpu, StatsMeasure::Temperature]);
         assert_eq!(w.kind.plugin(), "desktop-info");
     }
+    #[test]
+    fn every_weather_style_offers_at_least_one_real_control() {
+        for layout in WeatherLayout::ALL {
+            let c = layout.controls();
+            let any = c.place || c.condition || c.details || c.high_low || c.precipitation || c.events || c.updated || c.animate || c.days.is_some();
+            assert!(any, "{layout:?} would show an empty Content tab");
+            if let Some((lo, hi)) = c.days {
+                assert!(lo >= 1 && lo <= hi && hi <= ranges::WEATHER_DAYS.1, "{layout:?}: {lo}..{hi}");
+            }
+        }
+        assert!(WeatherLayout::Hero.controls().days.is_none(), "the hero draws no day list");
+        let old: DesktopWidget = toml::from_str("id = \"w\"\nkind = \"weather\"\nlayout = \"vertical-forecast-tower\"\n").expect("an old weather widget still parses");
+        let WidgetKind::Weather(w) = &old.kind else { panic!("a weather widget") };
+        assert_eq!(w.layout, WeatherLayout::VerticalForecastTower);
+        assert!(w.location && w.condition && w.details && w.high_low && w.precipitation && w.events && w.updated && w.animate, "new switches default on");
+    }
+
+    #[test]
+    fn productivity_switches_default_on_and_old_cards_still_load() {
+        let p = ProductivityWidget::default();
+        assert!(p.show_count && p.show_copy && p.show_phase && p.show_rounds && p.show_progress && p.animate && p.show_text && p.show_link && p.show_picker);
+        assert_eq!((p.rows, p.color_format, p.display, p.progress), (ranges::PRODUCTIVITY_ROWS_DEFAULT, ColorFormat::Hex, PomodoroDisplay::Minutes, PomodoroProgress::Remaining));
+        let old: DesktopWidget = toml::from_str("id = \"p\"\nkind = \"productivity\"\nlayout = \"focus-session\"\n").expect("an old productivity widget still parses");
+        let WidgetKind::Productivity(w) = &old.kind else { panic!("a productivity widget") };
+        assert_eq!(w.layout, ProductivityLayout::FocusSession);
+        assert_eq!(w, &ProductivityWidget { layout: ProductivityLayout::FocusSession, ..p });
+    }
+
 }

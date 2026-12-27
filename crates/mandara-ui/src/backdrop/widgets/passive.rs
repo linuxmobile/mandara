@@ -232,7 +232,7 @@ fn tone(palette: &MandaraPalette) -> image::RgbImage {
 }
 
 fn scene(cfg: &Widgets, spec: &PaintSpec) -> WidgetScene {
-    let scene = WidgetScene {
+    WidgetScene {
         items: cfg.items.clone(),
         on_surface: spec.palette.on_surface,
         warning: spec.palette.warning_amber,
@@ -248,9 +248,9 @@ fn scene(cfg: &Widgets, spec: &PaintSpec) -> WidgetScene {
         forecast: spec.forecast.clone(),
         world_cities: mandara_services::world_clock::DEFAULT_CITIES.iter().map(|city| (*city).into()).collect(),
         weather: spec.forecast.as_ref().map(|f| (f.icon, cfg.units.format_degrees(f.temp))),
+        reduce_motion: true,
         ..Default::default()
-    };
-    scene
+    }
 }
 
 /// Paint public widgets into a bounded offscreen canvas without interactive actions.

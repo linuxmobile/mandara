@@ -43,7 +43,7 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
         DailyStrings {
             day: if is_today { l.word(tk("Today")) } else { l.date(d, "%a") },
             weekday: l.date(d, "%a"),
-            icon: *icon,
+            icon,
             min: deg(*min),
             max: deg(*max),
             min_c: *min,
@@ -54,14 +54,18 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
     }).collect();
     let hourly: Vec<HourlyStrings> = f.hours.iter().take(12).enumerate().map(|(i, (hour, icon, temp))| HourlyStrings {
         label: if i == 0 { l.word(tk("Now")) } else { hour_label(*hour, scene.h24, &l) },
-        icon: *icon,
+        icon,
         temp: deg(*temp),
         temp_c: *temp,
         precip: String::new(),
     }).collect();
-    let (high, low) = today_range.map_or_else(|| {
-        f.days.first().map_or((String::new(), String::new()), |(_, _, min, max)| (deg(*max), deg(*min)))
-    }, |(min, max)| (deg(max), deg(min)));
+    let (high, low) = if w.high_low {
+        today_range.map_or_else(|| {
+            f.days.first().map_or((String::new(), String::new()), |(_, _, min, max)| (deg(*max), deg(*min)))
+        }, |(min, max)| (deg(max), deg(min)))
+    } else {
+        (String::new(), String::new())
+    };
     let uv = f.uv_index.max(0.0);
     let uv_label_key = if uv < 3.0 { tk("Low") } else if uv < 6.0 { tk("Moderate") } else if uv < 8.0 { tk("High") } else if uv < 11.0 { tk("Very high") } else { tk("Extreme") };
     let uv_text = if (uv - uv.round()).abs() < 0.05 { format!("{}", uv.round() as i32) } else { format!("{uv:.1}") };
@@ -79,25 +83,29 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
         }
         None => ("—".into(), 0.0, l.word(tk("Unknown"))),
     };
-    let rain = if scene.units.is_imperial() { l.digits(format!("{:.2} in", f.precipitation / 25.4)) } else { l.digits(format!("{:.1} mm", f.precipitation)) };
-    let rain_chance = l.digits(format!("{}%", f.rain_chance));
-    let rain_chance_fraction = f32::from(f.rain_chance) / 100.0;
+    // A card that has no precipitation switch always shows rain (the Rain
+    // Forecast card's whole point), even after the setting was turned off
+    // on another layout of the same widget.
+    let precipitation = w.precipitation || !w.layout.controls().precipitation;
+    let rain = if precipitation { if scene.units.is_imperial() { l.digits(format!("{:.2} in", f.precipitation / 25.4)) } else { l.digits(format!("{:.1} mm", f.precipitation)) } } else { String::new() };
+    let rain_chance = if precipitation { l.digits(format!("{}%", f.rain_chance)) } else { String::new() };
+    let rain_chance_fraction = if precipitation { f32::from(f.rain_chance) / 100.0 } else { 0.0 };
     let pressure = l.digits(format!("{:.0} hPa", f.pressure));
     let clock = l.digits(if scene.h24 { now.format("%H:%M").to_string() } else { now.format("%-I:%M %p").to_string() });
-    let updated = l.digits(l.word(tk("Updated {time}")).replace("{time}", &clock));
+    let updated = if w.updated { l.digits(l.word(tk("Updated {time}")).replace("{time}", &clock)) } else { String::new() };
     let weekday = l.date(&today, "%A");
     let day_number = l.digits(today.day().to_string());
     let month = l.date(&today, "%B");
     let from_start = (today.weekday().num_days_from_monday() + 7 - scene.week_start % 7) % 7;
     let first = today - chrono::Duration::days(i64::from(from_start));
     let week = (0..7).map(|i| first + chrono::Duration::days(i)).map(|d| (l.date(&d, "%a"), l.digits(d.day().to_string()), d == today)).collect();
-    let next_event = scene.data.events.iter().find(|e| e.end_ms > now.timestamp_millis()).and_then(|e| {
+    let next_event = if w.events { scene.data.events.iter().find(|e| e.end_ms > now.timestamp_millis()) } else { None }.map(|e| {
         let time = if e.all_day {
             l.word(tk("All day"))
         } else {
             Local.timestamp_millis_opt(e.start_ms).single().map(|t| l.digits(if scene.h24 { t.format("%H:%M").to_string() } else { t.format("%-I:%M %p").to_string() })).unwrap_or_default()
         };
-        Some((time, e.title.clone()))
+        (time, e.title.clone())
     });
     let phase = super::sky::moon_phase(now.timestamp());
     let phase_key = match ((phase * 8.0).round() as usize) % 8 {
@@ -126,7 +134,7 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
         today: today_range,
         icon: f.icon,
         temp,
-        condition: l.word(&f.condition),
+        condition: if w.condition { l.word(&f.condition) } else { String::new() },
         place: if w.location { f.place.clone() } else { String::new() },
         humidity,
         wind,
@@ -181,6 +189,8 @@ pub fn weather(w: &WeatherWidget, scene: &WidgetScene, now: &DateTime<Local>) ->
         label_air: l.word(tk("Air quality")),
         label_moon: l.word(tk("Moon")),
         label_aqi: l.word(tk("AQI")),
+        detailed: w.details,
+        wave_phase: if w.animate { super::wave_phase_at(now.timestamp_millis(), scene.reduce_motion) } else { 0.0 },
     }
 }
 
@@ -417,6 +427,7 @@ fn at(y: i32, m: u32, d: u32) -> DateTime<Local> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mandara_config::desktop_widgets::WeatherLayout;
 
     #[test]
     fn daily_ranges_follow_render_time_in_the_forecast_timezone() {
@@ -505,6 +516,40 @@ mod tests {
         }
         let none = weather(&WeatherWidget::default(), &WidgetScene::default(), &now);
         assert!(none.days.is_empty() && none.place.is_empty() && none.humidity.is_empty() && none.wind.is_empty());
+    }
+
+    #[test]
+    fn weather_content_switches_clear_only_their_text() {
+        let now = at(2026, 11, 1);
+        let scene = WidgetScene {
+            forecast: Some(sample_forecast(now.date_naive())),
+            data: crate::backdrop::widgets::WidgetData {
+                events: vec![crate::backdrop::widgets::EventItem {
+                    day: now.date_naive(),
+                    last_day: now.date_naive(),
+                    start_ms: now.timestamp_millis() + 3_600_000,
+                    end_ms: now.timestamp_millis() + 7_200_000,
+                    all_day: false,
+                    title: "Standup".into(),
+                    color: None,
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let full = weather(&WeatherWidget { layout: WeatherLayout::WeatherAndCalendar, ..Default::default() }, &scene, &now);
+        assert!(!full.condition.is_empty() && !full.high.is_empty() && !full.low.is_empty() && full.next_event.is_some());
+        let off = WeatherWidget { layout: WeatherLayout::WeatherAndCalendar, condition: false, high_low: false, events: false, ..Default::default() };
+        let s = weather(&off, &scene, &now);
+        assert!(s.condition.is_empty() && s.high.is_empty() && s.low.is_empty() && s.next_event.is_none());
+        let quat = weather(&WeatherWidget { layout: WeatherLayout::QuatrefoilNight, precipitation: false, ..Default::default() }, &scene, &now);
+        assert!(quat.rain.is_empty() && quat.rain_chance.is_empty() && quat.rain_chance_fraction == 0.0);
+        let rain = weather(&WeatherWidget { layout: WeatherLayout::RainForecast, precipitation: false, ..Default::default() }, &scene, &now);
+        assert!(!rain.rain.is_empty() && !rain.rain_chance.is_empty(), "Rain Forecast always shows rain");
+        let updated = weather(&WeatherWidget { layout: WeatherLayout::WeatherCard3, updated: false, animate: false, ..Default::default() }, &scene, &now);
+        assert!(updated.updated.is_empty() && updated.wave_phase == 0.0);
+        let place = weather(&WeatherWidget { layout: WeatherLayout::WeatherMosaic, location: false, ..Default::default() }, &scene, &now);
+        assert!(place.place.is_empty());
     }
 
     #[test]

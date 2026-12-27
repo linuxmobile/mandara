@@ -360,10 +360,7 @@ fn portable_widget(mut w: DesktopWidget) -> DesktopWidget {
 
 /// Widget kinds a Look may carry (no images, no personal data).
 fn portable_kind(kind: &WidgetKind) -> bool {
-    match kind {
-        WidgetKind::Clock(_) | WidgetKind::Date(_) => true,
-        _ => false,
-    }
+    matches!(kind, WidgetKind::Clock(_) | WidgetKind::Date(_))
 }
 
 fn drop_forbidden(t: &mut Table) {

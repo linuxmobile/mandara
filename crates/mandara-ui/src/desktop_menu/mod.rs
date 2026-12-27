@@ -385,11 +385,12 @@ pub enum AddCategory {
     System,
     Weather,
     Tasks,
+    Productivity,
     More,
 }
 
 impl AddCategory {
-    pub const ALL: [AddCategory; 6] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Weather, AddCategory::Tasks, AddCategory::More];
+    pub const ALL: [AddCategory; 7] = [AddCategory::Clocks, AddCategory::Media, AddCategory::System, AddCategory::Weather, AddCategory::Tasks, AddCategory::Productivity, AddCategory::More];
 
     /// The shelf of a plugin's widgets (third-party ones: More).
     pub fn of(plugin: &str) -> Self {
@@ -399,6 +400,7 @@ impl AddCategory {
             "desktop-info" => AddCategory::System,
             "desktop-weather" => AddCategory::Weather,
             "todo" => AddCategory::Tasks,
+            "desktop-productivity" => AddCategory::Productivity,
             _ => AddCategory::More,
         }
     }
@@ -411,6 +413,7 @@ impl AddCategory {
             AddCategory::System => tk("System & shortcuts"),
             AddCategory::Weather => tk("Weather & sky"),
             AddCategory::Tasks => tk("To-Do & Notes"),
+            AddCategory::Productivity => tk("Productivity"),
             AddCategory::More => tk("More widgets"),
         }
     }
@@ -423,6 +426,7 @@ impl AddCategory {
             AddCategory::System => "cpu",
             AddCategory::Weather => "cloud-sun",
             AddCategory::Tasks => "list-check",
+            AddCategory::Productivity => "clipboard",
             AddCategory::More => "package",
         }
     }
@@ -525,6 +529,7 @@ fn shelf_fit(cat: AddCategory) -> (PosterFit, u32) {
         AddCategory::System => (BADGE_POSTER_APP, 140),
         AddCategory::Weather => (BADGE_POSTER_FLOWER, 240),
         AddCategory::Tasks => (BADGE_POSTER_BUN, 80),
+        AddCategory::Productivity => (BADGE_POSTER_BUN, 160),
         AddCategory::More => (BADGE_POSTER_DIAMOND, 200),
     }
 }

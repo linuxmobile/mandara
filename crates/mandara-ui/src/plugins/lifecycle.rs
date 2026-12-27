@@ -264,6 +264,7 @@ mod tests {
         "desktop-countdown",
         "desktop-info",
         "desktop-now-playing",
+        "desktop-productivity",
         "desktop-weather",
         "desktop-world-clock",
         "displays",

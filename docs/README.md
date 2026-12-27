@@ -36,7 +36,7 @@ Everything about Mandara, one topic per page. If you are new, install first, the
 
 | Page                                               | What is in it                                                                                                                                                           |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Plugins](plugins.md)                              | The built-in plugins (94 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
+| [Plugins](plugins.md)                              | The built-in plugins (95 built-in plugins in the current catalog), the plugin system, and the marketplace. The [authoring guide](../PLUGINS.md) covers writing your own |
 | [Scripting, automation and agents](agent-ready.md) | Driving Mandara from scripts and AI agents, with hooks and skills                                                                                                       |
 | [Commands](commands.md)                            | The command tour, grouped by area                                                                                                                                       |
 | [Configuration](configuration.md)                  | Every setting, organised by Studio page                                                                                                                                 |

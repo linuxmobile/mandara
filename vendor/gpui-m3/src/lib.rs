@@ -15,6 +15,7 @@ pub mod motion;
 pub mod shapes;
 pub mod syntax;
 pub mod theme;
+pub mod wave;
 
 use gpui::App;
 

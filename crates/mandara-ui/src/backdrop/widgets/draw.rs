@@ -126,6 +126,7 @@ impl Inks {
             InkRole::Sun => self.warning,
             InkRole::Fluff => Color::oklch(0.985, 0.004, self.primary.hue()),
             InkRole::Rgb(v) => Color::from_rgba8((v >> 16) as u8, (v >> 8) as u8, v as u8, u8::MAX),
+            InkRole::OnRgb(v) => on_accent(Color::from_rgba8((v >> 16) as u8, (v >> 8) as u8, v as u8, u8::MAX)),
         }
     }
 
@@ -514,13 +515,10 @@ fn draw(pm: &mut PixmapMut<'_>, text: &mut TextPainter, m: &Mark, (dx, dy): (f32
             let path = lp::rounded_rect_corners(x + dx, y + dy, *w, *h, *corners);
             if *width > 0.0 { lp::stroke(pm, &path, &solid(color, alpha), *width) } else { lp::fill(pm, &path, &solid(color, alpha)) }
         }
-        MarkKind::Wave { x, y, w, amp, waves, width } => {
-            let n = ((waves * WAVE_STEPS_PER_PERIOD).ceil() as usize).max(MIN_ARC_STEPS);
-            let pts = (0..=n).map(|i| {
-                let f = i as f32 / n as f32;
-                (x + dx + w * f, y + dy + amp * (f * waves * std::f32::consts::TAU).sin())
-            });
-            if let Some(p) = polyline(pts, false) {
+        MarkKind::Wave { x, y, w, amp, waves, width, phase } => {
+            let wavelength = if *waves > 0.0 { w / waves } else { *w };
+            let pts = gpui_m3::wave::sample(x + dx, x + dx + w, y + dy, *amp, wavelength, *phase, wavelength / WAVE_STEPS_PER_PERIOD);
+            if let Some(p) = polyline(pts.into_iter(), false) {
                 pm.stroke_path(&p, &solid(color, alpha), &stroke(*width), t, None);
             }
         }

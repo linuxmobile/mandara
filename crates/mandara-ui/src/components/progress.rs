@@ -10,9 +10,6 @@ use gpui::{Div, ElementId, ParentElement as _, SharedString, Styled, div, px};
 use mandara_core::ToGpui as _;
 use mandara_theme::Color;
 
-/// Stiffness of the critically damped glide between value updates (the
-/// house glide `progress_fill` uses for download fills).
-
 /// The wave's travel: one wavelength flows by in this many seconds
 /// toward the reading start (measured off a media slider at a steady
 /// value: just over one wavelength per second, crests streaming

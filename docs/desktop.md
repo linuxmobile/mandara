@@ -160,8 +160,11 @@ Beyond clocks, you can place the weather in 44 Material 3 Expressive styles:
 the two-pane hero card, clock bar, vertical forecast tower, weekly and hourly
 forecasts, weekly calendar strip, air quality and UV gauges, sunrise and
 sunset cards, moonphase, wind compass, thermometer, pressure, rain and bento
-grids. Each scales with its size setting and fits long text. A world clock
-lists your cities with their times, a countdown built
+grids. Each scales with its size setting and fits long text. In Studio, the
+Content face of each weather style lists only the switches that style paints:
+place name, condition, details, high and low, precipitation, next calendar
+event, updated time, forecast days and the tower's wave motion where they
+apply. A world clock lists your cities with their times, a countdown built
 from tiles (minutes left today, days to the weekend, the month, the year, or
 your date), a painted month calendar or week strip with your events, the
 player card (cover and transport while music plays), system stats as separate
@@ -169,9 +172,30 @@ CPU, RAM, GPU, shared-memory, temperature or battery cards (or several side by
 side), screen time, your GitHub contribution year, and a dark To-Do & Notes
 card with a tab for each.
 
-Clocks and calendars redraw once a minute. Only a seconds hand, or the stacked
-digits' small seconds, animates each second, and only while the desktop is in
-sight. GitHub contributions go online only once you switch that on.
+The Productivity cards cover the clipboard history (Clipboard and Paste), the
+focus timer (Focus Session with its round count and wavy progress line), the
+last picked color (Color Code, with copy and eyedropper buttons) and the
+vertical Pomodoro capsule. They read live values from the clipboard service,
+the color picker history and the shared Pomodoro timer, paint themselves from
+the active theme's surface and accent tokens, and keep their controls: copy a
+clipboard row or color code, open the clipboard panel, run the eyedropper, and
+start or pause the timer from either focus card. Studio's Content face changes
+what that card paints: clipboard rows, saved count and copy buttons; Paste's
+Text and Link rows; Focus Session's phase label, round count, progress line
+and wave motion; Color Code's format (Hex, RGB, HSL or OKLCH), copy and
+eyedropper buttons; and whether the Pomodoro capsule shows minutes or clock
+time and fills with remaining or elapsed time. Their sheet shows only Font and
+Content, since each card paints its own upright, theme-toned face.
+All painted widget text, weather and Productivity included, follows
+Typography's roundness setting on Google Sans Flex.
+
+Clocks and calendars redraw once a minute. Only a seconds hand, the stacked
+digits' small seconds or a running focus timer animates each second, and only
+while the desktop is in sight. The vertical forecast tower's wavy line and the
+Focus Session's wavy progress travel continuously at Material's 30 fps (one
+wavelength per second) with the same geometry as `gpui-m3`'s wavy indicator,
+and hold still under reduced motion. GitHub contributions go online only once
+you switch that on.
 
 A widget that still needs setting up, with no GitHub user for example or its
 plugin off, shows its icon and a short line saying why. Where a setting fixes
@@ -181,7 +205,7 @@ sample data, marked Preview.
 
 ### Shapes and frames
 
-Every painted widget can sit on a circle, a squircle, a scalloped cookie, a flower, a pentagon, chamfered corners, a stadium pill, a slanted card, or torn paper. Add an outline, a soft or hard directional shadow, and a header line. Frames include a classic window title bar, washi tape, and a polaroid. Any widget can be turned and mirrored.
+Every painted widget can sit on a circle, a squircle, a scalloped cookie, a flower, a pentagon, chamfered corners, a stadium pill, a slanted card, or torn paper. Add an outline, a soft or hard directional shadow, and a header line. Frames include a classic window title bar, washi tape, and a polaroid. Any widget except the upright self-painted Weather and Productivity cards can be turned and mirrored.
 
 The same shapes are offered wherever a widget draws a check box, a cell, a cover, or a marker, so a widget can look like the original you have in mind. Studio → Desktop → Widgets → Shape and frame holds these choices.
 
@@ -203,7 +227,7 @@ With weather enabled, a desktop weather widget keeps its forecast active even wi
 
 ### Widgets are plugins
 
-Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing, Desktop calendar, Desktop weather, Desktop world clock, Countdown and Desktop info. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)); third-party plugin widgets sit on their own small card surfaces.
+Each widget kind comes from a first-party plugin under Studio → Plugins → Desktop widgets: Desktop clocks, Now playing, Desktop calendar, Desktop weather, Desktop world clock, Countdown, Desktop info and Desktop productivity. Switching a plugin off hides its widgets without removing them, and takes it out of the Add widget menus. Third-party WebAssembly plugins can offer desktop widgets too ([PLUGINS.md](../PLUGINS.md#desktop-widgets)); third-party plugin widgets sit on their own small card surfaces.
 
 Every widget stays fully on screen and clear of the bar at any resolution. Widgets are drawn in software into small shared-memory layers, so they use no video memory. They redraw only when they change, nothing runs until you add one, and a removed widget's layer is freed at once. Moving a widget only moves its layer. It is painted again once, where you drop it.
 
@@ -220,12 +244,12 @@ The widget gallery fits each preview to its card and renders at your display's p
 
 ### Right-click the desktop
 
-Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the player card, CPU, RAM, GPU, shared-memory, temperature and battery cards, weather, a world clock, a countdown, the to-do card, and any third-party plugin's widgets. Studio has the rest.
+Right-clicking the desktop opens a ring menu: icon buttons on a ring of chromatic glass that blooms out of the click. The ring holds Edit desktop and Add widget, show or hide widgets, change or skip the wallpaper, Themes & looks, display settings, a terminal, a screenshot, and Studio. Add widget offers a few widgets from every desktop widget plugin that is on: clocks, the player card, CPU, RAM, GPU, shared-memory, temperature and battery cards, weather, a world clock, a countdown, the to-do card, the five productivity cards, and any third-party plugin's widgets. Studio has the rest.
 
 A few controls shape how the rings behave:
 
 - **Point, or flick.** A glowing arc follows the pointer round the ring, and the middle names the item, with its keybind. Click to pick it. Or hold the right button, move toward an item, and let go. One motion, no aiming. A plain right-click leaves the ring open. Arrow keys, Tab, and Home / End turn the selection. Enter picks, Esc closes. Click the middle or anywhere outside to close, and right-click elsewhere to move the ring.
-- **Add widget** opens an outer ring of glass pearls next to its item: its shelves (Clocks & time, Music, System, Weather, More widgets; a shelf of one widget is that widget). Pointing at a shelf opens its widgets as the next ring out, every widget with an icon of its own. With ten widgets or fewer, they sit on one ring. Flick through the levels in one motion and let go on a widget. The middle, or Esc, goes back one level. Near a screen edge or corner the rings move in, or turn, so every item stays on screen on every display and scale, mirrored in right-to-left languages. The classic list keeps one flyout, with a hairline between shelves. The poster card instead groups its rows in tonal blocks, fills the row under the pointer as one bright pill, and opens Add widget as pages inside the card (shelves, then their kinds; ‹ goes back).
+- **Add widget** opens an outer ring of glass pearls next to its item: its shelves (Clocks & time, Music, System, Weather, Productivity, To-Do & Notes, More widgets; a shelf of one widget is that widget). Pointing at a shelf opens its widgets as the next ring out, every widget with an icon of its own. With ten widgets or fewer, they sit on one ring. Flick through the levels in one motion and let go on a widget. The middle, or Esc, goes back one level. Near a screen edge or corner the rings move in, or turn, so every item stays on screen on every display and scale, mirrored in right-to-left languages. The classic list keeps one flyout, with a hairline between shelves. The poster card instead groups its rows in tonal blocks, fills the row under the pointer as one bright pill, and opens Add widget as pages inside the card (shelves, then their kinds; ‹ goes back).
 - **Motion** follows Studio → Motion (speed, feel, reduced motion, where a short fade replaces the bloom) unless you give the ring its own speed.
 - **Studio → Desktop → Context menu** picks the ring, the classic list or the poster card, which items show and in which order, and programs of your own (a name, an icon, and a command, run directly, never through a shell). It also sets the ring's size, its items' size, where labels go (in the middle, beside the ring, always), how it opens (click, press-drag-release, or both), when Add widget opens, the glass opacity, and the animation, with a live preview. Ring-only settings lock while another style is picked, with the reason said.
 

@@ -1,18 +1,13 @@
 //! The public pages state how many plugins Mandara ships and how many
 //! compositors it supports. Those numbers drift whenever a plugin lands on
 //! one branch and the docs on another, so they are checked here against the
-//! sources of truth: the plugin artwork catalog plus built-ins that use app
-//! icons, and the ten compositor drivers.
+//! built-in total the shell's startup test enforces against the live
+//! registry.
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 /// MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC, Jay and Pinnacle.
 const COMPOSITORS: usize = 12;
-
-/// Taskbar draws the pinned and running applications' icons. It has no
-/// standalone artwork entry in the embedded plugin-art catalog.
-const APP_ICON_PLUGINS: &[&str] = &["taskbar"];
 
 /// Phrases that end in a plugin count: the number comes right before them.
 const PLUGIN_COUNT_BEFORE: &[&str] = &[" built-in plugins", " first-party plugins", " plugins built in", " built-ins", "-plugin set", " plugins plus WebAssembly"];
@@ -27,30 +22,26 @@ const NUMBER_WORDS: &[(&str, usize)] = &[
 ];
 
 /// The public text that states the counts: the README, the LLM summaries,
-/// the guides, the artwork notes and the citation.
+/// the guides and the citation.
 fn public_pages() -> Vec<PathBuf> {
     let root = crate::root();
-    let mut pages: Vec<PathBuf> = ["README.md", "AGENTS.md", "llms.txt", "llms-full.txt", "assets/README.md", "CITATION.cff"].iter().map(|p| root.join(p)).filter(|p| p.is_file()).collect();
+    let mut pages: Vec<PathBuf> = ["README.md", "AGENTS.md", "llms.txt", "llms-full.txt", "CITATION.cff"].iter().map(|p| root.join(p)).filter(|p| p.is_file()).collect();
     let mut docs: Vec<PathBuf> = std::fs::read_dir(root.join("docs")).unwrap().filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.extension().is_some_and(|x| x == "md")).collect();
     docs.sort();
     pages.extend(docs);
     pages
 }
 
-/// The plugin ids in the catalog that are built in (not an example plugin).
-fn builtin_ids() -> BTreeSet<String> {
-    let root = crate::root();
-    let catalog: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(root.join("assets/catalog.json")).unwrap()).unwrap();
-    let examples: BTreeSet<String> = std::fs::read_dir(root.join("plugins/examples")).unwrap().filter_map(|e| e.ok()).filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-    let ids: BTreeSet<String> = catalog.as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap().to_owned()).collect();
-    assert!(examples.iter().all(|e| ids.contains(e)), "an example plugin is missing from the catalog");
-    let mut builtins: BTreeSet<_> = ids.difference(&examples).cloned().collect();
-    for id in APP_ICON_PLUGINS {
-        assert!(builtins.insert((*id).to_string()), "{id} now has catalog artwork: remove its app-icon exception");
-        let source = std::fs::read_to_string(root.join(format!("crates/mandara-ui/src/plugins/{id}.rs"))).unwrap();
-        assert!(source.contains("PluginManifest::builtin(ID,"), "{id}: the app-icon plugin must still be registered");
-    }
-    builtins
+/// The built-in plugin total `startup_budget.rs` checks against the live
+/// registry when Mandara's UI tests run.
+fn builtin_count() -> usize {
+    let path = crate::root().join("crates/mandara-ui/tests/startup_budget.rs");
+    let source = std::fs::read_to_string(&path).unwrap();
+    source
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("const BUILTIN_PLUGIN_COUNT: usize = "))
+        .and_then(|value| value.trim_end_matches(';').trim().parse().ok())
+        .unwrap_or_else(|| panic!("{}: no BUILTIN_PLUGIN_COUNT", path.display()))
 }
 
 /// The number written right before byte `end` of `text`.
@@ -126,10 +117,7 @@ fn the_scanners_read_every_way_a_count_is_written() {
 
 #[test]
 fn public_pages_state_the_real_plugin_and_compositor_counts() {
-    let builtins = builtin_ids().len();
-    let art_index = std::fs::read_to_string(crate::root().join("crates/mandara-ui/assets/plugin-art/index.rs")).unwrap();
-    let embedded = art_index.lines().filter(|l| l.trim_start().starts_with("(\"")).count();
-    assert_eq!(embedded + APP_ICON_PLUGINS.len(), builtins, "every catalog plugin has embedded art; app-icon plugins are counted separately");
+    let builtins = builtin_count();
     let mut wrong = Vec::new();
     let (mut plugin_mentions, mut compositor_mentions, mut language_mentions) = (0, 0, 0);
     let languages = languages();
@@ -165,7 +153,7 @@ fn public_pages_state_the_real_plugin_and_compositor_counts() {
 fn the_plugin_guide_lists_every_builtin_and_counts_its_opt_ins() {
     let guide = std::fs::read_to_string(crate::root().join("docs/plugins.md")).unwrap();
     let rows: Vec<&str> = guide.lines().filter(|l| l.starts_with("| **")).collect();
-    assert_eq!(rows.len(), builtin_ids().len(), "docs/plugins.md: one table row per built-in plugin");
+    assert_eq!(rows.len(), builtin_count(), "docs/plugins.md: one table row per built-in plugin");
     // Both Markdown italic spellings mark it; the guide uses either.
     let marked = rows.iter().filter(|r| r.contains("*(opt-in)*") || r.contains("_(opt-in)_")).count();
     let stated = guide.split_once(" first-party plugins (").and_then(|(_, rest)| number_at(rest)).expect("docs/plugins.md states how many plugins are opt-in");

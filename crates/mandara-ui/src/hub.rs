@@ -339,8 +339,15 @@ impl PluginServices {
         let weather_shown = !cfg.plugin_places(weather_id).is_empty()
             || (cfg.wallpaper.desktop_clock && cfg.wallpaper.show_date && cfg.wallpaper.show_weather)
             || cfg.desktop.widgets.painted().any(|w| w.kind.uses_weather());
+        let clipboard_widget = cfg.desktop.widgets.painted().any(|w| {
+            matches!(
+                &w.kind,
+                mandara_config::desktop_widgets::WidgetKind::Productivity(p)
+                    if matches!(p.layout, mandara_config::desktop_widgets::ProductivityLayout::Clipboard | mandara_config::desktop_widgets::ProductivityLayout::Paste)
+            )
+        });
         Self {
-            clipboard: on(crate::plugins::clipboard::ID),
+            clipboard: on(crate::plugins::clipboard::ID) || clipboard_widget,
             sampler: SAMPLER_PLUGINS.iter().any(|id| on(id)),
             weather: cfg.weather.enabled && on(weather_id) && weather_shown,
         }

@@ -124,6 +124,16 @@ several floating layers. The groups keep their tonal
 `s.surface_container` fill and radius, and the one outer surface keeps the
 elevation (the same flat groups the launcher's Poster look draws by hand).
 
+## 8. Shared wave geometry
+
+`wave` exposes the pure geometry and clock of `WavyProgress` (Material's
+12 px stroke/gap/amplitude/wavelength scaled to a height, the wave height
+at `x` and the one-wavelength-per-second travel phase). `WavyProgress`
+uses it for its active wave, and Mandara's software-painted desktop
+widgets call the same functions on their tiny-skia canvas so the wavy
+progress in Studio and on the wallpaper is the same Material Expressive
+wave (same geometry, speed and frame rate). Behaviour is unchanged.
+
 ## Updating
 
 Re-vendoring a newer gpui-m3 means replaying these sections against the new
