@@ -566,9 +566,9 @@ fn clip_polygon(subject: &[(f32, f32)], clip: &[(f32, f32)]) -> Vec<(f32, f32)> 
     output
 }
 
-/// Layered M3E Flower fan centred on a card edge, clipped to the card. The
-/// layers keep one rotation and one scale so the concentric petals stay
-/// coherent, and the square box keeps the flower round.
+/// Layered M3E Cookie12 fan centred on a card edge, clipped to the card.
+/// Every layer shares one breathing scale so the concentric smooth-lobed
+/// cookies stay aligned, and the square box keeps the cookie round.
 fn flower_fan(out: &mut Vec<Mark>, cx: f32, edge: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)], anim: Option<f32>) {
     let radius = (max_w / 2.0).min(max_h);
     if anim.is_some() {
@@ -584,15 +584,11 @@ fn flower_fan(out: &mut Vec<Mark>, cx: f32, edge: f32, max_w: f32, max_h: f32, c
         }
     }
     let t = anim.unwrap_or(0.0);
-    let turn = (t * TAU / 24.0).to_degrees();
-    let breathe = 1.0 + if anim.is_some() { 0.015 * (t * TAU / 4.0).sin() } else { 0.0 };
+    let breathe = 1.0 + if anim.is_some() { 0.025 * (t * TAU / 4.0).sin() } else { 0.0 };
     let layers = [(1.0_f32, 0.55_f32, soft()), (0.80, 1.0, soft()), (0.58, 1.0, panel())];
     for (scale, alpha, ink) in layers {
         let r = radius * scale * breathe;
-        let pts: Vec<(f32, f32)> = m3e_outline(gpui_m3::ShapeName::Flower, cx - r, edge - r, r * 2.0, r * 2.0)
-            .into_iter()
-            .map(|p| mandara_core::shape::rotate(p, (cx, edge), turn))
-            .collect();
+        let pts: Vec<(f32, f32)> = m3e_outline(gpui_m3::ShapeName::Cookie12, cx - r, edge - r, r * 2.0, r * 2.0);
         let clipped = clip_polygon(&pts, clip);
         if clipped.len() >= 3 {
             let mark = Mark::new(MarkKind::Poly { pts: clipped }, ink).flat().dim(alpha);
@@ -601,12 +597,12 @@ fn flower_fan(out: &mut Vec<Mark>, cx: f32, edge: f32, max_w: f32, max_h: f32, c
     }
 }
 
-/// Layered M3E Flower fan rising from the foot of a sun card.
+/// Layered M3E Cookie12 fan rising from the foot of a sun card.
 fn sun_fan(out: &mut Vec<Mark>, cx: f32, base: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)], anim: Option<f32>) {
     flower_fan(out, cx, base, max_w, max_h, clip, anim);
 }
 
-/// Layered M3E Flower fan hanging from the top of a sun card.
+/// Layered M3E Cookie12 fan hanging from the top of a sun card.
 fn fan_down(out: &mut Vec<Mark>, cx: f32, top: f32, max_w: f32, max_h: f32, clip: &[(f32, f32)], anim: Option<f32>) {
     flower_fan(out, cx, top, max_w, max_h, clip, anim);
 }

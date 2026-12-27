@@ -195,7 +195,7 @@ Typography's roundness setting on Google Sans Flex.
 Clocks and calendars redraw once a minute. Only a seconds hand, the stacked
 digits' small seconds or a running focus timer animates each second, and only
 while the desktop is in sight. The Vertical Forecast Tower's wave, the sunrise
-and sunset flower fans and the Focus Session's wavy progress repaint their
+and sunset cookie fans and the Focus Session's wavy progress repaint their
 live plane at Material's 30 fps while visible; the waves travel one wavelength
 per second with the same geometry as `gpui-m3`'s wavy indicator, and the Focus
 Session wave travels even while the timer is paused. Turning a card's Animate
