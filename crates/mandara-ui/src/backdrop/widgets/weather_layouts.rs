@@ -86,65 +86,14 @@ fn icon_a(out: &mut Vec<Mark>, name: &'static str, x: f32, y: f32, size: f32, in
     out.push(Mark::new(MarkKind::Icon { name, x, y, size }, ink).flat().dim(alpha));
 }
 
-fn cloud_art(out: &mut Vec<Mark>, cx: f32, cy: f32, w: f32, alpha: f32) {
-    let parts = [(-0.25_f32, 0.08_f32, 0.19_f32), (0.0, -0.06, 0.26), (0.24, 0.06, 0.20)];
-    // A soft blue rim keeps the white cloud legible on pale tinted cards.
-    for (dx, y, r) in parts {
-        disc_a(out, cx + dx * w, cy + y * w + w * 0.035, (r + 0.035) * w, panel(), 0.22 * alpha);
-    }
-    rect_a(out, cx - 0.465 * w, cy + 0.02 * w + w * 0.035, 0.93 * w, 0.33 * w, 0.165 * w, panel(), 0.22 * alpha);
-    for (dx, y, r) in parts {
-        disc_a(out, cx + dx * w, cy + y * w, r * w, InkRole::Fluff, alpha);
-    }
-    rect_a(out, cx - 0.43 * w, cy + 0.04 * w, 0.86 * w, 0.28 * w, 0.14 * w, InkRole::Fluff, alpha);
-}
-
-fn sun_blob(out: &mut Vec<Mark>, cx: f32, cy: f32, w: f32, alpha: f32) {
-    m3e_shape(out, gpui_m3::ShapeName::Sunny, cx - w / 2.0, cy - w / 2.0, w, w, InkRole::Sun, alpha);
-}
-
-fn moon_crescent(out: &mut Vec<Mark>, cx: f32, cy: f32, r: f32, ink: InkRole, cut: InkRole, alpha: f32) {
-    disc_a(out, cx, cy, r, ink, alpha);
-    disc_a(out, cx + r * 0.42, cy - r * 0.16, r * 0.90, cut, 1.0);
-}
-
 fn weather_art(out: &mut Vec<Mark>, name: &'static str, x: f32, y: f32, size: f32, alpha: f32) {
-    let (cx, cy) = (x + size / 2.0, y + size / 2.0);
-    match name {
-        "sun" => sun_blob(out, cx, cy, size * 0.86, alpha),
-        "cloud-sun" => {
-            sun_blob(out, x + size * 0.36, y + size * 0.31, size * 0.65, alpha);
-            cloud_art(out, x + size * 0.60, y + size * 0.59, size * 0.69, alpha);
-        }
-        "cloud-moon" => {
-            icon_a(out, "moon", x + size * 0.50, y + size * 0.06, size * 0.40, panel(), alpha);
-            cloud_art(out, x + size * 0.42, y + size * 0.58, size * 0.72, alpha);
-        }
-        "cloud" => cloud_art(out, cx, cy + size * 0.02, size * 0.84, alpha),
-        "rain" | "drizzle" => {
-            cloud_art(out, cx, y + size * 0.40, size * 0.84, alpha);
-            for k in [-0.22_f32, 0.0, 0.22] {
-                line_a(out, (cx + k * size, y + size * 0.68), (cx + k * size - size * 0.06, y + size * 0.93), size * 0.09, panel(), alpha);
-            }
-        }
-        "snow" => {
-            cloud_art(out, cx, y + size * 0.40, size * 0.84, alpha);
-            for k in [-0.22_f32, 0.0, 0.22] {
-                disc_a(out, cx + k * size, y + size * 0.83, size * 0.07, panel(), alpha);
-            }
-        }
-        "fog" => {
-            for i in 0..3 {
-                line_a(out, (x + size * 0.18, y + size * (0.30 + i as f32 * 0.20)), (x + size * 0.82, y + size * (0.30 + i as f32 * 0.20)), size * 0.08, panel(), alpha);
-            }
-        }
-        "bolt" => {
-            cloud_art(out, cx, y + size * 0.40, size * 0.84, alpha);
-            out.push(Mark::new(MarkKind::Poly { pts: vec![(x + size * 0.56, y + size * 0.62), (x + size * 0.38, y + size * 0.82), (x + size * 0.55, y + size * 0.82), (x + size * 0.44, y + size * 1.0), (x + size * 0.72, y + size * 0.72), (x + size * 0.55, y + size * 0.72)] }, InkRole::Sun).flat().dim(alpha));
-        }
-        "moon" => icon_a(out, "moon", x + size * 0.12, y + size * 0.12, size * 0.76, panel(), alpha),
-        _ => icon_a(out, name, x, y, size, panel(), alpha),
-    }
+    let (icon, ink) = match name {
+        "sun" | "cloud-sun" | "bolt" => (name, InkRole::Sun),
+        "drizzle" => ("rain", panel()),
+        "cloud" | "cloud-moon" | "rain" | "snow" | "fog" | "moon" => (name, panel()),
+        _ => (name, panel()),
+    };
+    icon_a(out, icon, x, y, size, ink, alpha);
 }
 
 /// Places text in the `[x, x + width]` region, aligned from the reading
@@ -460,7 +409,7 @@ fn material_weather_rounded(role: FontRole, s: &WeatherStrings, k: f32, m: &mut 
     let px = |v: f32| v * k;
     let (w, h) = (px(230.0), px(230.0));
     let mut out = Vec::new();
-    m3e_shape(&mut out, gpui_m3::ShapeName::Clover8, px(8.0), px(8.0), w - px(16.0), h - px(16.0), tint(), 1.0);
+    m3e_shape(&mut out, gpui_m3::ShapeName::Cookie9, px(8.0), px(8.0), w - px(16.0), h - px(16.0), tint(), 1.0);
     weather_art(&mut out, s.icon, (w - px(68.0)) / 2.0, px(46.0), px(68.0), 1.0);
     label(&mut out, m, &s.temp_full, style(role, px(42.0), face::BOLD), px(14.0), px(126.0), w - px(28.0), deep(), 0.5, s.rtl);
     if !s.condition.is_empty() {
@@ -695,7 +644,7 @@ fn clover_metric(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure
     let px = |v: f32| v * k;
     let (w, h) = (px(230.0), px(230.0));
     let mut out = Vec::new();
-    m3e_shape(&mut out, gpui_m3::ShapeName::Clover8, px(6.0), px(6.0), w - px(12.0), h - px(12.0), mist(), 1.0);
+    m3e_shape(&mut out, gpui_m3::ShapeName::Cookie9, px(6.0), px(6.0), w - px(12.0), h - px(12.0), mist(), 1.0);
     let (value, category, fraction, short) = match kind {
         MetricKind::Air => {
             let good = s.aqi.parse::<f32>().map(|v| (1.0 - v / 100.0).clamp(0.08, 1.0)).unwrap_or(0.5);
@@ -748,10 +697,10 @@ fn quatrefoil_night(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Meas
     let px = |v: f32| v * k;
     let (w, h) = (px(230.0), px(230.0));
     let mut out = Vec::new();
-    m3e_shape(&mut out, gpui_m3::ShapeName::Clover4, px(8.0), px(8.0), w - px(16.0), h - px(16.0), soft(), 1.0);
+    m3e_shape(&mut out, gpui_m3::ShapeName::Cookie4, px(8.0), px(8.0), w - px(16.0), h - px(16.0), soft(), 1.0);
     label(&mut out, m, &s.temp, style(role, px(36.0), face::BOLD), px(36.0), px(74.0), px(120.0), deep(), 0.0, s.rtl);
     let mx = if s.rtl { px(38.0) } else { px(156.0) };
-    moon_crescent(&mut out, mx + px(20.0), px(94.0), px(20.0), panel(), soft(), 1.0);
+    icon_a(&mut out, "moon", mx, px(74.0), px(40.0), panel(), 1.0);
     disc_a(&mut out, mx + px(34.0), px(80.0), px(3.0), InkRole::Sun, 1.0);
     label(&mut out, m, &s.condition, style(role, px(14.0), face::SEMIBOLD), px(26.0), px(138.0), w - px(52.0), deep(), 0.5, s.rtl);
     let foot = [s.place.as_str(), s.rain_chance.as_str()].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -854,7 +803,7 @@ fn moonphase_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measur
     let (w, h) = (px(210.0), px(210.0));
     let mut out = Vec::new();
     rect(&mut out, 0.0, 0.0, w, h, px(28.0), tint());
-    moon_crescent(&mut out, w / 2.0, px(78.0), px(48.0), panel(), tint(), 1.0);
+    icon_a(&mut out, "moon", w / 2.0 - px(48.0), px(30.0), px(96.0), panel(), 1.0);
     label(&mut out, m, &s.moon_label, style(role, px(15.0), face::SEMIBOLD), px(12.0), px(142.0), w - px(24.0), deep(), 0.5, s.rtl);
     if s.detailed {
         rect_a(&mut out, px(32.0), px(170.0), w - px(64.0), px(28.0), px(14.0), soft(), 0.6);
@@ -1213,8 +1162,7 @@ fn moonrise_card(role: FontRole, s: &WeatherStrings, k: f32, m: &mut dyn Measure
     let mut out = Vec::new();
     rect(&mut out, 0.0, 0.0, w, h, px(CARD_R), tint());
     let (cx, cy) = (w / 2.0, px(86.0));
-    disc_a(&mut out, cx, cy, px(44.0), panel(), 1.0);
-    disc_a(&mut out, cx + px(18.0), cy - px(6.0), px(39.0), tint(), 1.0);
+    icon_a(&mut out, "moon", cx - px(44.0), cy - px(44.0), px(88.0), panel(), 1.0);
     label_a(&mut out, m, &s.label_moon, style(role, px(13.0), face::MEDIUM), px(24.0), px(154.0), w - px(48.0), deep(), 0.5, s.rtl, 0.75);
     label(&mut out, m, &s.moon_label, style(role, px(19.0), face::SEMIBOLD), px(24.0), px(178.0), w - px(48.0), deep(), 0.5, s.rtl);
     if s.detailed {
