@@ -158,7 +158,7 @@ fn layer_tick(w: &mandara_config::desktop_widgets::DesktopWidget, scene: &widget
     if let Some(frame) = widgets::tasks_morph_frame(w, scene, now_ms) {
         return cache_key(frame);
     }
-    if widgets::wave_animation(w, scene) {
+    if widgets::widget_animation(w, scene) {
         return cache_key(widgets::wave_frame(now_ms));
     }
     match &w.kind {
@@ -206,7 +206,7 @@ fn wake_after(scene: &widgets::WidgetScene) -> Option<Duration> {
         push(&mut soon, Duration::from_millis(widgets::productivity::TAB_FRAME_MS as u64));
     }
     // Travelling waves run at Material's 30 fps only while visible.
-    if desktop_seen && scene.items.iter().any(|w| widgets::wave_animation(w, scene)) {
+    if desktop_seen && scene.items.iter().any(|w| widgets::widget_animation(w, scene)) {
         push(&mut soon, Duration::from_millis(u64::try_from(widgets::WAVE_FRAME_MS).unwrap_or(33)));
     }
     // A running Pomodoro updates its clock every second.

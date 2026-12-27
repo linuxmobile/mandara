@@ -42,13 +42,14 @@ use chrono::{DateTime, Datelike as _, Local, Timelike as _};
 use image::RgbImage;
 use mandara_config::Units;
 use mandara_config::desktop_widgets::{ClockFace, ClockWidget, DesktopWidget, Insets, WidgetKind, ranges};
+use mandara_core::shape::Shape;
 use mandara_core::shm_canvas::{Place, Planes, Rect, snap};
 use mandara_i18n::tk;
 use mandara_theme::Color;
 use tiny_skia::Pixmap;
 
 use self::draw::{Inks, Measurer, Style};
-use self::layout::{ClockStrings, Composition};
+use self::layout::{ClockStrings, Composition, Mark, MarkKind};
 use self::lingo::Lingo;
 use crate::backdrop::paint::FontNames;
 use crate::lock::paint::TextPainter;
@@ -59,6 +60,14 @@ pub const PLANE_BASE: usize = super::video::FILL_PLANE + 1;
 /// Slack after a second / minute boundary before redrawing, so the new
 /// value is current.
 const TICK_SLACK: Duration = Duration::from_millis(15);
+/// Material state layers for interactive widget buttons (hover, press) and
+/// the transient click ripple.
+const HOVER_LAYER_ALPHA: f32 = 0.12;
+const PRESSED_LAYER_ALPHA: f32 = 0.24;
+const RIPPLE_LAYER_ALPHA: f32 = 0.22;
+/// Ripple frame period and life, ms.
+pub(crate) const INTERACTION_FRAME_MS: i64 = 16;
+const RIPPLE_MS: i64 = 280;
 const MS_PER_SECOND: i64 = 1000;
 const MS_PER_MINUTE: i64 = 60_000;
 /// How often the system stats tiles re-read the machine (glanceable, not
@@ -148,6 +157,8 @@ pub struct WidgetScene {
     pub week_start: u32,
     /// What the newer widgets show, filled only while one needs it.
     pub data: WidgetData,
+    /// Pointer hover, press and click-ripple state for interactive cards.
+    pub interaction: WidgetInteraction,
 }
 
 /// Data of the widget collection's kinds, from the shell's services.
@@ -628,6 +639,56 @@ impl Forecast {
     }
 }
 
+/// Pointer state for interactive desktop widgets: the hit under the pointer,
+/// the hit held down, and the most recent click (whose ripple fades over
+/// [`RIPPLE_MS`]). Actions identify hits because each card paints its own
+/// buttons in a fixed order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WidgetInteraction {
+    pub hovered: Option<(String, actions::Action)>,
+    pub pressed: Option<(String, actions::Action)>,
+    pub clicked: Option<(String, actions::Action, i64)>,
+}
+
+impl WidgetInteraction {
+    pub fn is_hovered(&self, widget: &str, action: &actions::Action) -> bool {
+        matches!(&self.hovered, Some((w, a)) if w == widget && a == action)
+    }
+
+    pub fn is_pressed(&self, widget: &str, action: &actions::Action) -> bool {
+        matches!(&self.pressed, Some((w, a)) if w == widget && a == action)
+    }
+
+    /// Click-ripple progress in `0..1` at `now_ms` for a button, while the
+    /// ripple is alive.
+    fn ripple(&self, widget: &str, action: &actions::Action, now_ms: i64) -> Option<f32> {
+        let (w, a, at) = self.clicked.as_ref()?;
+        if w != widget || a != action {
+            return None;
+        }
+        let elapsed = now_ms - *at;
+        (0..RIPPLE_MS).contains(&elapsed).then(|| elapsed as f32 / RIPPLE_MS as f32)
+    }
+
+    /// Whether a click ripple on `widget` still needs frame wakes.
+    pub(crate) fn ripple_active(&self, widget: &str, now_ms: i64) -> bool {
+        matches!(&self.clicked, Some((w, _, at)) if w == widget && (0..RIPPLE_MS).contains(&(now_ms - *at)))
+    }
+
+    /// Hashable paint key for `widget`'s interaction state and live ripple
+    /// frame.
+    fn signature(&self, widget: &str, now_ms: i64) -> u64 {
+        let hover = self.hovered.as_ref().filter(|(w, _)| w == widget).map(|(_, a)| a.to_string());
+        let press = self.pressed.as_ref().filter(|(w, _)| w == widget).map(|(_, a)| a.to_string());
+        let click = self.clicked.as_ref().filter(|(w, ..)| w == widget).map(|(_, a, at)| {
+            let elapsed = now_ms - *at;
+            let frame = (0..RIPPLE_MS).contains(&elapsed).then(|| elapsed.div_euclid(INTERACTION_FRAME_MS));
+            (a.to_string(), frame)
+        });
+        key((hover, press, click))
+    }
+}
+
 impl Default for WidgetScene {
     fn default() -> Self {
         Self {
@@ -652,6 +713,7 @@ impl Default for WidgetScene {
             world_cities: Vec::new(),
             week_start: 0,
             data: WidgetData::default(),
+            interaction: WidgetInteraction::default(),
         }
     }
 }
@@ -682,43 +744,43 @@ fn shifted(r: Rect, (dx, dy): (f32, f32), scale120: u32) -> Rect {
 /// The travelling wave's frame period: Material's 30 fps ambient rate.
 pub(crate) const WAVE_FRAME_MS: i64 = (1000.0 / gpui_m3::wave::FPS) as i64;
 
+/// Elapsed ambient-motion seconds at `now_ms` (Unix ms), wrapped to an hour
+/// before narrowing to `f32`: the fractional second survives epoch-scale
+/// timestamps (direct `f32` conversion loses milliseconds and froze waves).
+pub(crate) fn motion_seconds(now_ms: i64) -> f32 {
+    let speed = f64::from(mandara_core::spring::time_scale().max(0.01));
+    (now_ms as f64 / 1000.0 / speed).rem_euclid(3600.0) as f32
+}
+
 /// The wave travel phase at `now_ms` (Unix ms), in radians; 0 under reduced
 /// motion. One wavelength travels per second at normal motion speed.
 pub(crate) fn wave_phase_at(now_ms: i64, reduce_motion: bool) -> f32 {
     if reduce_motion {
         return 0.0;
     }
-    let speed = f64::from(mandara_core::spring::time_scale().max(0.01));
-    gpui_m3::wave::phase((now_ms as f64 / 1000.0 / speed) as f32)
+    gpui_m3::wave::phase(motion_seconds(now_ms))
 }
 
-/// Frame bucket of the travelling-wave widgets, for repaint keys and wakes.
+/// Frame bucket of animated widgets, for repaint keys and wakes.
 pub(crate) fn wave_frame(now_ms: i64) -> i64 {
     now_ms.div_euclid(WAVE_FRAME_MS)
 }
 
-/// Whether `w` has a wave that travels continuously while it is visible.
-pub(crate) fn wave_animation(w: &DesktopWidget, scene: &WidgetScene) -> bool {
+/// Whether `w` has continuous ambient motion while it is visible: weather
+/// cards animate their weather art and accents, a running Focus Session
+/// travels its wave.
+pub(crate) fn widget_animation(w: &DesktopWidget, scene: &WidgetScene) -> bool {
     if scene.reduce_motion {
         return false;
     }
     match &w.kind {
-        WidgetKind::Weather(ww) => ww.layout == mandara_config::desktop_widgets::WeatherLayout::VerticalForecastTower && ww.animate,
+        WidgetKind::Weather(ww) => ww.animate,
         WidgetKind::Productivity(pw) => {
             pw.layout == mandara_config::desktop_widgets::ProductivityLayout::FocusSession
                 && pw.show_progress
                 && pw.animate
                 && scene.data.pomodoro.as_ref().is_some_and(|p| p.running)
         }
-        _ => false,
-    }
-}
-
-/// Whether `w` carries a travelling-wave mark at all (still or moving).
-fn wave_widget(w: &DesktopWidget) -> bool {
-    match &w.kind {
-        WidgetKind::Weather(ww) => ww.layout == mandara_config::desktop_widgets::WeatherLayout::VerticalForecastTower,
-        WidgetKind::Productivity(pw) => pw.layout == mandara_config::desktop_widgets::ProductivityLayout::FocusSession && pw.show_progress,
         _ => false,
     }
 }
@@ -847,6 +909,11 @@ pub struct OutWidgets {
 impl OutWidgets {
     pub fn clear(&mut self) {
         self.states = Vec::new();
+    }
+
+    /// Whether any placed widget has a clickable area.
+    pub fn has_hits(&self) -> bool {
+        self.states.iter().any(|state| state.hits.as_ref().is_some_and(|map| !map.hits.is_empty()))
     }
 
     /// The current painted bounds, without building an edit-mode inventory.
@@ -1117,6 +1184,7 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
         Some(l) if !w.kind.paints_own_face() => layout::with_plate(comp, l, k, align, &mut m),
         _ => comp,
     };
+    let comp = apply_hit_feedback(&w.id, comp, scene, now.timestamp_millis());
     let rotation = own_turn + w.place.rotation();
     let flip = (w.place.flip_x, w.place.flip_y);
     let margin = draw::look_margin(look, k);
@@ -1126,6 +1194,61 @@ pub fn lay_out(w: &DesktopWidget, o: &OutputCx<'_>, scene: &WidgetScene, now: &D
     // The composition's origin inside the (possibly rotated) outer box.
     let origin = (x + (outer.0 - comp.size.0) / 2.0, y + (outer.1 - comp.size.1) / 2.0);
     Some(Laid { comp, origin, k, rotation, flip, outer: (x, y, outer.0, outer.1), margin })
+}
+
+/// One button's state-layer mark at `scale` around its hit rect, in
+/// `feedback`'s ink and `alpha`.
+fn feedback_shape(rect: (f32, f32, f32, f32), feedback: layout::HitFeedback, scale: f32, alpha: f32) -> Option<Mark> {
+    let (x, y, w, h) = rect;
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let (sw, sh) = (w * scale, h * scale);
+    let (x0, y0) = (cx - sw / 2.0, cy - sh / 2.0);
+    let mark = match feedback {
+        layout::HitFeedback::None => return None,
+        layout::HitFeedback::Circle { ink } => Mark::new(MarkKind::Disc { c: (cx, cy), r: sw.min(sh) / 2.0 }, ink),
+        layout::HitFeedback::Cookie { ink } => Mark::new(
+            MarkKind::Shaped { x: x0, y: y0, w: sw, h: sh, shape: Shape::Cookie { lobes: layout::FEEDBACK_COOKIE_LOBES, depth: layout::FEEDBACK_COOKIE_DEPTH }, width: 0.0 },
+            ink,
+        ),
+        layout::HitFeedback::Round { radius, ink } => Mark::new(MarkKind::Rect { x: x0, y: y0, w: sw, h: sh, radius: radius * scale, width: 0.0 }, ink),
+    };
+    Some(mark.flat().dim(alpha))
+}
+
+/// Adds the live hover/press state layers and click ripple for a widget's
+/// buttons, plus a transparent live reservation for each button so changing
+/// the interaction never resizes its live plane.
+fn apply_hit_feedback(widget: &str, mut comp: Composition, scene: &WidgetScene, now_ms: i64) -> Composition {
+    let interaction = &scene.interaction;
+    let mut extra = Vec::new();
+    for hit in &comp.hits {
+        if hit.feedback == layout::HitFeedback::None {
+            continue;
+        }
+        if let Some(reserved) = feedback_shape(hit.rect, hit.feedback, 1.0, 0.0) {
+            extra.push(reserved.live());
+        }
+        let layer = if interaction.is_pressed(widget, &hit.action) {
+            PRESSED_LAYER_ALPHA
+        } else if interaction.is_hovered(widget, &hit.action) {
+            HOVER_LAYER_ALPHA
+        } else {
+            0.0
+        };
+        if layer > 0.0 && let Some(mark) = feedback_shape(hit.rect, hit.feedback, 1.0, layer) {
+            extra.push(mark.live());
+        }
+        if let Some(progress) = interaction.ripple(widget, &hit.action, now_ms) {
+            let eased = 1.0 - (1.0 - progress).powi(3);
+            let scale = 0.55 + 0.45 * eased;
+            let alpha = RIPPLE_LAYER_ALPHA * (1.0 - progress).powi(2);
+            if let Some(mark) = feedback_shape(hit.rect, hit.feedback, scale, alpha) {
+                extra.push(mark.live());
+            }
+        }
+    }
+    comp.marks.extend(extra);
+    comp
 }
 
 fn look_of(k: &WidgetKind) -> Option<&mandara_config::desktop_widgets::Look> {
@@ -1333,12 +1456,18 @@ pub fn step_static(host: &mut impl Planes, ws: &mut OutWidgets, o: &OutputCx<'_>
     Ok(layers)
 }
 
-/// The live content's tick: the second (seconds clocks, progress lines).
+/// The live content's tick: the second (seconds clocks), the ambient frame
+/// (weather art, a running Focus Session wave), or the interaction state and
+/// ripple frame of an interactive card.
 fn live_tick_key(w: &DesktopWidget, scene: &WidgetScene, now: &DateTime<Local>) -> u64 {
-    if wave_widget(w) {
-        return if wave_animation(w, scene) { key(("wave", wave_frame(now.timestamp_millis()))) } else { key(("wave-still", 0)) };
-    }
+    let now_ms = now.timestamp_millis();
     match &w.kind {
+        WidgetKind::Weather(_) => key(("weather", widget_animation(w, scene).then(|| wave_frame(now_ms)))),
+        WidgetKind::Productivity(_) => key((
+            "productivity",
+            widget_animation(w, scene).then(|| wave_frame(now_ms)),
+            scene.interaction.signature(&w.id, now_ms),
+        )),
         // Paused: the position stays.
         WidgetKind::Media(_) if !scene.data.media.as_ref().is_some_and(|m| m.playing) => key(("paused", scene.data.media.as_ref().map(|m| m.position_ms))),
         _ => key(("second", now.timestamp())),
@@ -1410,7 +1539,7 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
             }
             WidgetKind::Weather(_) if w.enabled && visible => {
                 soon(until(MS_PER_MINUTE));
-                if wave_animation(w, scene) {
+                if widget_animation(w, scene) {
                     soon(until(WAVE_FRAME_MS));
                 }
             }
@@ -1419,8 +1548,11 @@ pub fn next_wake(_ws: &OutWidgets, o_names: &[&str], scene: &WidgetScene, now: D
                 if scene.data.pomodoro.as_ref().is_some_and(|p| p.running) {
                     soon(until(MS_PER_SECOND));
                 }
-                if wave_animation(w, scene) {
+                if widget_animation(w, scene) {
                     soon(until(WAVE_FRAME_MS));
+                }
+                if scene.interaction.ripple_active(&w.id, ms) {
+                    soon(until(INTERACTION_FRAME_MS));
                 }
             }
             // Their times and the day count change with the minute.
@@ -1957,6 +2089,75 @@ mod tests {
         assert!(next_wake(&widgets, &["DP-1"], &s, after, at).is_none(), "a settled card never wakes the renderer");
         s.visible.clear();
         assert!(next_wake(&widgets, &["DP-1"], &s, during, at).is_none(), "nor does a hidden desktop morph");
+    }
+
+    #[test]
+    fn wave_phase_keeps_subsecond_precision_at_epoch_timestamps() {
+        let base = 1_790_000_000_000_i64;
+        let a = wave_phase_at(base, false);
+        let b = wave_phase_at(base + WAVE_FRAME_MS, false);
+        assert_ne!(a, b, "a 33 ms frame must move the wave phase at epoch timestamps");
+        assert!((b - a).abs() > 0.1, "the phase advances by about a radian per frame: {a} → {b}");
+        assert_eq!(wave_phase_at(base, true), 0.0, "reduced motion holds the wave");
+    }
+
+    #[test]
+    fn every_weather_layout_animates_live_marks_and_stops_when_switched_off() {
+        use chrono::TimeZone as _;
+        use mandara_config::desktop_widgets::{WeatherLayout, WeatherWidget};
+        let fonts = FontNames::default();
+        let names = ["DP-1"];
+        let o = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, safe: Insets::default() };
+        let t0 = Local.with_ymd_and_hms(2026, 12, 27, 12, 0, 0).unwrap();
+        let t1 = t0 + chrono::Duration::milliseconds(WAVE_FRAME_MS * 3);
+        let scene = WidgetScene { forecast: Some(texts::sample_forecast(t0.date_naive())), ..WidgetScene::default() };
+        let mut text = TextPainter::new();
+        for layout in WeatherLayout::ALL {
+            let widget = |animate| DesktopWidget { id: "weather".into(), kind: WidgetKind::Weather(WeatherWidget { layout, animate, ..Default::default() }), ..Default::default() };
+            let animated = widget(true);
+            let a = lay_out(&animated, &o, &scene, &t0, &mut text).expect("animated weather layout");
+            let b = lay_out(&animated, &o, &scene, &t1, &mut text).expect("animated weather layout");
+            assert!(a.comp.marks.iter().any(|m| m.live && m.opacity > 0.0), "{layout:?} has no live animated mark");
+            assert_ne!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} did not move between frames");
+            let still = widget(false);
+            let a = lay_out(&still, &o, &scene, &t0, &mut text).expect("still weather layout");
+            let b = lay_out(&still, &o, &scene, &t1, &mut text).expect("still weather layout");
+            assert_eq!(cache_key::debug(&a.comp.marks), cache_key::debug(&b.comp.marks), "{layout:?} moved with Animate off");
+        }
+    }
+
+    #[test]
+    fn productivity_buttons_paint_hover_press_and_click_feedback() {
+        use mandara_config::desktop_widgets::{ProductivityLayout, ProductivityWidget};
+        let fonts = FontNames::default();
+        let names = ["DP-1"];
+        let o = OutputCx { id: 1, names: &names, logical: (1920.0, 1080.0), physical: (1920, 1080), scale120: mandara_core::shm_canvas::SCALE_DENOMINATOR, tone: None, primary: Color::oklch(0.6, 0.15, 200.0), fonts: &fonts, safe: Insets::default() };
+        let widget = DesktopWidget { id: "productivity".into(), kind: WidgetKind::Productivity(ProductivityWidget { layout: ProductivityLayout::Clipboard, ..Default::default() }), ..Default::default() };
+        let action = actions::Action::Panel(crate::plugins::clipboard::ID.into());
+        let mut scene = scene(vec![widget.clone()]);
+        let now = Local::now();
+        let mut text = TextPainter::new();
+        let live_layers = |laid: &Laid| laid.comp.marks.iter().filter(|m| m.live && m.opacity > 0.0).count();
+        let base = lay_out(&widget, &o, &scene, &now, &mut text).expect("clipboard card");
+        assert_eq!(live_layers(&base), 0, "no state layer at rest");
+        scene.interaction.hovered = Some((widget.id.clone(), action.clone()));
+        let hover = lay_out(&widget, &o, &scene, &now, &mut text).expect("hovered card");
+        assert_eq!(live_layers(&hover), 1, "one hover state layer");
+        let hover_alpha = hover.comp.marks.iter().filter(|m| m.live && m.opacity > 0.0).map(|m| m.opacity).fold(0.0, f32::max);
+        scene.interaction.pressed = Some((widget.id.clone(), action.clone()));
+        let pressed = lay_out(&widget, &o, &scene, &now, &mut text).expect("pressed card");
+        let pressed_alpha = pressed.comp.marks.iter().filter(|m| m.live && m.opacity > 0.0).map(|m| m.opacity).fold(0.0, f32::max);
+        assert!(pressed_alpha > hover_alpha, "pressed state is stronger than hover: {pressed_alpha} vs {hover_alpha}");
+        scene.interaction.pressed = None;
+        let ms = now.timestamp_millis();
+        scene.interaction.clicked = Some((widget.id.clone(), action, ms));
+        let early = lay_out(&widget, &o, &scene, &now, &mut text).expect("ripple start");
+        let later_time = now + chrono::Duration::milliseconds(RIPPLE_MS / 2);
+        let later = lay_out(&widget, &o, &scene, &later_time, &mut text).expect("ripple middle");
+        assert_ne!(cache_key::debug(&early.comp.marks), cache_key::debug(&later.comp.marks), "the click ripple expands and fades");
+        let at = Instant::now();
+        let wake = next_wake(&OutWidgets::default(), &["DP-1"], &scene, now, at).expect("a ripple asks for frames");
+        assert!(wake <= Duration::from_millis(INTERACTION_FRAME_MS as u64) + TICK_SLACK, "{wake:?}");
     }
 
     #[test]

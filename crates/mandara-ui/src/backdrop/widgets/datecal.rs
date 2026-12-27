@@ -10,7 +10,7 @@ use mandara_i18n::tk;
 
 use super::actions::Action;
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::EventItem;
 
@@ -83,7 +83,7 @@ pub fn date_widget(w: &DateWidget, events: &[EventItem], now: &DateTime<Local>, 
     let mut c = Composition::of(marks);
     // The week strip only shows the week: it opens nothing.
     if w.layout != DateLayout::Week {
-        c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::clock::ID.into()) });
+        c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::clock::ID.into()), feedback: HitFeedback::None });
     }
     c
 }

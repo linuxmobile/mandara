@@ -265,6 +265,9 @@ struct Seat {
     /// client may have changed the cursor; within one enter it skips a
     /// repeat set_shape that would rebuild the sprite for nothing.
     cursor_shape: Option<wp_cursor_shape_device_v1::Shape>,
+    /// Serial of the last pointer event on this seat (the cursor-shape
+    /// protocol requires one for every `set_shape`).
+    pointer_serial: Option<u32>,
     /// Follows drags over the canvas (for the shake), never accepts them.
     data_device: Option<wl_data_device::WlDataDevice>,
 }
@@ -624,6 +627,11 @@ struct State {
     /// Pointer events dispatched since [`Host::wait`] started (a wake-up
     /// with nothing else is input only).
     input_events: usize,
+    /// A pointer motion or button event was dispatched since `wait` started.
+    pointer_event: bool,
+    /// Wake the caller on pointer motion and button releases too (hover and
+    /// press feedback on desktop widgets).
+    track_pointer: bool,
     /// For drags passing over the canvas (shake detection).
     data_device_manager: Option<wl_data_device_manager::WlDataDeviceManager>,
     /// The canvas a drag is over (its output global), while it is, and the
@@ -706,6 +714,8 @@ impl Host {
             held: None,
             drag: None,
             input_events: 0,
+            pointer_event: false,
+            track_pointer: false,
             data_device_manager,
             drag_over: None,
             drag_offer: None,
@@ -720,7 +730,7 @@ impl Host {
             if input {
                 for g in list.iter().filter(|g| g.interface == "wl_seat") {
                     let seat = globals.registry().bind::<wl_seat::WlSeat, _, _>(g.name, g.version.min(SEAT_VERSION), &qh, g.name);
-                    state.seats.push(Seat { seat, pointer: None, shape: None, cursor_shape: None, data_device: None });
+                    state.seats.push(Seat { seat, pointer: None, shape: None, cursor_shape: None, pointer_serial: None, data_device: None });
                 }
             }
         });
@@ -755,6 +765,37 @@ impl Host {
     /// while it is over something else.
     pub fn pointer(&self) -> Option<(u32, f64, f64)> {
         self.state.pointer
+    }
+
+    /// The mouse button currently held on a canvas, if any.
+    pub fn held_button(&self) -> Option<u32> {
+        self.state.held.map(|(_, button)| button)
+    }
+
+    /// Whether motion and button releases wake [`Host::wait`] too. Off by
+    /// default: nothing to redraw on motion unless a surface tracks hover.
+    pub fn set_track_pointer(&mut self, track: bool) {
+        self.state.track_pointer = track;
+    }
+
+    /// Sets the hover cursor (pointer hand or plain arrow) on the seats over
+    /// the canvas. No-op without `wp_cursor_shape_v1` or a pointer enter.
+    pub fn set_cursor_pointer(&mut self, pointer: bool) -> Result<()> {
+        let shape = if pointer { wp_cursor_shape_device_v1::Shape::Pointer } else { wp_cursor_shape_device_v1::Shape::Default };
+        let mut sent = false;
+        for seat in &mut self.state.seats {
+            let Some(device) = seat.shape.as_ref() else { continue };
+            let Some(serial) = seat.pointer_serial else { continue };
+            if should_set_cursor_shape(seat.cursor_shape, shape) {
+                device.set_shape(serial, shape);
+                seat.cursor_shape = Some(shape);
+                sent = true;
+            }
+        }
+        if sent {
+            self.conn.flush().context("Wayland flush")?;
+        }
+        Ok(())
     }
 
     /// Outputs or canvas geometry changed since the last call.
@@ -1332,17 +1373,22 @@ impl Host {
     /// wake-up or `timeout`, and dispatches what arrived. Returns `false`
     /// when only pointer input arrived (motion within one output): nothing
     /// the app draws changed, so it can wait again without a redraw
-    /// (presses are queued for [`Host::take_presses`] either way). The
-    /// pointer entering or leaving a canvas changes which output it is over,
-    /// which the app follows, so that wakes it like any other event.
+    /// (presses are queued for [`Host::take_presses`] either way). With
+    /// [`Host::set_track_pointer`] on, motion and button releases wake the
+    /// caller too for hover and press feedback. The pointer entering or
+    /// leaving a canvas changes which output it is over, which the app
+    /// follows, so that wakes it like any other event.
     pub fn wait(&mut self, timeout: Option<Duration>, waker: &Waker) -> Result<bool> {
         self.state.input_events = 0;
+        self.state.pointer_event = false;
         let pointer_before = self.state.pointer.map(|p| p.0);
         let mut dispatched = self.queue.dispatch_pending(&mut self.state).context("Wayland dispatch")?;
         self.conn.flush().context("Wayland flush")?;
         let Some(guard) = self.queue.prepare_read() else {
             dispatched += self.queue.dispatch_pending(&mut self.state).context("Wayland dispatch")?;
-            return Ok(self.state.pointer.map(|p| p.0) != pointer_before || !self.input_only(dispatched, false));
+            return Ok(self.state.pointer.map(|p| p.0) != pointer_before
+                || (self.state.track_pointer && self.state.pointer_event)
+                || !self.input_only(dispatched, false));
         };
         let wl_ready;
         let woken;
@@ -1372,7 +1418,9 @@ impl Host {
         }
         dispatched += self.queue.dispatch_pending(&mut self.state).context("Wayland dispatch")?;
         // A timeout or a wake-up is never input only.
-        Ok(self.state.pointer.map(|p| p.0) != pointer_before || !self.input_only(dispatched, woken || !wl_ready))
+        Ok(self.state.pointer.map(|p| p.0) != pointer_before
+            || (self.state.track_pointer && self.state.pointer_event)
+            || !self.input_only(dispatched, woken || !wl_ready))
     }
 
     /// Everything dispatched was pointer input (and nothing else woke us).
@@ -1497,7 +1545,7 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
             }
             wl_registry::Event::Global { name, interface, version } if interface == "wl_seat" && state.input => {
                 let seat = registry.bind::<wl_seat::WlSeat, _, _>(name, version.min(SEAT_VERSION), qh, name);
-                state.seats.push(Seat { seat, pointer: None, shape: None, cursor_shape: None, data_device: None });
+                state.seats.push(Seat { seat, pointer: None, shape: None, cursor_shape: None, pointer_serial: None, data_device: None });
             }
             wl_registry::Event::GlobalRemove { name } => {
                 if let Some(i) = state.seats.iter().position(|s| s.seat.data::<u32>() == Some(&name)) {
@@ -1654,22 +1702,26 @@ impl Dispatch<wl_pointer::WlPointer, ()> for State {
             wl_pointer::Event::Enter { serial, surface, surface_x, surface_y } => {
                 let output = state.outputs.iter().find(|o| o.canvas.as_ref().is_some_and(|c| c.surface == surface)).map(|o| o.global);
                 state.pointer = output.map(|o| (o, surface_x, surface_y));
+                state.pointer_event = true;
                 state.shake.reset();
                 // Reset to the plain arrow only when the pointer is actually
                 // over a canvas root (else a sticky resize cursor from the
                 // last window would stay). Deduplicate only within one
                 // enter: Leave and canvas destroy clear the cache so the
                 // next enter always replaces whatever another client set.
-                if output.is_some()
-                    && let Some(seat) = state.seats.iter_mut().find(|s| s.pointer.as_ref() == Some(pointer))
-                    && should_set_cursor_shape(seat.cursor_shape, wp_cursor_shape_device_v1::Shape::Default)
-                    && let Some(d) = seat.shape.as_ref()
-                {
-                    d.set_shape(serial, wp_cursor_shape_device_v1::Shape::Default);
-                    seat.cursor_shape = Some(wp_cursor_shape_device_v1::Shape::Default);
+                if let Some(seat) = state.seats.iter_mut().find(|s| s.pointer.as_ref() == Some(pointer)) {
+                    seat.pointer_serial = Some(serial);
+                    if output.is_some()
+                        && should_set_cursor_shape(seat.cursor_shape, wp_cursor_shape_device_v1::Shape::Default)
+                        && let Some(d) = seat.shape.as_ref()
+                    {
+                        d.set_shape(serial, wp_cursor_shape_device_v1::Shape::Default);
+                        seat.cursor_shape = Some(wp_cursor_shape_device_v1::Shape::Default);
+                    }
                 }
             }
             wl_pointer::Event::Motion { surface_x, surface_y, .. } => {
+                state.pointer_event = true;
                 if let Some(p) = state.pointer.as_mut() {
                     (p.1, p.2) = (surface_x, surface_y);
                 }
@@ -1686,7 +1738,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for State {
                     state.drag = Some(Drag { output, x: surface_x, y: surface_y, button, released: false });
                 }
             }
-            wl_pointer::Event::Button { button, state: WEnum::Value(wl_pointer::ButtonState::Pressed), .. } => {
+            wl_pointer::Event::Button { serial, button, state: WEnum::Value(wl_pointer::ButtonState::Pressed), .. } => {
+                state.pointer_event = true;
+                if let Some(seat) = state.seats.iter_mut().find(|s| s.pointer.as_ref() == Some(pointer)) {
+                    seat.pointer_serial = Some(serial);
+                }
                 if let Some((output, x, y)) = state.pointer {
                     if state.presses.len() < MAX_PRESSES {
                         state.presses.push(Press { output, x, y, button });
@@ -1696,7 +1752,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for State {
                     }
                 }
             }
-            wl_pointer::Event::Button { button, state: WEnum::Value(wl_pointer::ButtonState::Released), .. } => {
+            wl_pointer::Event::Button { serial, button, state: WEnum::Value(wl_pointer::ButtonState::Released), .. } => {
+                state.pointer_event = true;
+                if let Some(seat) = state.seats.iter_mut().find(|s| s.pointer.as_ref() == Some(pointer)) {
+                    seat.pointer_serial = Some(serial);
+                }
                 if let Some((output, held)) = state.held
                     && held == button
                 {
@@ -1727,8 +1787,10 @@ impl Dispatch<wl_pointer::WlPointer, ()> for State {
                 }
                 if let Some(seat) = state.seats.iter_mut().find(|s| s.pointer.as_ref() == Some(pointer)) {
                     clear_cursor_shape_cache(&mut seat.cursor_shape);
+                    seat.pointer_serial = None;
                 }
                 state.pointer = None;
+                state.pointer_event = true;
                 state.scroll = 0.0;
                 state.shake.reset();
             }

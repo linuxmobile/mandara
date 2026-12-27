@@ -7,7 +7,7 @@ use mandara_config::widget_kinds::{ranges, within};
 use mandara_core::shape::Shape;
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, face, fit, reads_rtl, style};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, face, fit, reads_rtl, style};
 use super::lingo::Lingo;
 use super::MediaInfo;
 
@@ -53,13 +53,13 @@ fn card_transport(cx: f32, y: f32, k: f32, playing: bool, ink: InkRole, marks: &
     let glyph = SIDE_ICON * k;
     for (icon, verb, hx) in [("previous", "previous", x), ("next", "next", x + side + gap + badge + gap)] {
         marks.push(Mark::new(MarkKind::Icon { name: icon, x: hx + (side - glyph) / 2.0, y: side_y + (side - glyph) / 2.0, size: glyph }, ink).flat());
-        hits.push(Hit { rect: (hx, side_y, side, side), action: Action::Media(verb.into()) });
+        hits.push(Hit { rect: (hx, side_y, side, side), action: Action::Media(verb.into()), feedback: HitFeedback::None });
     }
     let bx = x + side + gap;
     marks.push(Mark::new(MarkKind::Shaped { x: bx, y, w: badge, h: badge, shape: BADGE_SHAPE, width: 0.0 }, InkRole::Accent).flat());
     let big = BADGE_ICON * k;
     marks.push(Mark::new(MarkKind::Icon { name: if playing { "pause" } else { "play" }, x: bx + (badge - big) / 2.0, y: y + (badge - big) / 2.0 + badge * BADGE_GLYPH_DY_FRAC, size: big }, InkRole::OnAccent).flat());
-    hits.push(Hit { rect: (bx, y, badge, badge), action: Action::Media("play-pause".into()) });
+    hits.push(Hit { rect: (bx, y, badge, badge), action: Action::Media("play-pause".into()), feedback: HitFeedback::None });
 }
 
 /// Title and artist lines from `(x, y)`, `w` wide, in `ink`; returns the height.
@@ -138,7 +138,7 @@ pub fn media(w: &MediaWidget, m: Option<&MediaInfo>, now: &DateTime<Local>, l: &
     let ext_x = if l.rtl { pane_x + pad } else { pane_x + pane_w - pad - ext };
     marks.push(Mark::new(MarkKind::Icon { name: "external", x: ext_x, y: pad, size: ext }, ink).dim(face::DIM).flat());
     let hit = BUTTON * k;
-    hits.push(Hit { rect: (ext_x + ext / 2.0 - hit / 2.0, pad + ext / 2.0 - hit / 2.0, hit, hit), action: Action::Panel(crate::plugins::media::ID.into()) });
+    hits.push(Hit { rect: (ext_x + ext / 2.0 - hit / 2.0, pad + ext / 2.0 - hit / 2.0, hit, hit), action: Action::Panel(crate::plugins::media::ID.into()), feedback: HitFeedback::None });
     if controls {
         card_transport(pane_x + pane_w / 2.0, card_h - pad - badge, k, m.playing, ink, &mut marks, &mut hits);
     }

@@ -10,7 +10,7 @@ use mandara_core::shape::Shape;
 use mandara_i18n::{fill, tk};
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, TextStyle, face, fit, reads_rtl, style};
+use super::layout::{Composition, FEEDBACK_COOKIE_DEPTH, FEEDBACK_COOKIE_LOBES, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, TextStyle, face, fit, reads_rtl, style};
 use super::lingo::Lingo;
 use super::{ClipItem, ClipboardInfo, FocusPhase, PomodoroInfo, WidgetScene};
 
@@ -19,10 +19,6 @@ const CARD_R: f32 = 28.0;
 const ROW_R: f32 = 16.0;
 /// Extra-large paste rows.
 const PASTE_ROW_R: f32 = 18.0;
-/// The M3 Expressive cookie used by the primary buttons: nine round lobes
-/// about 8% deep (peak to trough), matching the reference buttons.
-const COOKIE_LOBES: u32 = 9;
-const COOKIE_DEPTH: f32 = 0.084;
 /// Clipboard card geometry, reference px.
 const CLIP_W: f32 = 400.0;
 /// Header and padding above the first row, reference px.
@@ -68,7 +64,6 @@ const PASTE_ROW_PAD: f32 = 14.0;
 const PASTE_LABEL_PX_SMALL: f32 = 12.0;
 const PASTE_VALUE_PX: f32 = 15.0;
 const PASTE_COPY_ICON: f32 = 18.0;
-const PASTE_HIT: f32 = 84.0;
 const PASTE_COPY_GAP: f32 = 10.0;
 const PASTE_LABEL_TOP: f32 = 12.0;
 const PASTE_VALUE_TOP: f32 = 34.0;
@@ -156,7 +151,7 @@ fn shape_a(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, shape: Shape, in
 }
 
 fn cookie(out: &mut Vec<Mark>, cx: f32, cy: f32, d: f32, ink: InkRole, alpha: f32) {
-    shape_a(out, cx - d / 2.0, cy - d / 2.0, d, d, Shape::Cookie { lobes: COOKIE_LOBES, depth: COOKIE_DEPTH }, ink, alpha);
+    shape_a(out, cx - d / 2.0, cy - d / 2.0, d, d, Shape::Cookie { lobes: FEEDBACK_COOKIE_LOBES, depth: FEEDBACK_COOKIE_DEPTH }, ink, alpha);
 }
 
 fn rect(out: &mut Vec<Mark>, x: f32, y: f32, w: f32, h: f32, radius: f32, ink: InkRole, alpha: f32) {
@@ -222,7 +217,7 @@ fn clipboard(w: &ProductivityWidget, l: &Lingo, data: Option<&ClipboardInfo>, k:
     let plus_y = pad + (px(CLIP_HEADER_H) - plus) / 2.0;
     cookie(&mut out, plus_x + plus / 2.0, plus_y + plus / 2.0, plus, panel(), 1.0);
     icon(&mut out, "plus", px(CLIP_PLUS_ICON), plus_x + plus / 2.0, plus_y + plus / 2.0, on_panel(), 1.0);
-    hits.push(Hit { rect: (plus_x, plus_y, plus, plus), action: Action::Panel(clip_id().into()) });
+    hits.push(Hit { rect: (plus_x, plus_y, plus, plus), action: Action::Panel(clip_id().into()), feedback: HitFeedback::Cookie { ink: on_panel() } });
 
     let total = data.map_or(0, |c| c.total);
     let count = fill(&l.word(tk("{count} saved")), &[("count", &l.digits(total.to_string()))]);
@@ -272,7 +267,7 @@ fn clipboard(w: &ProductivityWidget, l: &Lingo, data: Option<&ClipboardInfo>, k:
                 if w.show_copy {
                     icon(&mut out, "copy", icon_side, icon_x + icon_side / 2.0, cy, deep(), 0.72);
                     let hit_px = px(TAP_PX);
-                    hits.push(Hit { rect: (icon_x + icon_side / 2.0 - hit_px / 2.0, cy - hit_px / 2.0, hit_px, hit_px), action: Action::ClipCopy(item.id) });
+                    hits.push(Hit { rect: (icon_x + icon_side / 2.0 - hit_px / 2.0, cy - hit_px / 2.0, hit_px, hit_px), action: Action::ClipCopy(item.id), feedback: HitFeedback::Circle { ink: panel() } });
                 }
             }
             None => {
@@ -310,8 +305,7 @@ fn paste(w: &ProductivityWidget, l: &Lingo, data: Option<&ClipboardInfo>, k: f32
     let (_, lh) = m.measure(&label_text, &label_style);
     let col_x = if rtl { card_w - px(PASTE_COL_W) } else { 0.0 };
     label(&mut out, m, &label_text, label_style, col_x, px(PASTE_LABEL_Y) - lh / 2.0, px(PASTE_COL_W), deep(), 0.5, rtl, 1.0);
-    let cookie_hit = px(PASTE_HIT);
-    hits.push(Hit { rect: (col_cx - cookie_hit / 2.0, cookie_cy - cookie_hit / 2.0, cookie_hit, cookie_hit), action: Action::Panel(clip_id().into()) });
+    hits.push(Hit { rect: (col_cx - cookie_side / 2.0, cookie_cy - cookie_side / 2.0, cookie_side, cookie_side), action: Action::Panel(clip_id().into()), feedback: HitFeedback::Cookie { ink: on_panel() } });
 
     let row_w = px(PASTE_W - PASTE_ROW_X - PASTE_ROW_PAD_R);
     let row_x = if rtl { px(PASTE_PAD) } else { px(PASTE_ROW_X) };
@@ -343,7 +337,7 @@ fn paste(w: &ProductivityWidget, l: &Lingo, data: Option<&ClipboardInfo>, k: f32
                     let cy = y + row_h / 2.0;
                     icon(&mut out, "copy", copy_w, icon_x + copy_w / 2.0, cy, panel(), 1.0);
                     let hit_px = px(TAP_PX);
-                    hits.push(Hit { rect: (icon_x + copy_w / 2.0 - hit_px / 2.0, cy - hit_px / 2.0, hit_px, hit_px), action: Action::ClipCopy(item.id) });
+                    hits.push(Hit { rect: (icon_x + copy_w / 2.0 - hit_px / 2.0, cy - hit_px / 2.0, hit_px, hit_px), action: Action::ClipCopy(item.id), feedback: HitFeedback::Circle { ink: panel() } });
                 }
             }
             None => {
@@ -430,7 +424,7 @@ fn focus(w: &ProductivityWidget, l: &Lingo, data: Option<&PomodoroInfo>, reduce_
     } else {
         icon(&mut out, "play", px(FOCUS_PLAY), cx, cy, on_panel(), 1.0);
     }
-    hits.push(Hit { rect: (button_x, button_y, button, button), action: Action::PomodoroToggle });
+    hits.push(Hit { rect: (button_x, button_y, button, button), action: Action::PomodoroToggle, feedback: HitFeedback::Cookie { ink: on_panel() } });
 
     Composition::with_hits(out, hits)
 }
@@ -511,7 +505,7 @@ fn color_code(w: &ProductivityWidget, l: &Lingo, color: Option<u32>, k: f32, m: 
         if let Some(text) = copy_text {
             cookie(&mut out, cx, cy, side, panel(), 1.0);
             icon(&mut out, "copy", px(COLOR_COOKIE_ICON), cx, cy, on_panel(), 1.0);
-            hits.push(Hit { rect: (x, cy - side / 2.0, side, side), action: Action::Copy(text) });
+            hits.push(Hit { rect: (x, cy - side / 2.0, side, side), action: Action::Copy(text), feedback: HitFeedback::Cookie { ink: on_panel() } });
         } else {
             cookie(&mut out, cx, cy, side, panel(), 0.45);
             icon(&mut out, "copy", px(COLOR_COOKIE_ICON), cx, cy, on_panel(), 0.55);
@@ -522,7 +516,7 @@ fn color_code(w: &ProductivityWidget, l: &Lingo, color: Option<u32>, k: f32, m: 
         let cx = x + side / 2.0;
         cookie(&mut out, cx, cy, side, soft(), 1.0);
         icon(&mut out, "eyedropper", px(COLOR_COOKIE_ICON), cx, cy, deep(), 1.0);
-        hits.push(Hit { rect: (x, cy - side / 2.0, side, side), action: Action::ColorPick });
+        hits.push(Hit { rect: (x, cy - side / 2.0, side, side), action: Action::ColorPick, feedback: HitFeedback::Cookie { ink: deep() } });
     }
     Composition::with_hits(out, hits)
 }
@@ -567,7 +561,7 @@ fn pomodoro(w: &ProductivityWidget, l: &Lingo, data: Option<&PomodoroInfo>, k: f
         let r = (tw / 2.0).min(track_h / 2.0);
         rect(&mut out, x, top, tw, track_h, r, panel(), 0.5);
     }
-    Composition::with_hits(out, vec![Hit { rect: (0.0, 0.0, w_px, h), action: Action::PomodoroToggle }])
+    Composition::with_hits(out, vec![Hit { rect: (0.0, 0.0, w_px, h), action: Action::PomodoroToggle, feedback: HitFeedback::Round { radius: w_px / 2.0, ink: deep() } }])
 }
 
 #[cfg(test)]

@@ -621,6 +621,7 @@ An update is already running
 Analog
 Analog clock
 Anchor
+Animate
 Animate opening applications
 Animate wave
 Animated current conditions, hourly and 5-day forecast

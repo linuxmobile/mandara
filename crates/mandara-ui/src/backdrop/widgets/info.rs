@@ -7,7 +7,7 @@ use mandara_core::shape::Shape;
 use mandara_i18n::tk;
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, caps, face, fit, style, tracked};
 use super::lingo::Lingo;
 use super::empty::{self, Empty};
 use super::{ScreenInfo, StatsInfo};
@@ -383,7 +383,7 @@ pub fn screen_time(w: &ScreenTimeWidget, s: Option<&ScreenInfo>, l: &Lingo, k: f
         let mut c = empty::layout(&e, w.look.font, l, k, m);
         // Recording but nothing yet: a click still opens the panel.
         if s.is_some() {
-            c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::screen_time::ID.into()) });
+            c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::screen_time::ID.into()), feedback: HitFeedback::None });
         }
         return c;
     }
@@ -435,7 +435,7 @@ pub fn screen_time(w: &ScreenTimeWidget, s: Option<&ScreenInfo>, l: &Lingo, k: f
         y = bar_y + px(GAP);
     }
     let mut c = Composition::of(marks);
-    c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::screen_time::ID.into()) });
+    c.hits.push(Hit { rect: (0.0, 0.0, c.size.0, c.size.1), action: Action::Panel(crate::plugins::screen_time::ID.into()), feedback: HitFeedback::None });
     c
 }
 

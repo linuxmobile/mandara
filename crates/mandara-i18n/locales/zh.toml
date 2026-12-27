@@ -5003,6 +5003,7 @@
 "Add apps to the Dock" = "将应用添加到停靠栏"
 "Add app…" = "添加应用…"
 "Also show apps that aren't kept in the dock while they run" = "未保留在停靠栏中的应用在运行时也显示"
+"Animate" = "动画"
 "Animate opening applications" = "以动画方式打开应用程序"
 "Apply {n} changes" = "应用 {n} 项更改"
 "Apps that aren't running fade to this" = "未运行的应用会淡化到此程度"

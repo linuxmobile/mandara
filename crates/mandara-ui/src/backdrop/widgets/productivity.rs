@@ -20,7 +20,7 @@ use mandara_core::spring::SpringConfig;
 use mandara_i18n::{fill, tk};
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, face, fit, reads_rtl, style};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, face, fit, reads_rtl, style};
 use super::lingo::Lingo;
 use super::{TabMorph, TasksInfo};
 
@@ -240,7 +240,7 @@ pub fn tasks(w: &TasksWidget, info: Option<&TasksInfo>, l: &Lingo, k: f32, now_m
             marks.push(text(InkRole::OnAccent, sel).flat());
         }
         if w.tab != tab {
-            hits.push(Hit { rect: (x, pad, pw, header_h), action: Action::TaskTab(tab == TasksTab::Notes) });
+            hits.push(Hit { rect: (x, pad, pw, header_h), action: Action::TaskTab(tab == TasksTab::Notes), feedback: HitFeedback::None });
         }
     }
     let plus = px(PLUS_PX);
@@ -249,7 +249,7 @@ pub fn tasks(w: &TasksWidget, info: Option<&TasksInfo>, l: &Lingo, k: f32, now_m
     marks.push(Mark::new(MarkKind::Disc { c: (plus_x + plus / 2.0, plus_y + plus / 2.0), r: plus / 2.0 }, InkRole::Accent).flat());
     marks.push(Mark::new(MarkKind::Icon { name: "plus", x: plus_x + (plus - plus_icon) / 2.0, y: plus_y + (plus - plus_icon) / 2.0, size: plus_icon }, InkRole::OnAccent).flat());
     let panel = if w.tab == TasksTab::Todo { crate::plugins::todo::ID } else { crate::productivity::NOTES_ID };
-    hits.push(Hit { rect: (plus_x, plus_y, plus, plus), action: Action::Panel(panel.into()) });
+    hits.push(Hit { rect: (plus_x, plus_y, plus, plus), action: Action::Panel(panel.into()), feedback: HitFeedback::None });
 
     // The rows' text box: between the lead control at the start and the
     // delete glyph (tasks) or the row's end padding (notes) at the end.
@@ -291,7 +291,7 @@ pub fn tasks(w: &TasksWidget, info: Option<&TasksInfo>, l: &Lingo, k: f32, now_m
             marks.push(Mark::new(MarkKind::Arc { c: (lead_cx, cy), r: (px(CHECK_PX) - stroke) / 2.0, width: stroke, start: 0.0, sweep: std::f32::consts::TAU }, ink).dim(0.9));
         }
         let hit = px(HIT_PX);
-        hits.push(Hit { rect: (lead_cx - hit / 2.0, cy - hit / 2.0, hit, hit), action: Action::TaskToggle(t.id) });
+        hits.push(Hit { rect: (lead_cx - hit / 2.0, cy - hit / 2.0, hit, hit), action: Action::TaskToggle(t.id), feedback: HitFeedback::None });
         let (x0, x1) = text_box(true);
         let fitted = fit(&t.title, &text_style, (x1 - x0).max(0.0), m);
         let (tw, th) = m.measure(&fitted, &text_style);
@@ -307,7 +307,7 @@ pub fn tasks(w: &TasksWidget, info: Option<&TasksInfo>, l: &Lingo, k: f32, now_m
         let del = px(DELETE_ICON_PX);
         let del_x = if rtl { pad + px(ROW_PAD_X_PX) } else { right - px(ROW_PAD_X_PX) - del };
         marks.push(Mark::new(MarkKind::Icon { name: "close", x: del_x, y: cy - del / 2.0, size: del }, ink).dim(face::DIM));
-        hits.push(Hit { rect: (del_x + del / 2.0 - hit / 2.0, y, hit, row_h), action: Action::TaskDelete(t.id) });
+        hits.push(Hit { rect: (del_x + del / 2.0 - hit / 2.0, y, hit, row_h), action: Action::TaskDelete(t.id), feedback: HitFeedback::None });
         y += row_h + row_gap;
     }
     for (i, n) in shown_notes.iter().enumerate() {
@@ -325,7 +325,7 @@ pub fn tasks(w: &TasksWidget, info: Option<&TasksInfo>, l: &Lingo, k: f32, now_m
         let rtl_text = reads_rtl(&n.title).unwrap_or(rtl);
         let tx = if rtl_text { x1 - tw } else { x0 };
         marks.push(Mark::new(MarkKind::Text { text: fitted, style: text_style.clone(), x: tx, y: cy - th / 2.0, w: tw, h: th }, ink));
-        hits.push(Hit { rect: (pad, y, row_w, row_h), action: Action::Read(crate::productivity::NOTES_ID.into(), n.id.to_string()) });
+        hits.push(Hit { rect: (pad, y, row_w, row_h), action: Action::Read(crate::productivity::NOTES_ID.into(), n.id.to_string()), feedback: HitFeedback::None });
         y += row_h + row_gap;
     }
     Composition::with_hits(marks, hits)

@@ -507,7 +507,7 @@ pub struct WeatherWidget {
     pub events: bool,
     /// The last-updated line (Weather Card 3).
     pub updated: bool,
-    /// Travel the decorative wave (Vertical Forecast Tower).
+    /// Animate the card's weather art, waves and decorative motion.
     pub animate: bool,
     pub look: Look,
     pub locale: TextOptions,
@@ -798,6 +798,7 @@ impl WeatherLayout {
                 details(&mut c);
             }
         }
+        c.animate = true;
         c
     }
 }
@@ -2153,6 +2154,7 @@ mod tests {
             let c = layout.controls();
             let any = c.place || c.condition || c.details || c.high_low || c.precipitation || c.events || c.updated || c.animate || c.days.is_some();
             assert!(any, "{layout:?} would show an empty Content tab");
+            assert!(c.animate, "{layout:?} paints ambient motion and offers its Animate switch");
             if let Some((lo, hi)) = c.days {
                 assert!(lo >= 1 && lo <= hi && hi <= ranges::WEATHER_DAYS.1, "{layout:?}: {lo}..{hi}");
             }

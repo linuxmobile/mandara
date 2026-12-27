@@ -5009,6 +5009,7 @@
 "Add apps to the Dock" = "ドックにアプリを追加"
 "Add app…" = "アプリを追加…"
 "Also show apps that aren't kept in the dock while they run" = "ドックに追加していないアプリも起動中は表示"
+"Animate" = "アニメーション"
 "Animate opening applications" = "起動中のアプリケーションをアニメーションで表示"
 "Apply {n} changes" = "{n} 件の変更を適用"
 "Apps that aren't running fade to this" = "起動していないアプリはこの値まで薄くなります"

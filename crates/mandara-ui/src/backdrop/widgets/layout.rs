@@ -294,11 +294,31 @@ pub struct Composition {
     pub hits: Vec<Hit>,
 }
 
+/// The state-layer shape and ink of a clickable button.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub enum HitFeedback {
+    /// No painted hover or press state.
+    None,
+    /// A round icon button.
+    Circle { ink: InkRole },
+    /// A scalloped cookie button, matching [`FEEDBACK_COOKIE_LOBES`] and
+    /// [`FEEDBACK_COOKIE_DEPTH`].
+    Cookie { ink: InkRole },
+    /// A rounded rectangle (rows, pills, whole cards).
+    Round { radius: f32, ink: InkRole },
+}
+
+/// Lobes and depth of the cookie buttons' feedback shape; shared with the
+/// Productivity painters so the state layer matches the button exactly.
+pub const FEEDBACK_COOKIE_LOBES: u32 = 9;
+pub const FEEDBACK_COOKIE_DEPTH: f32 = 0.084;
+
 /// A clickable area of a widget (composition px) and what it does.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hit {
     pub rect: (f32, f32, f32, f32),
     pub action: super::actions::Action,
+    pub feedback: HitFeedback,
 }
 
 /// A decoded picture for [`MarkKind::Image`]; compared by `key` (the
@@ -1021,6 +1041,9 @@ pub struct WeatherStrings {
     /// Phase of the decorative travelling waves, radians (0 under reduced
     /// motion or in still previews).
     pub wave_phase: f32,
+    /// Ambient animation clock in seconds, `None` while still (motion off,
+    /// reduced motion or still previews).
+    pub motion: Option<f32>,
 }
 
 mod weather {
@@ -1060,6 +1083,8 @@ mod weather {
     /// Widest place, condition or detail value before it shrinks to fit
     /// its pane, reference px.
     pub const INFO_MAX_W: f32 = 320.0;
+    /// Air reserved around the hero icon for its ambient motion, reference px.
+    pub const ICON_MOTION_PAD: f32 = 2.0;
 }
 
 pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &WeatherStrings, k: f32, _align: f32, m: &mut dyn Measure) -> Composition {
@@ -1130,7 +1155,16 @@ pub fn weather_widget(w: &mandara_config::desktop_widgets::WeatherWidget, s: &We
             marks.push(Mark::new(MarkKind::Rect { x: strip_x, y: 0.0, w: strip_w, h: card_h, radius: 0.0, width: 0.0 }, InkRole::Container).flat());
             // The temperature pane: icon over temperature, centred.
             let left_y = pad_y + (content_h - left_h) / 2.0;
-            marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: temp_x + (left_w - icon) / 2.0, y: left_y, size: icon }, InkRole::Accent));
+            let icon_x = temp_x + (left_w - icon) / 2.0;
+            if let Some(t) = s.motion {
+                let bob = (t * std::f32::consts::TAU / 3.2).sin() * px(1.0);
+                let side = icon * (1.0 + 0.015 * (t * std::f32::consts::TAU / 4.0).sin());
+                let pad = px(ICON_MOTION_PAD);
+                marks.push(Mark::new(MarkKind::Rect { x: icon_x - pad, y: left_y - pad, w: icon + 2.0 * pad, h: icon + 2.0 * pad, radius: 0.0, width: 0.0 }, InkRole::Fg).dim(0.0).live());
+                marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: icon_x + (icon - side) / 2.0, y: left_y + (icon - side) / 2.0 + bob, size: side }, InkRole::Accent).live());
+            } else {
+                marks.push(Mark::new(MarkKind::Icon { name: s.icon, x: icon_x, y: left_y, size: icon }, InkRole::Accent));
+            }
             if !s.temp.is_empty() {
                 marks.push(Mark::new(MarkKind::Text { text: s.temp.clone(), style: temp_style, x: temp_x + (left_w - tw) / 2.0, y: left_y + icon + px(ICON_TEMP_GAP), w: tw, h: th }, temp_ink));
             }
@@ -1291,7 +1325,7 @@ pub fn world_clock(w: &mandara_config::desktop_widgets::WorldClockWidget, id: &s
     marks.push(Mark::new(MarkKind::Icon { name: "plus", x: button_x + (button - icon) / 2.0, y: button_y + (button - icon) / 2.0, size: icon }, InkRole::OnAccent).flat());
     let mut hits = Vec::new();
     if !id.is_empty() {
-        hits.push(Hit { rect: (button_x, button_y, button, button), action: super::actions::Action::Studio(format!("desktop/widgets/{id}")) });
+        hits.push(Hit { rect: (button_x, button_y, button, button), action: super::actions::Action::Studio(format!("desktop/widgets/{id}")), feedback: HitFeedback::None });
     }
     // The cities, under the header.
     let mut y = pad + header_h + px(HEADER_GAP);

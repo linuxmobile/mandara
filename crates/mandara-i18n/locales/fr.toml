@@ -5007,6 +5007,7 @@
 "Add apps to the Dock" = "Ajouter des apps au Dock"
 "Add app…" = "Ajouter une app…"
 "Also show apps that aren't kept in the dock while they run" = "Afficher aussi les apps non gardées dans le Dock pendant qu'elles sont ouvertes"
+"Animate" = "Animer"
 "Animate opening applications" = "Animer l'ouverture des applications"
 "Apply {n} changes" = "Appliquer {n} modifications"
 "Apps that aren't running fade to this" = "Les apps qui ne sont pas ouvertes s'estompent jusqu'à cette valeur"

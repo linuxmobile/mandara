@@ -5007,6 +5007,7 @@
 "Add apps to the Dock" = "Dock'a uygulama ekle"
 "Add app…" = "Uygulama ekle…"
 "Also show apps that aren't kept in the dock while they run" = "Dock'ta tutulmayan uygulamaları da çalışırken göster"
+"Animate" = "Canlandır"
 "Animate opening applications" = "Açılan uygulamaları canlandır"
 "Apply {n} changes" = "{n} değişikliği uygula"
 "Apps that aren't running fade to this" = "Çalışmayan uygulamalar bu değere kadar soluklaşır"

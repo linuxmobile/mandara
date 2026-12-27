@@ -1615,7 +1615,7 @@ impl StudioView {
                     rows.push(row(p, t("Days shown"), slider(&id, "wdays", ww.days().clamp(lo, hi) as f32, rng((lo, hi)), 1.0, "", weather_set(|x, v: f32| x.days = as_count(v)), p)));
                 }
                 if c.animate {
-                    rows.push(row(p, t("Animate wave"), toggle(&id, "wanimate", ww.animate, weather_set(|x, v| x.animate = v), p, cx)));
+                    rows.push(row(p, t("Animate"), toggle(&id, "wanimate", ww.animate, weather_set(|x, v| x.animate = v), p, cx)));
                 }
                 rows.push(hint(t("Colours follow the active theme. Font and roundness follow Typography."), p));
             }

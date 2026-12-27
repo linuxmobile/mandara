@@ -11,7 +11,7 @@ use mandara_services::desktop_feeds::ContributionDay;
 use super::actions::Action;
 use super::empty::{self, Empty, Hint};
 use super::frame::shape_of;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, face, style};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, face, style};
 use super::lingo::Lingo;
 use super::Feed;
 
@@ -86,7 +86,7 @@ pub fn github(w: &GithubWidget, id: &str, feed: &Feed<Vec<ContributionDay>>, l: 
         marks.push(Mark::new(MarkKind::Text { text, style: st, x: if l.rtl { weeks as f32 * (c + g) - g - tw } else { 0.0 }, y, w: tw, h: th }, InkRole::Fg).dim(face::DIM));
     }
     let mut comp = Composition::of(marks);
-    comp.hits.push(Hit { rect: (0.0, 0.0, comp.size.0, comp.size.1), action: Action::Open(format!("https://github.com/{}", w.user.trim())) });
+    comp.hits.push(Hit { rect: (0.0, 0.0, comp.size.0, comp.size.1), action: Action::Open(format!("https://github.com/{}", w.user.trim())), feedback: HitFeedback::None });
     comp
 }
 

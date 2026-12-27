@@ -1188,7 +1188,12 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
         loop {
             match rx.try_recv() {
                 Ok(Msg::Scene(s)) => {
-                    r.scene = Some(*s);
+                    // Pointer state belongs to the renderer's live hit map,
+                    // so a new desktop snapshot keeps it across the swap.
+                    let interaction = r.scene.as_ref().map(|s| s.widgets.interaction.clone()).unwrap_or_default();
+                    let mut next = *s;
+                    next.widgets.interaction = interaction;
+                    r.scene = Some(next);
                     new_scene = true;
                 }
                 Ok(Msg::Overlay(out, serial, reply)) => r.on_overlay(out, serial, reply, &mut host),
@@ -1214,6 +1219,8 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
         while let Ok(job) = jobs_rx.try_recv() {
             r.on_job(job, &mut host);
         }
+        r.report_presses(&mut host, &events);
+        r.sync_widget_interaction(&mut host);
         let now = Instant::now();
         r.step(&mut host, now);
         if new_scene {
@@ -1222,7 +1229,6 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
             crate::plugins::diagnostics::record_desktop(now.elapsed());
         }
         r.report_boxes(&events);
-        r.report_presses(&mut host, &events);
         r.report_drag(&mut host, &events);
         r.report_pointer(&host, &events);
         host.release_idle();
@@ -1230,10 +1236,10 @@ fn run(layer: CanvasLayer, rx: mpsc::Receiver<Msg>, waker: Arc<Waker>, events: a
             bd.release_idle();
         }
         let deadline = r.next_wake(&host, Instant::now()).map(|d| Instant::now() + d);
-        // Pointer motion over the desktop only moves the stored position
-        // (and follows a right-drag on the menu): sleep on until something
-        // else happens (or a press arrives). Entering or leaving a canvas
-        // wakes the wait so the pointer's output can be reported.
+        // With no interactive widget the pointer only moves the stored
+        // position (and follows a right-drag on the menu): sleep on until
+        // something else happens (or a press arrives). Interactive cards
+        // ask the host to wake on motion too, for hover and press states.
         while !host.wait(deadline.map(|d| d.saturating_duration_since(Instant::now())), &waker)? {
             r.pump_backdrop();
             r.report_drag(&mut host, &events);
@@ -1265,7 +1271,7 @@ impl Renderer {
     /// Right-clicks on the desktop go to the shell; left clicks and scroll
     /// steps on a widget's clickable area run its action (scrolling over a
     /// level nudges it); other buttons do nothing.
-    fn report_presses(&self, host: &mut Host, events: &async_channel::Sender<Event>) {
+    fn report_presses(&mut self, host: &mut Host, events: &async_channel::Sender<Event>) {
         use mandara_core::shm_canvas::{SCALE_DENOMINATOR, SCROLL_DOWN, SCROLL_UP, SHAKE};
         use widgets::actions::Action;
         for p in host.take_presses() {
@@ -1289,9 +1295,48 @@ impl Renderer {
                         (b, Action::Level(what, _) | Action::Step(what, _)) => Action::Step(what, if b == SCROLL_UP { 1 } else { -1 }),
                         _ => continue,
                     };
+                    if p.button == BTN_LEFT
+                        && let Some(scene) = self.scene.as_mut()
+                    {
+                        let now_ms = chrono::Local::now().timestamp_millis();
+                        scene.widgets.interaction.pressed = Some((id.clone(), action.clone()));
+                        scene.widgets.interaction.clicked = Some((id.clone(), action.clone(), now_ms));
+                    }
                     let _ = events.send_blocking(Event::Widget(id, action));
                 }
                 _ => {}
+            }
+        }
+    }
+
+    /// Tracks which widget button is under the pointer and held down, and
+    /// updates the hover cursor. Runs every pass so scene swaps, releases
+    /// and motion all converge on the real pointer.
+    fn sync_widget_interaction(&mut self, host: &mut Host) {
+        use mandara_core::shm_canvas::SCALE_DENOMINATOR;
+        let hovered = host
+            .pointer()
+            .and_then(|(output, x, y)| {
+                let out = self.outs.iter().find(|o| o.id == output && !o.name.is_empty())?;
+                let geom = out.geom?;
+                let k = geom.scale120 as f32 / SCALE_DENOMINATOR as f32;
+                out.widgets.hit((x as f32 * k, y as f32 * k))
+            });
+        let held = host.held_button() == Some(BTN_LEFT);
+        let tracking = self.scene.as_ref().is_some_and(|s| !s.widgets.items.is_empty()) || self.outs.iter().any(|o| o.widgets.has_hits());
+        host.set_track_pointer(tracking);
+        let _ = host.set_cursor_pointer(hovered.is_some());
+        if let Some(scene) = self.scene.as_mut() {
+            let interaction = &mut scene.widgets.interaction;
+            interaction.hovered = hovered.clone();
+            if held {
+                if hovered.is_some() {
+                    interaction.pressed = hovered;
+                } else {
+                    interaction.pressed = None;
+                }
+            } else {
+                interaction.pressed = None;
             }
         }
     }

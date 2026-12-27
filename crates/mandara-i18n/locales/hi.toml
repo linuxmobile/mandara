@@ -5009,6 +5009,7 @@
 "Add apps to the Dock" = "डॉक में ऐप्स जोड़ें"
 "Add app…" = "ऐप जोड़ें…"
 "Also show apps that aren't kept in the dock while they run" = "जो ऐप्स डॉक में नहीं रखे गए हैं, उन्हें भी चलते समय दिखाएं"
+"Animate" = "एनिमेट करें"
 "Animate opening applications" = "खुलते ऐप्लिकेशन को एनिमेट करें"
 "Apply {n} changes" = "{n} बदलाव लागू करें"
 "Apps that aren't running fade to this" = "जो ऐप्स नहीं चल रहे, वे इस स्तर तक फीके हो जाते हैं"

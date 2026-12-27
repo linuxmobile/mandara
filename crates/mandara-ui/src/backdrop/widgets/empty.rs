@@ -13,7 +13,7 @@ use mandara_config::desktop_widgets::FontRole;
 use mandara_i18n::tk;
 
 use super::actions::Action;
-use super::layout::{Composition, Hit, InkRole, Mark, MarkKind, Measure, face, style, wrap};
+use super::layout::{Composition, Hit, HitFeedback, InkRole, Mark, MarkKind, Measure, face, style, wrap};
 use super::lingo::Lingo;
 
 /// Ring diameters and strengths around the icon, reference px (the panels'
@@ -125,11 +125,11 @@ pub fn layout(e: &Empty, font: FontRole, l: &Lingo, k: f32, m: &mut dyn Measure)
         let (ix, lx) = if l.rtl { (bx + bw - px(BUTTON_PAD) - px(BUTTON_ICON), bx + px(BUTTON_PAD)) } else { (bx + px(BUTTON_PAD), bx + px(BUTTON_PAD) + px(BUTTON_ICON) + px(BUTTON_ICON_GAP)) };
         marks.push(Mark::new(MarkKind::Icon { name: "sliders", x: ix, y: by + (bh - px(BUTTON_ICON)) / 2.0, size: px(BUTTON_ICON) }, InkRole::OnAccent));
         marks.push(Mark::new(MarkKind::Text { text: label, style: bs, x: lx, y: by + (bh - lh) / 2.0, w: lw, h: lh }, InkRole::OnAccent));
-        hits.push(Hit { rect: (bx, by, bw, bh), action: Action::Studio(target.clone()) });
+        hits.push(Hit { rect: (bx, by, bw, bh), action: Action::Studio(target.clone()), feedback: HitFeedback::None });
     }
     let mut comp = Composition::with_hits(marks, hits);
     if let Some(action) = e.click.clone() {
-        comp.hits.push(Hit { rect: (0.0, 0.0, comp.size.0, comp.size.1), action });
+        comp.hits.push(Hit { rect: (0.0, 0.0, comp.size.0, comp.size.1), action, feedback: HitFeedback::None });
     }
     comp
 }

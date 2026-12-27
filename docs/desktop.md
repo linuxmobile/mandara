@@ -163,8 +163,9 @@ sunset cards, moonphase, wind compass, thermometer, pressure, rain and bento
 grids. Each scales with its size setting and fits long text. In Studio, the
 Content face of each weather style lists only the switches that style paints:
 place name, condition, details, high and low, precipitation, next calendar
-event, updated time, forecast days and the tower's wave motion where they
-apply. A world clock lists your cities with their times, a countdown built
+event, updated time, forecast days and Animate where they apply. Animate is
+real on every weather card: the weather art drifts, the sun turns, rain falls,
+the sunrise and sunset flower fans breathe and turn, and the gauges pulse. A world clock lists your cities with their times, a countdown built
 from tiles (minutes left today, days to the weekend, the month, the year, or
 your date), a painted month calendar or week strip with your events, the
 player card (cover and transport while music plays), system stats as separate
@@ -179,7 +180,9 @@ vertical Pomodoro capsule. They read live values from the clipboard service,
 the color picker history and the shared Pomodoro timer, paint themselves from
 the active theme's surface and accent tokens, and keep their controls: copy a
 clipboard row or color code, open the clipboard panel, run the eyedropper, and
-start or pause the timer from either focus card. Studio's Content face changes
+start or pause the timer from either focus card. Their buttons show a Material
+hover state layer, a stronger press state while held and a click ripple, with a
+pointer cursor over a button. Studio's Content face changes
 what that card paints: clipboard rows, saved count and copy buttons; Paste's
 Text and Link rows; Focus Session's phase label, round count, progress line
 and wave motion; Color Code's format (Hex, RGB, HSL or OKLCH), copy and
@@ -191,10 +194,12 @@ Typography's roundness setting on Google Sans Flex.
 
 Clocks and calendars redraw once a minute. Only a seconds hand, the stacked
 digits' small seconds or a running focus timer animates each second, and only
-while the desktop is in sight. The vertical forecast tower's wavy line and the
-Focus Session's wavy progress travel continuously at Material's 30 fps (one
-wavelength per second) with the same geometry as `gpui-m3`'s wavy indicator,
-and hold still under reduced motion. GitHub contributions go online only once
+while the desktop is in sight. Animated weather cards and a running Focus
+Session's wavy progress repaint their live plane at Material's 30 fps while
+visible; the waves travel one wavelength per second with the same geometry as
+`gpui-m3`'s wavy indicator. Turning a card's Animate switch off or reducing
+motion holds the weather art and waves still. Hover, press and click ripples
+repaint only the button's live area. GitHub contributions go online only once
 you switch that on.
 
 A widget that still needs setting up, with no GitHub user for example or its

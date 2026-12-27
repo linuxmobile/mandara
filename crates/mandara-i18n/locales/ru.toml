@@ -5008,6 +5008,7 @@
 "Add apps to the Dock" = "Добавить приложения в Док"
 "Add app…" = "Добавить приложение…"
 "Also show apps that aren't kept in the dock while they run" = "Показывать и приложения, не оставленные в Доке, пока они запущены"
+"Animate" = "Анимировать"
 "Animate opening applications" = "Анимировать открывающиеся приложения"
 "Apply {n} changes" = "Применить изменения: {n}"
 "Apps that aren't running fade to this" = "Незапущенные приложения приглушаются до этого значения"
