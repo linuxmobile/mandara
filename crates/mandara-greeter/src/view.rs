@@ -2792,7 +2792,9 @@ impl GreeterView {
                 .child(
                     div()
                         .mt(px(6.0 * k))
-                        .h(px(20.0 * k))
+                        // A long message wraps instead of running past the card;
+                        // right-to-left text is cut (see `ghostline::led_status`).
+                        .min_h(px(20.0 * k))
                         .w(px(self.field_width(k)))
                         .px(px(PILL_PAD_START * k))
                         .flex()
@@ -2801,7 +2803,7 @@ impl GreeterView {
                         .when(f.rtl, |el| el.flex_row_reverse())
                         .font_family(f.ui_font.clone())
                         .text_size(px(12.5 * k))
-                        .when_some(status, |el, (ic, text, color)| el.when_some(ic, |el, ic| el.child(icon(ic, 14.0 * k, color))).child(div().text_color(color).child(text))),
+                        .when_some(status, |el, (ic, text, color)| el.when_some(ic, |el, ic| el.child(icon(ic, 14.0 * k, color))).child(div().flex_1().min_w_0().when(f.rtl, |el| el.text_right().truncate()).text_color(color).child(text))),
                 )
                 .into_any_element();
         }

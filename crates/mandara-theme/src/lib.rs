@@ -10,6 +10,7 @@
 
 pub mod color;
 pub mod engine;
+pub mod file;
 pub mod material;
 pub mod catalog;
 pub mod palette;

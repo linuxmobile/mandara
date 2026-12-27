@@ -913,7 +913,7 @@ pub struct UpdatesConfig {
 
 impl UpdatesConfig {
     /// Default hours between automatic checks.
-    pub const DEFAULT_INTERVAL_HOURS: u32 = 6;
+    pub const DEFAULT_INTERVAL_HOURS: u32 = 12;
     const SECS_PER_HOUR: u64 = 3600;
 
     /// The interval between automatic checks.

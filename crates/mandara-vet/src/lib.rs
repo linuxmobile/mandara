@@ -5,7 +5,7 @@
 //! * [`Class`] and [`Finding`] — the verdict of the plugin compliance check
 //!   (`mandara_plugins::vet`), shown in the plugin store and remembered per
 //!   release by the marketplace.
-//! * [`safe_relative`] and [`link_stays_inside`] — whether an archive entry or a
+//! * [`safe_relative`] and [`contained_link`] — whether an archive entry or a
 //!   symlink target stays inside the folder it is being unpacked into.
 //!
 //! They live in their own crate because their consumers must not compile the
@@ -64,27 +64,41 @@ pub fn safe_relative(rel: &Path) -> bool {
     !rel.as_os_str().is_empty() && rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
 }
 
-/// Whether a symlink at `at` (relative to the root) pointing to `target`
-/// stays inside the root.
-pub fn link_stays_inside(at: &Path, target: &Path) -> bool {
-    if target.is_absolute() {
-        return false;
+/// The target to write for a symlink at `at` (relative to the root) that
+/// points to `target`, or `None` when it would leave the root.
+///
+/// `..` is folded into the names before it (`lib/../bin/x` becomes
+/// `bin/x`), so a kept target only climbs at its start, through the real
+/// folders `at` sits in. A `..` after a name would climb from wherever that
+/// name leads, and when the name is itself a link that isn't where its
+/// spelling says.
+pub fn contained_link(at: &Path, target: &Path) -> Option<std::path::PathBuf> {
+    // An empty target names nothing: `symlink` refuses it, and folded it
+    // would become `.`.
+    if target.as_os_str().is_empty() {
+        return None;
     }
-    let mut depth: i64 = at.parent().map(|p| p.components().filter(|c| matches!(c, Component::Normal(_))).count() as i64).unwrap_or(0);
+    let depth = at.parent().map_or(0, |p| p.components().filter(|c| matches!(c, Component::Normal(_))).count());
+    let mut climbs = 0usize;
+    let mut names = Vec::new();
     for c in target.components() {
         match c {
-            Component::Normal(_) => depth += 1,
-            Component::ParentDir => {
-                depth -= 1;
-                if depth < 0 {
-                    return false;
-                }
-            }
+            Component::Normal(name) => names.push(name),
+            Component::ParentDir if names.pop().is_some() => {}
+            Component::ParentDir => climbs += 1,
             Component::CurDir => {}
-            _ => return false,
+            Component::RootDir | Component::Prefix(_) => return None,
         }
     }
-    true
+    if climbs > depth {
+        return None;
+    }
+    let mut out: std::path::PathBuf = std::iter::repeat_n(Component::ParentDir, climbs).collect();
+    out.extend(names);
+    if out.as_os_str().is_empty() {
+        out.push(Component::CurDir);
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -105,13 +119,17 @@ mod tests {
 
     #[test]
     fn a_symlink_may_climb_out_of_its_own_depth_and_no_further() {
-        let at = Path::new("a/b/link");
-        assert!(link_stays_inside(at, Path::new("../target")));
-        assert!(link_stays_inside(at, Path::new("../../target")));
-        assert!(!link_stays_inside(at, Path::new("../../../target")));
-        assert!(!link_stays_inside(at, Path::new("/etc/passwd")));
-        assert!(link_stays_inside(Path::new("link"), Path::new("file")));
-        assert!(!link_stays_inside(Path::new("link"), Path::new("../file")));
+        let link = |at: &str, target: &str| contained_link(Path::new(at), Path::new(target));
+        assert_eq!(link("a/b", "c"), Some("c".into()));
+        assert_eq!(link("a/b", "../c"), Some("../c".into()));
+        assert_eq!(link("a/b", "./c/../d"), Some("d".into()), "`..` after a name is folded away");
+        assert_eq!(link("a/b", "."), Some(".".into()));
+        assert_eq!(link("a/b", "../../c"), None);
+        assert_eq!(link("a/b", "c/../../../d"), None);
+        assert_eq!(link("a", "/etc/passwd"), None);
+        assert_eq!(link("a/b", ""), None, "an empty target names nothing");
+        assert_eq!(link("link", "file"), Some("file".into()));
+        assert_eq!(link("link", "../file"), None);
     }
 
     #[test]

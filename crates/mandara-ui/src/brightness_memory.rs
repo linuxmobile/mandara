@@ -186,7 +186,7 @@ mod tests {
     }
 
     fn monitor(connector: &str) -> mandara_services::ddc::DdcMonitor {
-        mandara_services::ddc::DdcMonitor { connector: connector.into(), bus: 3, brightness: 50, max: 100 }
+        mandara_services::ddc::DdcMonitor { connector: connector.into(), place: String::new(), bus: 3, brightness: 50, max: 100 }
     }
 
     #[test]

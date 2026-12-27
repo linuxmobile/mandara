@@ -12949,3 +12949,7 @@
 "Eyedropper button" = "Kitufe cha kuchukua rangi"
 "Fill shows" = "Kujaza kunaonyesha"
 "Colours follow the active theme. Font and roundness follow Typography." = "Rangi hufuata mandhari inayotumika. Fonti na mviringo hufuata typografia."
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin} tayari imesakinishwa kutoka {repository}. Iondoe kwanza ili kusakinisha ile ya {other}."
+"The shell couldn't re-read its settings. Try again." = "Ganda halikuweza kusoma upya mipangilio yake. Jaribu tena."
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "Kadi mbili za michoro zina kichunguzi kiitwacho {name}; weka kila kimoja katika Studio → Vionyesho"

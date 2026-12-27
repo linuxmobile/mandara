@@ -43,7 +43,17 @@ pub const SEARCH_PER_PAGE: u32 = 100;
 pub const SEARCH_MAX_PAGES: u32 = 3;
 /// How long a search answer is reused (typing the same query again, page
 /// switches, reopening Studio) before GitHub is asked again.
-pub const SEARCH_CACHE_TTL: Duration = Duration::from_secs(60);
+pub const SEARCH_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+/// The whole list (no query) is kept on disk this long: opening the store
+/// again doesn't ask GitHub. Blocked plugins are still hidden at once (the
+/// policy has its own, shorter cache).
+const LIST_CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
+/// The saved list, in the cache folder.
+const LIST_CACHE_FILE: &str = "marketplace-list.json";
+/// Largest saved list read (300 repositories take about 200 KB).
+const MAX_LIST_CACHE_BYTES: u64 = 4 << 20;
+/// How long to wait after a refusal that doesn't say.
+const RATE_LIMIT_WAIT: Duration = Duration::from_secs(60);
 /// Distinct queries kept in the search cache.
 const SEARCH_CACHE_ENTRIES: usize = 32;
 /// Releases inspected when the latest one has no plugin archive (covers
@@ -320,8 +330,8 @@ pub(crate) fn rate_limit_wait(r: &ureq::http::Response<ureq::Body>) -> Option<u6
     if !exhausted && status == StatusCode::FORBIDDEN {
         return None;
     }
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default();
-    Some(header_u64(r, "x-ratelimit-reset").map_or(SEARCH_CACHE_TTL.as_secs(), |reset| reset.saturating_sub(now)).max(MIN_RETRY_SECS))
+    let now = now_secs();
+    Some(header_u64(r, "x-ratelimit-reset").map_or(RATE_LIMIT_WAIT.as_secs(), |reset| reset.saturating_sub(now)).max(MIN_RETRY_SECS))
 }
 
 fn get(url: &str, limit: u64) -> Result<Vec<u8>, Fetch> {
@@ -406,6 +416,10 @@ pub fn search_with_policy_while(query: &str, source: &dyn moderation::PolicySour
     if let Some((_, _, cached)) = SEARCH_CACHE.lock().iter().find(|(k, at, _)| *k == key && at.elapsed() < SEARCH_CACHE_TTL) {
         return moderated(cached.clone(), &policy);
     }
+    let whole = query.trim().is_empty();
+    if whole && let Some(saved) = saved_list(&list_cache_path(), &key, now_secs()) {
+        return moderated(saved, &policy);
+    }
     let mut results = Results::default();
     for page in 1..=SEARCH_MAX_PAGES {
         if !keep_going() {
@@ -427,6 +441,9 @@ pub fn search_with_policy_while(query: &str, source: &dyn moderation::PolicySour
     results.total = results.total.max(results.items.len() as u64);
     if !keep_going() {
         return Err(t("Search cancelled.").into());
+    }
+    if whole {
+        save_list(&list_cache_path(), &key, &results, now_secs());
     }
     let mut cache = SEARCH_CACHE.lock();
     cache.retain(|(k, at, _)| *k != key && at.elapsed() < SEARCH_CACHE_TTL);
@@ -453,9 +470,45 @@ fn moderated(mut results: Results, policy: &moderation::policy::Policy) -> Resul
     Ok(results)
 }
 
+/// The whole list as it was last read, before moderation.
+#[derive(Deserialize, serde::Serialize)]
+struct SavedList {
+    /// The search it answers (another API's list isn't this one's).
+    url: String,
+    saved_at: u64,
+    total: u64,
+    items: Vec<Listing>,
+}
+
+fn list_cache_path() -> PathBuf {
+    mandara_config::paths::cache_dir().join(LIST_CACHE_FILE)
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// The saved list for `url`, while it is young enough.
+fn saved_list(path: &Path, url: &str, now: u64) -> Option<Results> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path).ok()?.take(MAX_LIST_CACHE_BYTES).read_to_end(&mut bytes).ok()?;
+    let saved: SavedList = serde_json::from_slice(&bytes).ok()?;
+    let fresh = now.checked_sub(saved.saved_at).is_some_and(|age| age < LIST_CACHE_TTL.as_secs());
+    (saved.url == url && fresh).then_some(Results { items: saved.items, total: saved.total })
+}
+
+fn save_list(path: &Path, url: &str, results: &Results, now: u64) {
+    let saved = SavedList { url: url.to_string(), saved_at: now, total: results.total, items: results.items.clone() };
+    let written = path.parent().map_or(Ok(()), std::fs::create_dir_all).map_err(anyhow::Error::from).and_then(|()| Ok(serde_json::to_vec(&saved)?)).and_then(|bytes| mandara_config::store::write_atomic(path, &bytes));
+    if let Err(error) = written {
+        tracing::warn!("saving the plugin store's list: {error:#}");
+    }
+}
+
 /// Forgets cached searches (the next search asks GitHub again).
 pub fn clear_cache() {
     SEARCH_CACHE.lock().clear();
+    let _ = std::fs::remove_file(list_cache_path());
 }
 
 /// Where marketplace plugins are installed.
@@ -469,6 +522,8 @@ pub fn installed_all() -> std::collections::HashMap<String, (PathBuf, String)> {
     let Ok(entries) = std::fs::read_dir(install_dir()) else { return Default::default() };
     entries
         .flatten()
+        // Dot-named folders are installs in progress or parked versions.
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
         .filter_map(|e| {
             let dir = e.path();
             let src = std::fs::read_to_string(dir.join(".source")).ok()?;
@@ -505,7 +560,7 @@ fn valid_id(id: &str) -> bool {
 pub(crate) fn unpack(bytes: &[u8], scratch: &Path) -> Result<(PathBuf, String), String> {
     let _ = std::fs::remove_dir_all(scratch);
     std::fs::create_dir_all(scratch).map_err(|e| e.to_string())?;
-    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bytes));
+    let mut archive = crate::bounded_tar::BoundedTar::new(flate2::read::GzDecoder::new(bytes));
     let mut total = 0u64;
     for (count, entry) in archive.entries().map_err(|e| e.to_string())?.enumerate() {
         if count >= MAX_ENTRIES {
@@ -521,7 +576,7 @@ pub(crate) fn unpack(bytes: &[u8], scratch: &Path) -> Result<(PathBuf, String), 
         if path.components().any(|c| !matches!(c, Component::Normal(_) | Component::CurDir)) {
             return Err(t("The plugin archive contains unsafe paths").to_string());
         }
-        total += entry.header().size().unwrap_or(0);
+        total = total.saturating_add(entry.size());
         if total > MAX_BYTES {
             return Err(t("The plugin archive is too large").to_string());
         }
@@ -650,16 +705,246 @@ fn find_any_release(full_name: &str, mut get: impl FnMut(&str, u64) -> Result<Ve
     published.iter().find_map(|r| plugin_asset(&r.assets, full_name).map(|a| ((*r).clone(), a.clone()))).ok_or(InstallError::NoAsset)
 }
 
+/// Whose plugin had an id before this install.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Before {
+    /// Another publisher's, or somebody's nobody recorded. Ids come from
+    /// plugin.toml, so any repository can use any id; what the person gave
+    /// that plugin isn't this one's.
+    Other,
+    /// No trace of an earlier plugin here. The config may still have one:
+    /// permissions under the id are always an earlier plugin's, while
+    /// settings alone may have been written ahead of a first install.
+    Unknown,
+}
+
+/// Takes back, before a plugin is put in place, what the config gives to an
+/// earlier one with its id (permissions, settings). Returns once that is
+/// saved: if it fails, or never returns, nothing is installed, so a plugin
+/// never runs with what another one was given.
+pub type TakeBack<'a> = &'a dyn Fn(&str, Before) -> Result<(), String>;
+
+/// Which repository each plugin id was last installed from, beside the
+/// installed plugins. It outlives an uninstall, like the plugin's
+/// permissions, settings and stored data do.
+const PUBLISHERS_FILE: &str = ".publishers.toml";
+
+/// The record for an id whose last plugin came from no known repository.
+const NOBODY: &str = "";
+
+/// A record that can't be read is an error, and is left as it is: as an empty
+/// one it would give every id to whoever installs next.
+fn publishers() -> Result<toml::Table, String> {
+    let path = install_dir().join(PUBLISHERS_FILE);
+    match std::fs::read_to_string(&path) {
+        Ok(text) => text.parse().map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(toml::Table::new()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// Who plugin `id` was last installed from, when the record says.
+pub(crate) fn publisher(id: &str) -> Option<String> {
+    Some(publishers().ok()?.get(id)?.as_str()?.to_string())
+}
+
+/// Held while a plugin folder in `dir`'s place is checked and replaced or
+/// removed, by Studio, the shell or the command line: whose plugin is there
+/// can't change in between. Never held during a download.
+pub(crate) fn lock_folder(dir: &Path) -> Result<mandara_theme::templates::WriteLock, String> {
+    mandara_theme::templates::WriteLock::new(dir).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+/// Records that plugin `id` is `full_name`'s.
+pub(crate) fn record_publisher(id: &str, full_name: &str) -> Result<(), String> {
+    let path = install_dir().join(PUBLISHERS_FILE);
+    let _lock = lock_folder(&path)?;
+    let mut all = publishers()?;
+    if all.get(id).and_then(|repo| repo.as_str()) == Some(full_name) {
+        return Ok(());
+    }
+    all.insert(id.to_string(), full_name.into());
+    mandara_config::store::write_atomic(&path, all.to_string().as_bytes()).map_err(|e| format!("{}: {e:#}", path.display()))
+}
+
+/// The repository the plugin in `dir` was installed from.
+pub(crate) fn source_of(dir: &Path) -> Option<String> {
+    let source = std::fs::read_to_string(dir.join(".source")).ok()?;
+    source.lines().next().filter(|repo| !repo.is_empty()).map(str::to_string)
+}
+
+/// The id the plugin in `dir` declares.
+fn declared_id(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join("plugin.toml")).ok()?;
+    toml::from_str::<ManifestId>(&text).ok().map(|m| m.id)
+}
+
+/// [`declared_id`], else the folder's name.
+fn id_in(dir: &Path) -> String {
+    declared_id(dir).unwrap_or_else(|| dir.file_name().unwrap_or_default().to_string_lossy().into_owned())
+}
+
+/// The folders in `dir` that hold a plugin called `id`, whatever their name.
+fn copies_in(dir: &Path, id: &str) -> Vec<PathBuf> {
+    let is_copy = |dir: &Path| declared_id(dir).is_some_and(|declared| declared == id);
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    entries.filter(|e| !e.file_name().to_string_lossy().starts_with('.')).map(|e| e.path()).filter(|dir| is_copy(dir)).collect()
+}
+
+/// Where plugins live besides [`install_dir`] (`mandara_plugins::wasm::plugin_dirs`).
+fn development_dir() -> PathBuf {
+    mandara_config::paths::data_dir().join("plugins-dev")
+}
+
+fn system_dirs() -> Vec<PathBuf> {
+    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    dirs.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join("mandara/plugins")).collect()
+}
+
+/// Whose plugin `id` was before `full_name` installs it, `None` when its own:
+/// then permissions, settings and stored data carry on. Refuses to replace a
+/// plugin that is still installed from elsewhere, or was put here by hand.
+fn before(id: &str, full_name: &str) -> Result<Option<Before>, InstallError> {
+    // GitHub's names don't tell upper case from lower.
+    let same = |repo: &str| repo.eq_ignore_ascii_case(full_name);
+    // Every copy of it, and whatever else is in the folder it goes to.
+    let mut here = copies_in(&install_dir(), id);
+    let dest = install_dir().join(id);
+    if dest.exists() && !here.contains(&dest) {
+        here.push(dest);
+    }
+    for dir in &here {
+        let source = source_of(dir);
+        if !source.as_deref().is_some_and(same) {
+            let from = source.unwrap_or_else(|| dir.display().to_string());
+            return Err(InstallError::Failed(tf("{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}.", &[("plugin", &id), ("repository", &from), ("other", &full_name)])));
+        }
+    }
+    // Installed from this repository: it shadows any other copy, so what its
+    // id has is its own.
+    if !here.is_empty() {
+        return Ok(None);
+    }
+    // A handover to this repository that never finished: the record may
+    // already name it, but nothing of it was in place, so whatever the id was
+    // given meanwhile is taken back again, as the first try would have. One
+    // to another repository says nothing about this one.
+    if let Some((repo, before)) = handover(id)
+        && same(&repo)
+    {
+        return Ok(Some(before));
+    }
+    // A distribution's copy says nothing about whose it is, and it ran while
+    // none was installed.
+    if system_dirs().iter().any(|dir| !copies_in(dir, id).is_empty()) {
+        return Ok(Some(Before::Other));
+    }
+    let publishers = match publishers() {
+        Ok(publishers) => publishers,
+        Err(e) => {
+            tracing::warn!("who plugin {id} belonged to is unknown: {e}");
+            return Ok(Some(Before::Other));
+        }
+    };
+    Ok(match publishers.get(id).and_then(|repo| repo.as_str()) {
+        Some(repo) if same(repo) => None,
+        Some(_) => Some(Before::Other),
+        // Removed before Mandara kept the record, or a developer's own copy.
+        None if storage_file(id).exists() || !copies_in(&development_dir(), id).is_empty() => Some(Before::Other),
+        None => Some(Before::Unknown),
+    })
+}
+
+/// Says that plugin `id` is changing hands, to which repository and from
+/// what (see [`before`]): written before the record names that repository,
+/// removed once a plugin of the id is in place. Dot-named, so it never reads
+/// as a plugin.
+fn handover_file(id: &str) -> PathBuf {
+    install_dir().join(format!(".{id}.handover"))
+}
+
+/// What [`handover_file`] holds for `before`.
+fn handover_text(full_name: &str, before: Before) -> String {
+    let from = match before {
+        Before::Other => "other",
+        Before::Unknown => "unknown",
+    };
+    format!("{full_name}\n{from}\n")
+}
+
+/// The unfinished handover of plugin `id`: the repository it goes to, and
+/// whose the id was before. Anything unreadable counts as another
+/// publisher's, the safe side.
+fn handover(id: &str) -> Option<(String, Before)> {
+    let text = std::fs::read_to_string(handover_file(id)).ok()?;
+    let mut lines = text.lines();
+    let repo = lines.next()?.trim().to_string();
+    let before = if lines.next() == Some("unknown") { Before::Unknown } else { Before::Other };
+    Some((repo, before))
+}
+
+fn storage_file(id: &str) -> PathBuf {
+    mandara_config::paths::data_dir().join("plugin-storage").join(format!("{id}.json"))
+}
+
+/// A new folder for what an earlier plugin called `id` left behind, so a new
+/// publisher's can't reach it and the person still has it.
+fn kept_dir(id: &str) -> Result<PathBuf, String> {
+    let parent = mandara_config::paths::data_dir().join("plugin-kept").join(id);
+    std::fs::create_dir_all(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let mut n = 1u64;
+    loop {
+        let dir = parent.join(n.to_string());
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(format!("{}: {e}", dir.display())),
+        }
+    }
+}
+
+/// Keeps a copy of the settings an earlier plugin called `id` had, before
+/// they leave the config (see [`TakeBack`]).
+pub fn keep_settings(id: &str, settings: &toml::Table) -> Result<(), String> {
+    let path = kept_dir(id)?.join("settings.toml");
+    mandara_config::store::write_atomic(&path, settings.to_string().as_bytes()).map_err(|e| format!("{}: {e:#}", path.display()))
+}
+
+/// Puts the files an earlier plugin called `id` left out of a new
+/// publisher's reach: its private storage and the previous version kept for
+/// rollback are kept elsewhere, so nothing is lost should the install stop
+/// after this, and that version can't be rolled back to.
+fn set_aside(id: &str) -> Result<(), String> {
+    let file = storage_file(id);
+    let backup = crate::self_update::plugins::rollback_path(id);
+    if !file.exists() && !backup.exists() {
+        return Ok(());
+    }
+    let kept = kept_dir(id)?;
+    if file.exists() {
+        std::fs::rename(&file, kept.join("storage.json")).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    if backup.exists()
+        && let Err(e) = std::fs::rename(&backup, kept.join("previous-version"))
+    {
+        tracing::warn!("{}: {e}; dropping it instead", backup.display());
+        crate::self_update::plugins::forget_rollback(id)?;
+    }
+    Ok(())
+}
+
 /// Installs (or updates) the newest release of `full_name` that carries a
 /// plugin archive, after `vetting` admits it. Returns the plugin id and
-/// version tag. Enabling it is the caller's job (Studio adds it to
+/// version tag. What an earlier plugin had under the id goes first, unless
+/// it came from the same repository: `take_back` is for the config's part.
+/// Enabling it is the caller's job (Studio adds it to
 /// `plugins.enabled`).
-pub fn install(full_name: &str, vetting: &Vetting, progress: &dyn Fn(&str)) -> Result<(String, String), InstallError> {
-    install_with_policy(full_name, vetting, progress, &moderation::Remote)
+pub fn install(full_name: &str, vetting: &Vetting, take_back: TakeBack<'_>, progress: &dyn Fn(&str)) -> Result<(String, String), InstallError> {
+    install_with_policy(full_name, vetting, take_back, progress, &moderation::Remote)
 }
 
 /// Installs with an explicit policy provider. Vetting cannot override bans.
-pub fn install_with_policy(full_name: &str, vetting: &Vetting, progress: &dyn Fn(&str), source: &dyn moderation::PolicySource) -> Result<(String, String), InstallError> {
+pub fn install_with_policy(full_name: &str, vetting: &Vetting, take_back: TakeBack<'_>, progress: &dyn Fn(&str), source: &dyn moderation::PolicySource) -> Result<(String, String), InstallError> {
     moderation::authorize(full_name, source)?;
     progress(t("Finding the latest release…"));
     let (release, asset) = find_release(full_name)?;
@@ -675,12 +960,22 @@ pub fn install_with_policy(full_name: &str, vetting: &Vetting, progress: &dyn Fn
     if asset.name.to_ascii_lowercase() != format!("{id}{ASSET_SUFFIX}") {
         tracing::info!("{full_name}: asset {} holds plugin `{id}` (the id comes from plugin.toml)", asset.name);
     }
+    if let Err(e) = before(&id, full_name) {
+        let _ = std::fs::remove_dir_all(&scratch);
+        return Err(e);
+    }
     progress(t("Checking the plugin…"));
     if let Err(e) = vetting.admit(full_name, &release.tag_name, &root) {
         let _ = std::fs::remove_dir_all(&scratch);
         return Err(e);
     }
     let dest = install_dir().join(&id);
+    let _lock = lock_folder(&dest)?;
+    // Again: something else may have been installed during the check.
+    let before = before(&id, full_name)?;
+    // It is written below, and a record that can't be read can't be: refused
+    // now, before anything of the earlier plugin's is taken back for nothing.
+    publishers()?;
     // The folder an earlier version lives in, when the plugin's id changed
     // between releases: it goes away once the new version is in place.
     let renamed = installed(full_name).map(|(dir, _)| dir).filter(|dir| *dir != dest);
@@ -692,6 +987,31 @@ pub fn install_with_policy(full_name: &str, vetting: &Vetting, progress: &dyn Fn
     std::fs::rename(&root, staging.path()).or_else(|_| copy_tree(&root, staging.path())).map_err(|e| e.to_string())?;
     std::fs::write(staging.path().join(".source"), format!("{full_name}\n{}\n", release.tag_name)).map_err(|e| e.to_string())?;
     let parked = staging_dir(&install_dir(), &id).map_err(|e| e.to_string())?;
+    // Before the new plugin is in place, and before anything says the id is
+    // this repository's: stopped at any point, the next try does it again.
+    // Marked as changing hands first, so a failed or interrupted try leaves
+    // the next one to take back whatever the id was given meanwhile.
+    let marker = handover_file(&id);
+    // One an earlier try left already says this (see [`before`]), and a
+    // rewrite could only lose it. Any other is replaced whole, never cut short.
+    if let Some(before) = before
+        && handover(&id).is_none_or(|(repo, _)| !repo.eq_ignore_ascii_case(full_name))
+    {
+        mandara_config::store::write_atomic(&marker, handover_text(full_name, before).as_bytes()).map_err(|e| format!("{}: {e:#}", marker.display()))?;
+    }
+    if let Some(before) = before {
+        take_back(&id, before)?;
+        set_aside(&id)?;
+    }
+    // Recorded before it is in place, and nothing is installed without the
+    // record: once uninstalled, the record is all that says whose it was.
+    record_publisher(&id, full_name)?;
+    // What the earlier version was given stays under its old id, and so must
+    // whose it is.
+    let renamed = renamed.map(|old| (id_in(&old), old));
+    if let Some((old_id, _)) = &renamed {
+        record_publisher(old_id, full_name)?;
+    }
     if let Err(e) = swap_dir(staging.path(), &dest, parked.path()) {
         // Restoration failed: persist the parked previous version so Drop
         // cannot delete the only remaining copy.
@@ -700,7 +1020,14 @@ pub fn install_with_policy(full_name: &str, vetting: &Vetting, progress: &dyn Fn
         }
         return Err(e.into());
     }
-    if let Some(old) = renamed {
+    // In place: from now on what the id has is this repository's, also when
+    // an earlier handover to another one was left unfinished. A marker that
+    // stays only makes a later first install from it start clean again.
+    match std::fs::remove_file(&marker) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => tracing::warn!("{}: {e}", marker.display()),
+        _ => {}
+    }
+    if let Some((_, old)) = renamed {
         let _ = std::fs::remove_dir_all(old);
     }
     let _ = std::fs::remove_dir_all(&scratch);
@@ -751,15 +1078,50 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 
 /// Removes an installed marketplace plugin.
 pub fn uninstall(full_name: &str) -> Result<String, String> {
+    let _lock = lock_folder(&install_dir().join(PUBLISHERS_FILE))?;
     let (dir, _) = installed(full_name).ok_or_else(|| t("Not installed").to_string())?;
-    let id = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-    std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+    remove(&dir, full_name)
+}
+
+/// Removes a plugin folder that came from no known repository (one copied by
+/// hand, or a development copy).
+pub fn uninstall_unknown(dir: &Path) -> Result<String, String> {
+    let _lock = lock_folder(dir)?;
+    remove(dir, NOBODY)
+}
+
+fn remove(dir: &Path, publisher: &str) -> Result<String, String> {
+    let id = id_in(dir);
+    // Its permissions and data stay for a reinstall, and so must whose they
+    // are: without the record it stays installed, or the next plugin with
+    // its id could inherit them.
+    record_publisher(&id, publisher)?;
+    std::fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
     Ok(id)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write as _;
+
     use super::*;
+
+    #[test]
+    fn the_saved_list_answers_until_it_is_old() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cache/list.json");
+        let listing: Listing = serde_json::from_value(serde_json::json!({ "id": 7, "full_name": "a/b", "name": "b", "html_url": "https://github.com/a/b", "owner": { "id": 1, "login": "a" } })).unwrap();
+        let list = Results { items: vec![listing], total: 1 };
+        assert_eq!(saved_list(&path, "api/list", 100), None);
+        save_list(&path, "api/list", &list, 100);
+        let hours = LIST_CACHE_TTL.as_secs();
+        assert_eq!(saved_list(&path, "api/list", 100 + hours - 1), Some(list), "reopening the store asks nothing");
+        for (url, now) in [("api/list", 100 + hours), ("api/list", 99), ("other/list", 101)] {
+            assert_eq!(saved_list(&path, url, now), None, "{url} {now}");
+        }
+        std::fs::write(&path, "{").unwrap();
+        assert_eq!(saved_list(&path, "api/list", 101), None);
+    }
 
     /// Issue #10: a renamed or transferred repository (GitHub redirects
     /// silently) isn't followed, and the archive matches SHA256SUMS.
@@ -874,6 +1236,24 @@ mod tests {
         let bad = archive(&[("plugin.toml", b"id = \"../../x\"\nname = \"x\"\n")]);
         assert!(unpack(&bad, &dir).is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The cap counts an entry's real size, which a PAX record can set apart
+    /// from the header's.
+    #[test]
+    fn a_pax_size_counts_toward_the_cap() {
+        let mut b = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        b.append_pax_extensions([("size", (MAX_BYTES + 1).to_string().as_bytes())]).unwrap();
+        let mut h = tar::Header::new_ustar();
+        h.set_path("plugin.wasm").unwrap();
+        h.set_size(1);
+        h.set_mode(0o644);
+        h.set_cksum();
+        b.get_mut().write_all(h.as_bytes()).unwrap();
+        b.get_mut().write_all(b"x").unwrap();
+        let bytes = b.into_inner().unwrap().finish().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        assert!(unpack(&bytes, &dir.path().join("scratch")).unwrap_err().contains("too large"));
     }
 
     #[test]

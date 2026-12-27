@@ -13261,3 +13261,7 @@
 "Eyedropper button" = "Кнопка пипетки"
 "Fill shows" = "Заливка показывает"
 "Colours follow the active theme. Font and roundness follow Typography." = "Цвета следуют активной теме. Шрифт и скругление следуют типографике."
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin} уже установлен из {repository}. Сначала удалите его, чтобы установить вариант из {other}."
+"The shell couldn't re-read its settings. Try again." = "Оболочке не удалось перечитать настройки. Повторите попытку."
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "У двух видеокарт есть монитор с именем {name}; настройте каждый в Studio → Дисплеи"

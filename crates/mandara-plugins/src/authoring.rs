@@ -375,6 +375,7 @@ mod tests {
             format!("At most {} requests wait or run per plugin", x::MAX_PENDING_REQUESTS),
             format!("{} subscriptions\nstay open", x::MAX_SUBSCRIPTIONS),
             format!("At most {} results", x::MAX_HITS),
+            format!("{} MiB is the most one plugin may have, all its memories together", crate::wasm::MAX_PLUGIN_MEMORY / (1 << 20)),
         ] {
             assert!(guide.contains(&phrase), "PLUGINS.md must say {phrase:?}");
         }

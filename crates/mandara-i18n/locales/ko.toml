@@ -13021,3 +13021,7 @@
 "Eyedropper button" = "스포이트 버튼"
 "Fill shows" = "채우기 표시"
 "Colours follow the active theme. Font and roundness follow Typography." = "색상은 활성 테마를 따릅니다. 글꼴과 둥글기는 타이포그래피를 따릅니다."
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin}은(는) 이미 {repository}에서 설치되었습니다. {other}의 플러그인을 설치하려면 먼저 제거하세요."
+"The shell couldn't re-read its settings. Try again." = "셸이 설정을 다시 읽지 못했습니다. 다시 시도하세요."
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "그래픽 카드 두 개에 이름이 {name}인 모니터가 있습니다. Studio → 디스플레이에서 각각 설정하세요"

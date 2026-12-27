@@ -18,6 +18,12 @@ const STARTUP_DELAY: Duration = Duration::from_secs(120);
 /// How often the cache is consulted.
 const TICK: Duration = Duration::from_secs(30 * 60);
 
+/// The wait before the next look, after `failures` checks in a row that
+/// didn't get through: twice as long each time, at most the interval.
+fn next_look(failures: u32, interval: Duration) -> Duration {
+    TICK.saturating_mul(1u32.checked_shl(failures).unwrap_or(u32::MAX)).min(interval.max(TICK))
+}
+
 fn notify(summary: String, body: String, cx: &mut App) {
     crate::plugins::notifications::send(cx, mandara_services::NotificationCommand::Post { app: t("Mandara updates").into(), icon: "download".into(), summary, body });
 }
@@ -25,19 +31,24 @@ fn notify(summary: String, body: String, cx: &mut App) {
 pub fn init(cx: &mut App) {
     cx.spawn(async move |cx| {
         cx.background_executor().timer(STARTUP_DELAY).await;
+        let mut failures = 0u32;
         loop {
+            let mut wait = TICK;
             let updates = cx.update(|cx| config(cx).read(cx).snapshot().updates.clone());
             if updates.self_check && !mandara_services::offline::is_offline() {
                 let interval = updates.interval();
                 let with_plugins = updates.plugins;
                 let task = cx.background_executor().spawn(async move {
-                    let shell = su::check(false, interval).inspect_err(|e| tracing::debug!("update check: {e}")).ok();
-                    let plugins = if with_plugins { plugins::check_all(false, interval).inspect_err(|e| tracing::debug!("plugin update check: {e}")).unwrap_or_default() } else { Vec::new() };
-                    let shell = shell.filter(|i| i.available && su::first_shell_announcement(&i.latest));
-                    let plugins: Vec<_> = plugins.into_iter().filter(|u| u.available && plugins::first_announcement(u)).collect();
-                    (shell, plugins)
+                    let shell = su::check(false, interval).inspect_err(|e| tracing::debug!("update check: {e}"));
+                    let plugins = if with_plugins { plugins::check_all(false, interval).inspect_err(|e| tracing::debug!("plugin update check: {e}")) } else { Ok(Vec::new()) };
+                    let failed = shell.is_err() || plugins.is_err();
+                    let shell = shell.ok().filter(|i| i.available && su::first_shell_announcement(&i.latest));
+                    let plugins: Vec<_> = plugins.unwrap_or_default().into_iter().filter(|u| u.available && plugins::first_announcement(u)).collect();
+                    (shell, plugins, failed)
                 });
-                let (shell, plugin_updates) = task.await;
+                let (shell, plugin_updates, failed) = task.await;
+                failures = if failed { failures.saturating_add(1) } else { 0 };
+                wait = next_look(failures, interval);
                 cx.update(|cx| {
                     if let Some(info) = shell {
                         let size = match (info.download_size(false), info.full_size()) {
@@ -53,8 +64,25 @@ pub fn init(cx: &mut App) {
                     }
                 });
             }
-            cx.background_executor().timer(TICK).await;
+            cx.background_executor().timer(wait).await;
         }
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checks_that_fail_wait_longer_each_time() {
+        let interval = Duration::from_secs(12 * 60 * 60);
+        assert_eq!(next_look(0, interval), TICK);
+        assert_eq!(next_look(1, interval), TICK * 2);
+        assert_eq!(next_look(3, interval), TICK * 8);
+        for failures in [5, 31, 32, u32::MAX] {
+            assert_eq!(next_look(failures, interval), interval);
+        }
+        assert_eq!(next_look(4, Duration::ZERO), TICK);
+    }
 }

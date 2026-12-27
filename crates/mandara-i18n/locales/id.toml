@@ -13022,3 +13022,7 @@
 "Eyedropper button" = "Tombol pipet"
 "Fill shows" = "Isian menunjukkan"
 "Colours follow the active theme. Font and roundness follow Typography." = "Warna mengikuti tema aktif. Font dan pembulatan mengikuti tipografi."
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin} sudah terpasang dari {repository}. Copot dulu untuk memasang yang dari {other}."
+"The shell couldn't re-read its settings. Try again." = "Shell tidak dapat membaca ulang pengaturannya. Coba lagi."
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "Dua kartu grafis punya monitor bernama {name}; atur masing-masing di Studio → Layar"

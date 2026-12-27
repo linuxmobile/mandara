@@ -1040,7 +1040,7 @@ mod tests {
     use super::*;
 
     fn monitor(connector: &str, brightness: u16, max: u16) -> DdcMonitor {
-        DdcMonitor { connector: connector.into(), bus: 3, brightness, max }
+        DdcMonitor { connector: connector.into(), place: String::new(), bus: 3, brightness, max }
     }
 
     /// The panel lists the machine's own panel first, then each monitor, and

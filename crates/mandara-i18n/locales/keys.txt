@@ -7974,6 +7974,7 @@ The shape every app icon sits on
 The shape of icon-sized pill items; the bar's own shape, or a round Material 3 Expressive shape
 The share expired
 The shared location used by weather
+The shell couldn't re-read its settings. Try again.
 The shell did not start the job
 The shell didn't answer: {error}
 The shell isn't running
@@ -8474,6 +8475,7 @@ Turning on and off, including automatically
 Turning the launcher on, dimming the screen, the keyboard and how apps start
 Twelve looks, each with its own controls. Previews use your palette and seed.
 Two fingers
+Two graphics cards have a monitor named {name}; set each one in Studio → Displays
 Two-factor codes (TOTP / HOTP) stored in your keyring
 Two-tone hands
 Type ! in the launcher to preview local shell commands
@@ -10217,6 +10219,7 @@ zero
 {plugin} failed to start
 {plugin} has no panel
 {plugin} has no panel. Run “mandara msg {command}” instead.
+{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}.
 {plugin} is not floating
 {plugin} is off. Turn it on in Studio → Plugins or with `mandara msg plugins enable {id}`
 {plugin} is part of Mandara's core and can't be turned off or removed: {reason}

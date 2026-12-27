@@ -12948,3 +12948,7 @@
 "Eyedropper button" = "Botão de conta-gotas"
 "Fill shows" = "O preenchimento mostra"
 "Colours follow the active theme. Font and roundness follow Typography." = "As cores seguem o tema ativo. A fonte e o arredondamento seguem a tipografia."
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin} já está instalado de {repository}. Desinstale-o primeiro para instalar o de {other}."
+"The shell couldn't re-read its settings. Try again." = "O shell não conseguiu reler as configurações. Tente novamente."
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "Duas placas de vídeo têm um monitor chamado {name}; ajuste cada um em Studio → Telas"

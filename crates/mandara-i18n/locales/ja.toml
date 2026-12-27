@@ -13263,3 +13263,7 @@
 "Eyedropper button" = "スポイトボタン"
 "Fill shows" = "塗りの表示"
 "Colours follow the active theme. Font and roundness follow Typography." = "色は現在のテーマに従います。フォントと丸みはタイポグラフィに従います。"
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin} はすでに {repository} からインストールされています。{other} のものをインストールするには、先にアンインストールしてください。"
+"The shell couldn't re-read its settings. Try again." = "シェルが設定を読み込み直せませんでした。再試行してください。"
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "2 枚のグラフィックカードに {name} という名前のモニターがあります。Studio → ディスプレイ でそれぞれ設定してください"

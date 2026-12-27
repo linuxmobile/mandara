@@ -70,6 +70,7 @@ mod river_check;
 mod validator_tests;
 
 pub use motion::MotionConfig;
+pub use plugin_grants::reconcile as keep_grant_generations;
 pub use schema::*;
 pub use store::{ConfigStore, ConfigWatcher, Repaired, ReloadOutcome, write_atomic};
 pub mod agent;

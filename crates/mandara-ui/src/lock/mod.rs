@@ -32,6 +32,7 @@
 //! requests (`loginctl lock-session`, idle daemons, the session menu's Lock)
 //! do too while `general.lock_screen` is on.
 
+mod grace;
 pub mod look;
 mod material;
 mod design;
@@ -46,7 +47,21 @@ mod adopt {
         None
     }
 
+    pub fn marker_holder() -> Option<u32> {
+        None
+    }
+
+    /// Without `/proc` a locker can't be told from another process, so one
+    /// that claimed a grace is taken at its word.
+    pub fn is_running_locker(_pid: u32) -> bool {
+        true
+    }
+
     pub fn adopt_running_locker() {}
+
+    pub fn watch(_pid: u32) -> bool {
+        false
+    }
 }
 
 use std::collections::HashMap;
@@ -220,6 +235,13 @@ pub fn run(options: LockOptions) -> anyhow::Result<()> {
         log_outcome(mandara_core::session_lock::run(LockMode::Demo, &mut screen)?);
         return Ok(());
     }
+    // Asked for by hand or by another program (an idle daemon's before-sleep
+    // command): a locker that is already running needs the password now. One
+    // that is unlocking can't be stopped, and the compositor would refuse
+    // this lock while it runs: lock right after it instead.
+    if !grace::given() && grace::revoke() {
+        wait_for_unlock();
+    }
     // The lock request goes out before anything is loaded (see
     // [`SessionLocker`]).
     let mut locker = SessionLocker::new(std::env::var_os(MINIMAL_ENV).is_some_and(|v| v == "1"));
@@ -238,7 +260,14 @@ pub fn run(options: LockOptions) -> anyhow::Result<()> {
             std::process::exit(RELOCK_EXIT);
         }
         Err(err) => {
-            let _ = std::fs::remove_file(locked_marker());
+            // Refused because another locker runs: the marker is that one's,
+            // and it may have been given a grace since this one asked.
+            if std::fs::read_to_string(locked_marker()).is_ok_and(|pid| pid == std::process::id().to_string()) {
+                let _ = std::fs::remove_file(locked_marker());
+            }
+            if !grace::given() {
+                grace::revoke();
+            }
             Err(err.into())
         }
     }
@@ -317,11 +346,13 @@ struct SessionLocker {
     screen: Option<LockScreen>,
     /// The latest keyboard state, handed to the screen once it exists.
     keyboard: Option<KeyboardState>,
+    /// The shell was told that a password unlocks (see [`grace::unlocking`]).
+    unlocking: bool,
 }
 
 impl SessionLocker {
     fn new(minimal: bool) -> Self {
-        Self { minimal, screen: None, keyboard: None }
+        Self { minimal, screen: None, keyboard: None, unlocking: false }
     }
 }
 
@@ -331,7 +362,7 @@ impl LockApp for SessionLocker {
         write_marker();
         if self.screen.is_none() {
             let mut screen = build_screen(false, None, self.minimal);
-            screen.grace = grace_from_env();
+            screen.grace = grace::Grace::from_env();
             if let Some(state) = &self.keyboard {
                 screen.keyboard(state);
             }
@@ -362,7 +393,14 @@ impl LockApp for SessionLocker {
     }
 
     fn update(&mut self, now: Instant) -> AppControl {
-        self.screen.as_mut().map_or(AppControl::Continue, |screen| screen.update(now))
+        let Some(screen) = &mut self.screen else { return AppControl::Continue };
+        let control = screen.update(now);
+        // The password was right: from here on the shell can't stop it.
+        if !self.unlocking && screen.phase == Phase::Unlocking && screen.unlocking_with.is_none() {
+            self.unlocking = true;
+            grace::unlocking();
+        }
+        control
     }
 
     fn needs_redraw(&self) -> bool {
@@ -394,6 +432,41 @@ fn write_marker() {
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::write(marker, std::process::id().to_string());
+}
+
+/// How long a `mandara lock` asked for during an unlock waits for it to end,
+/// so that it locks right after instead of being refused. The unlock's
+/// animation takes a fraction of this.
+const UNLOCK_WAIT: Duration = Duration::from_secs(5);
+
+/// How often [`wait_for_unlock`] looks again: a frame or so of the animation.
+const UNLOCK_POLL: Duration = Duration::from_millis(20);
+
+/// Waits, up to [`UNLOCK_WAIT`], for the running locker to finish unlocking.
+fn wait_for_unlock() {
+    let deadline = Instant::now() + UNLOCK_WAIT;
+    // Its marker is gone once the shell has asked for a lock after it: then
+    // its claim names it.
+    while adopt::marker_locker().or_else(grace::claimant).is_some() && Instant::now() < deadline {
+        std::thread::sleep(UNLOCK_POLL);
+    }
+}
+
+/// How long, after this shell's locker was refused, the locker that holds
+/// the session instead gets to write its marker: it does so as the
+/// compositor confirms its lock, about when the refusal arrives.
+const WINNER_WAIT: Duration = Duration::from_secs(1);
+
+/// Waits, up to [`WINNER_WAIT`], for the marker of the locker that took the
+/// session when this shell's was refused, so that it is watched instead of
+/// the session counting as unlocked.
+fn wait_for_winner() {
+    let deadline = Instant::now() + WINNER_WAIT;
+    // A lock asked for meanwhile may have taken it over already (see
+    // [`lock_with_grace`]), and removed its marker.
+    while adopt::marker_holder().is_none() && !ADOPTED_LOCKER.load(Ordering::Relaxed) && Instant::now() < deadline {
+        std::thread::sleep(UNLOCK_POLL);
+    }
 }
 
 /// Exit code of a locker that failed while the session stayed locked.
@@ -530,8 +603,9 @@ pub struct LockScreen {
     attempts: u32,
     /// Lock grace period (`idle.lock_grace_s`, automatic locks only): any
     /// input this soon after the lock is confirmed unlocks without a password.
-    grace: Option<Duration>,
-    grace_until: Option<Instant>,
+    grace: Option<grace::Grace>,
+    /// The grace the running unlock relies on, claimed when it completes.
+    unlocking_with: Option<grace::Grace>,
     /// Configurable look (`[lock]`).
     look: look::LockLook,
     widgets: crate::backdrop::widgets::passive::Canvas,
@@ -600,7 +674,7 @@ impl LockScreen {
             deadline,
             attempts: 0,
             grace: None,
-            grace_until: None,
+            unlocking_with: None,
             user,
             morph: SpringValue::new(0.0, material::spring(crate::components::motion::Feel::DefaultSpatial)),
             spin: SpringValue::new(0.0, material::spring(crate::components::motion::Feel::FastSpatial)),
@@ -832,9 +906,9 @@ impl LockScreen {
     /// Inside the grace window: any input unlocks (no password). Returns
     /// whether it did.
     fn in_grace(&mut self) -> bool {
-        let inside = self.phase == Phase::Idle && self.grace_until.is_some_and(|until| Instant::now() < until);
+        let inside = self.phase == Phase::Idle && self.grace.as_ref().is_some_and(grace::Grace::holds);
         if inside {
-            self.grace_until = None;
+            self.unlocking_with = self.grace.take();
             self.finish_attempt(AuthResult { ok: true, error: None, messages: Vec::new() });
             self.dirty = true;
         }
@@ -911,7 +985,9 @@ impl LockApp for LockScreen {
     }
 
     fn locked(&mut self) {
-        self.grace_until = self.grace.map(|g| Instant::now() + g);
+        if let Some(grace) = &mut self.grace {
+            grace.start();
+        }
     }
 
     fn pointer_activity(&mut self) {
@@ -972,7 +1048,13 @@ impl LockApp for LockScreen {
             self.clock.idle();
         }
         if self.phase == Phase::Unlocking && self.exit.value() >= 0.97 {
-            return AppControl::Unlock;
+            if self.unlocking_with.take().is_none_or(grace::Grace::claim) {
+                return AppControl::Unlock;
+            }
+            // Something asked for the password since: show the field again.
+            self.phase = Phase::Idle;
+            self.exit.set_target(0.0);
+            self.animating = true;
         }
         if self.deadline.is_some_and(|d| now >= d) {
             return AppControl::Exit;
@@ -1748,28 +1830,51 @@ fn draw_loading_arc(pm: &mut PixmapMut<'_>, cx: f32, cy: f32, r: f32, c: Color, 
 struct Children {
     /// The real locker is running (its supervisor thread is alive).
     real: bool,
+    /// A lock was asked for while the running locker was already unlocking:
+    /// the session is locked again once it is gone.
+    relock: bool,
+    /// The pid of the real locker this shell started last, so that a claim
+    /// tells whose it is.
+    pid: Option<u32>,
+    /// The real locker was refused, and the one that holds the session
+    /// instead is being looked for (see [`wait_for_winner`]): a lock asked
+    /// for meanwhile is a relock.
+    refused: bool,
     demo: Option<u32>,
 }
 
-static CHILDREN: Mutex<Children> = Mutex::new(Children { real: false, demo: None });
+static CHILDREN: Mutex<Children> = Mutex::new(Children { real: false, relock: false, pid: None, refused: false, demo: None });
+
+/// `$XDG_RUNTIME_DIR/mandara/relock`: exists while [`Children::relock`] is
+/// set, so a shell that restarts before the unlocking locker is gone still
+/// locks the session.
+fn relock_flag() -> PathBuf {
+    locked_marker().with_file_name("relock")
+}
+
+/// Sets [`Children::relock`] and its flag on disk.
+fn set_relock(children: &mut Children, relock: bool) {
+    children.relock = relock;
+    let flag = relock_flag();
+    if !relock {
+        let _ = std::fs::remove_file(flag);
+        return;
+    }
+    let written = flag.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&flag, ""));
+    if let Err(err) = written {
+        tracing::warn!("lock screen: a restart of the shell would forget the lock asked for ({}: {err})", flag.display());
+    }
+}
 /// `general.lock_screen`: answer logind lock requests.
 static ANSWER_LOGIND: AtomicBool = AtomicBool::new(true);
 /// Confirmed state of Plasma's secure locker when running on KWin.
 static PLASMA_LOCKED: AtomicBool = AtomicBool::new(false);
-
-/// Environment variable passing the grace period (ms) to the locker.
-const GRACE_ENV: &str = "MANDARA_LOCK_GRACE_MS";
 
 /// `$XDG_RUNTIME_DIR/mandara/locked`: exists while a real locker has the
 /// session locked (written once the compositor confirms the lock), so the
 /// shell can hold a suspend back until the screen really is locked.
 pub fn locked_marker() -> PathBuf {
     dirs::runtime_dir().unwrap_or_else(mandara_config::paths::cache_dir).join("mandara").join("locked")
-}
-
-fn grace_from_env() -> Option<Duration> {
-    let ms: u64 = std::env::var(GRACE_ENV).ok()?.parse().ok()?;
-    (ms > 0).then(|| Duration::from_millis(ms))
 }
 
 /// A real locker that was already running when this shell started (the
@@ -1780,7 +1885,15 @@ static ADOPTED_LOCKER: AtomicBool = AtomicBool::new(false);
 /// Whether a real locker is running: one this shell started, one it found
 /// at startup, or Plasma's.
 pub fn is_locked() -> bool {
-    PLASMA_LOCKED.load(Ordering::Relaxed) || ADOPTED_LOCKER.load(Ordering::Relaxed) || CHILDREN.lock().is_ok_and(|c| c.real)
+    #[cfg(test)]
+    if testing::pretends() {
+        return true;
+    }
+    // All read under the lock: a locker that takes over another's session
+    // (see [`locker_gone`]) is watched before that one is forgotten, and
+    // never seems to be neither.
+    let children = CHILDREN.lock();
+    PLASMA_LOCKED.load(Ordering::Relaxed) || ADOPTED_LOCKER.load(Ordering::Relaxed) || children.is_ok_and(|c| c.real)
 }
 
 fn plasma_lock_changed(locked: bool) {
@@ -1802,15 +1915,43 @@ static LISTENERS: Mutex<Vec<async_channel::Sender<bool>>> = Mutex::new(Vec::new(
 pub fn subscribe() -> async_channel::Receiver<bool> {
     let (tx, rx) = async_channel::unbounded();
     if let Ok(mut l) = LISTENERS.lock() {
+        // Some come and go between two locks (the games).
+        l.retain(|tx| !tx.is_closed());
         l.push(tx);
     }
     rx
 }
 
-fn announce(locked: bool) {
+fn tell_listeners(locked: bool) {
     if let Ok(mut l) = LISTENERS.lock() {
         l.retain(|tx| tx.try_send(locked).is_ok());
     }
+}
+
+/// A lock for tests of what follows one: nothing is locked, and no hook of
+/// the person running them starts.
+#[cfg(test)]
+pub(crate) mod testing {
+    use std::cell::Cell;
+
+    thread_local! {
+        /// Only this thread's test sees it.
+        static PRETENDS: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub(super) fn pretends() -> bool {
+        PRETENDS.get()
+    }
+
+    #[allow(dead_code)]
+    pub fn pretend(locked: bool) {
+        PRETENDS.set(locked);
+        super::tell_listeners(locked);
+    }
+}
+
+fn announce(locked: bool) {
+    tell_listeners(locked);
     let event = if locked { mandara_config::power::HookEvent::Locked } else { mandara_config::power::HookEvent::Unlocked };
     mandara_services::hooks::emit(event, &[]);
 }
@@ -1853,7 +1994,8 @@ pub fn crashed(status: std::process::ExitStatus) -> bool {
 }
 
 /// Starts the real locker, restarting it if it crashes (the compositor
-/// keeps the session locked meanwhile). No-op while one is running.
+/// keeps the session locked meanwhile). While one is running, this only
+/// ends its grace period: from then on it needs the password.
 pub fn lock_now() -> Result<bool, String> {
     lock_with_grace(None)
 }
@@ -1862,15 +2004,17 @@ pub fn lock_now() -> Result<bool, String> {
 /// session locked meanwhile), starts another through `relaunch`. Each kind
 /// of locker gets [`MAX_RESTARTS`] within [`RESTART_WINDOW`]: the full look
 /// first, then, in case something in it is what crashes, the bare one.
-/// Returns when a locker ends without crashing (it unlocked), when the bare
-/// one keeps crashing too, or when none can be started.
-fn supervise(mut child: std::process::Child, mut relaunch: impl FnMut(LockerKind) -> std::io::Result<std::process::Child>) {
+/// Returns when a locker ends without crashing (it unlocked, or was
+/// refused), when the bare one keeps crashing too, or when none can be
+/// started: true when it was refused, as when another locker holds the
+/// session.
+fn supervise(mut child: std::process::Child, mut relaunch: impl FnMut(LockerKind) -> std::io::Result<std::process::Child>) -> bool {
     let mut kind = LockerKind::Full;
     let mut restarts: Vec<Instant> = Vec::new();
     loop {
         let status = child.wait();
         if !status.as_ref().is_ok_and(|s| crashed(*s)) {
-            return;
+            return status.is_ok_and(|s| !s.success());
         }
         restarts.retain(|t| t.elapsed() < RESTART_WINDOW);
         if restarts.len() >= MAX_RESTARTS {
@@ -1886,7 +2030,7 @@ fn supervise(mut child: std::process::Child, mut relaunch: impl FnMut(LockerKind
                          run `mandara msg lock` from a TTY to start a new locker",
                         restarts.len()
                     );
-                    return;
+                    return false;
                 }
             }
         }
@@ -1896,19 +2040,83 @@ fn supervise(mut child: std::process::Child, mut relaunch: impl FnMut(LockerKind
             Ok(next) => child = next,
             Err(err) => {
                 tracing::error!("restarting the lock screen: {err}");
-                return;
+                return false;
             }
         }
     }
 }
 
-/// No locker is running any more: forget it and tell the listeners.
-fn locker_gone() {
-    if let Ok(mut c) = CHILDREN.lock() {
-        c.real = false;
+/// The locker (`own`: this shell started it) is gone: forget it and tell
+/// the listeners, and lock again if that was asked for too late to stop it
+/// unlocking.
+fn locker_gone(own: bool) {
+    let (relock, newer) = CHILDREN.lock().map_or((false, false), |mut c| {
+        if own {
+            c.real = false;
+            c.refused = false;
+            c.pid = None;
+        }
+        // A lock asked for between its exit and now has already started the
+        // next locker: the session never stopped being locked.
+        let newer = c.real || ADOPTED_LOCKER.load(Ordering::Relaxed);
+        if newer {
+            return (false, true);
+        }
+        // It was refused when another one runs (a `mandara lock` that was
+        // waiting for the unlock, say), and the marker is that one's: the
+        // session is still locked, by that one, watched from now on.
+        if let Some(pid) = adopt::marker_holder() {
+            // Unlocking already, its claim stays, so that a lock asked for
+            // from now on comes after it, and so does a relock. Otherwise a
+            // relock is answered by it.
+            // The marker vouches for the pid; it may not be readable now.
+            let unlocking = grace::claim_pid() == Some(pid);
+            if unlocking {
+                grace::revoke();
+            } else {
+                grace::clear();
+            }
+            if adopt::watch(pid) {
+                if !unlocking {
+                    set_relock(&mut c, false);
+                }
+                return (false, true);
+            }
+        } else {
+            grace::clear();
+            let _ = std::fs::remove_file(locked_marker());
+        }
+        // Its flag stays until the next locker runs (see [`relock_now`]), and
+        // one left by a locker that couldn't be supervised stays for the next
+        // shell: only a locker that runs removes it.
+        (std::mem::take(&mut c.relock), false)
+    });
+    if newer {
+        return;
     }
-    let _ = std::fs::remove_file(locked_marker());
     announce(false);
+    if relock {
+        relock_now();
+    }
+}
+
+/// Locks as was asked while a locker was unlocking. Its flag stays on disk
+/// until a new locker runs, or another one holds the lock, so a shell that
+/// restarts before then still locks. When the locker can't be started it
+/// stays too, and the next shell tries again.
+fn relock_now() {
+    match lock_now() {
+        // Held while the flag goes, or a relock asked for in between would
+        // lose its own.
+        Ok(_) => {
+            if let Ok(c) = CHILDREN.lock()
+                && !c.relock
+            {
+                let _ = std::fs::remove_file(relock_flag());
+            }
+        }
+        Err(err) => tracing::error!("lock screen: {err}"),
+    }
 }
 
 /// Like [`lock_now`]; input within `grace` of the lock unlocks without a
@@ -1921,6 +2129,39 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
         return Ok(started);
     }
     let mut children = CHILDREN.lock().map_err(|e| e.to_string())?;
+    if grace.is_none() && !mandara_services::sleep::dry_run() && grace::revoke() {
+        // Too late to stop it: lock again once it is gone. Until then the
+        // session doesn't count as locked, so a suspend waits. One this
+        // shell didn't start (`mandara lock` run by hand or by an idle
+        // daemon) is watched from now on, so that its end is seen too.
+        // The claim says whose it is: this shell's locker's, unless that one
+        // was refused, when it is the one holding the session instead. Before
+        // its pid is in it, only the refusal tells.
+        let own_claim = grace::claim_pid().map_or(!children.refused, |pid| Some(pid) == children.pid);
+        let ours = (children.real && own_claim) || ADOPTED_LOCKER.load(Ordering::Relaxed);
+        let outgoing = if ours { None } else { adopt::marker_locker().or_else(grace::claimant) };
+        // Without a watch (no pidfds off Linux) it goes on as before.
+        // On disk before the marker goes: a shell that restarts in between
+        // finds one or the other.
+        if ours || outgoing.is_some_and(adopt::watch) {
+            set_relock(&mut children, true);
+            let _ = std::fs::remove_file(locked_marker());
+            return Ok(true);
+        }
+    }
+    // A lock already follows the one that is unlocking; a second locker now
+    // would only be refused, or take that lock for itself.
+    if children.relock && (children.real || ADOPTED_LOCKER.load(Ordering::Relaxed)) {
+        return Ok(true);
+    }
+    // This shell's locker was refused, and the one holding the session
+    // instead is still being looked for: the lock comes once that is known,
+    // from that one or from a new one (see [`locker_gone`]), instead of being
+    // taken for already answered.
+    if children.real && children.refused {
+        set_relock(&mut children, true);
+        return Ok(true);
+    }
     if children.real {
         return Ok(false);
     }
@@ -1934,11 +2175,19 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
         return Ok(false);
     }
     let mut command = locker_command(false, LockerKind::Full);
-    if let Some(g) = grace {
-        command.env(GRACE_ENV, g.as_millis().to_string());
+    // Whatever a locker that died left behind: nobody alive is in the marker,
+    // and a suspend would take it for this lock.
+    grace::clear();
+    let _ = std::fs::remove_file(locked_marker());
+    if let Some(length) = grace {
+        grace::grant(&mut command, length);
     }
     let child = command.spawn().map_err(|e| format!("{}: {e}", t("Could not start the lock screen")))?;
     children.real = true;
+    children.pid = Some(child.id());
+    // A relock this lock answers is forgotten on disk only once its
+    // supervisor runs (below): until then a restart must still lock.
+    let relock_pending = std::mem::take(&mut children.relock) || relock_flag().exists();
     drop(children);
     announce(true);
     // The supervisor thread takes the child from this slot. If the thread
@@ -1948,18 +2197,44 @@ pub fn lock_with_grace(grace: Option<Duration>) -> Result<bool, String> {
     let handoff = Arc::clone(&slot);
     let spawned = std::thread::Builder::new().name("mandara-lock-supervisor".into()).spawn(move || {
         let child = handoff.lock().unwrap_or_else(PoisonError::into_inner).take();
-        if let Some(child) = child {
-            supervise(child, |kind| locker_command(false, kind).spawn());
+        let refused = child.is_some_and(|child| {
+            supervise(child, |kind| {
+                // It crashed instead of unlocking; the next one has no grace.
+                let mut c = CHILDREN.lock().ok();
+                if let Some(c) = c.as_mut() {
+                    set_relock(c, false);
+                    grace::clear();
+                }
+                let next = locker_command(false, kind).spawn();
+                if let (Some(c), Ok(next)) = (c.as_mut(), &next) {
+                    c.pid = Some(next.id());
+                }
+                next
+            })
+        });
+        if refused {
+            if let Ok(mut c) = CHILDREN.lock() {
+                c.refused = true;
+            }
+            wait_for_winner();
         }
-        locker_gone();
+        locker_gone(true);
     });
     if let Err(err) = spawned {
         if let Some(mut child) = slot.lock().unwrap_or_else(PoisonError::into_inner).take() {
             let _ = child.kill();
             let _ = child.wait();
         }
-        locker_gone();
+        // A relock it answered stays on disk: the next shell tries again.
+        locker_gone(true);
         return Err(format!("{}: {err}", t("Could not start the lock screen")));
+    }
+    // Unless a newer one was asked for meanwhile.
+    if relock_pending
+        && let Ok(c) = CHILDREN.lock()
+        && !c.relock
+    {
+        let _ = std::fs::remove_file(relock_flag());
     }
     Ok(true)
 }
@@ -1991,10 +2266,21 @@ fn stop_demo() -> bool {
     false
 }
 
+/// Shell startup: takes over what a shell before it left running, a locker
+/// and a lock asked for while that locker was unlocking.
+pub fn recover() {
+    adopt::adopt_running_locker();
+    // Asked again: the locker is watched if it still runs, and the session
+    // is locked if it doesn't.
+    if relock_flag().exists() {
+        relock_now();
+    }
+}
+
 /// Shell startup: answer logind lock requests while `general.lock_screen`.
 pub fn init(cx: &mut gpui::App) {
     look::init(cx);
-    adopt::adopt_running_locker();
+    recover();
     if mandara_compositor::detect() == Some(mandara_compositor::CompositorKind::KWin) {
         mandara_services::plasma_lock::watch(plasma_lock_changed);
     }

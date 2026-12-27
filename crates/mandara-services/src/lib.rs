@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod test_process;
 
+pub mod bounded_tar;
 pub mod accounts;
 pub mod actor;
 pub mod app_install;

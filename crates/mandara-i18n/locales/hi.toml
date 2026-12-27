@@ -13264,3 +13264,7 @@
 "Eyedropper button" = "आईड्रॉपर बटन"
 "Fill shows" = "भरण दिखाता है"
 "Colours follow the active theme. Font and roundness follow Typography." = "रंग सक्रिय थीम का अनुसरण करते हैं। फ़ॉन्ट और गोलाई टाइपोग्राफ़ी का अनुसरण करती है।"
+
+"{plugin} is already installed from {repository}. Uninstall it first to install the one from {other}." = "{plugin} पहले से {repository} से इंस्टॉल है। {other} वाला इंस्टॉल करने के लिए पहले इसे अनइंस्टॉल करें।"
+"The shell couldn't re-read its settings. Try again." = "शेल अपनी सेटिंग्स दोबारा नहीं पढ़ सका। फिर कोशिश करें।"
+"Two graphics cards have a monitor named {name}; set each one in Studio → Displays" = "दो ग्राफ़िक्स कार्ड पर {name} नाम का मॉनिटर है; हर एक को Studio → डिस्प्ले में सेट करें"

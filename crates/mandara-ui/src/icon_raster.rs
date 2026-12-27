@@ -143,15 +143,29 @@ pub fn forget_cached(path: &Path, size: f32, scale: f32, cx: &mut App) {
 fn decode(path: &Path, edge: u32) -> Result<Arc<RenderImage>, ImageCacheError> {
     let bytes = match crate::launcher_art::asset(path) {
         Some(bytes) => std::borrow::Cow::Borrowed(bytes),
-        None => std::borrow::Cow::Owned(std::fs::read(path)?),
+        None => std::borrow::Cow::Owned(read_file(path)?),
     };
     let is_svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg") || e.eq_ignore_ascii_case("svgz"));
     let rgba = if is_svg { render_svg(&bytes, edge)? } else { scale_raster(&bytes, edge)? };
     Ok(Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(to_bgra(rgba))])))
 }
 
-/// SVG options for icons: text uses Mandara's interface face, and embedded
-/// PNGs that don't decode are dropped.
+/// The largest icon file read. Scalable icons are kilobytes; the biggest
+/// raster ones a few megabytes.
+const MAX_FILE_BYTES: u64 = 32 << 20;
+
+/// Reads an icon file (the programs that name it can name anything).
+fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
+    mandara_theme::file::read_regular(path, MAX_FILE_BYTES)
+}
+
+/// How a gzip stream starts (a compressed SVG, `.svgz`).
+const GZIP_MAGIC: &[u8] = &[0x1f, 0x8b];
+
+/// SVG options for icons: text uses Mandara's interface face, embedded PNGs
+/// that don't decode are dropped, and an `<image>` never loads another file
+/// (by default usvg reads any path an `<image>` names, whole; `data:`
+/// images still draw).
 pub(crate) fn svg_options() -> resvg::usvg::Options<'static> {
     static FONTS: std::sync::OnceLock<Arc<fontdb::Database>> = std::sync::OnceLock::new();
     let fonts = FONTS.get_or_init(|| {
@@ -160,22 +174,47 @@ pub(crate) fn svg_options() -> resvg::usvg::Options<'static> {
         db.set_sans_serif_family(crate::fonts::GOOGLE_SANS_FLEX);
         Arc::new(db)
     });
-    let mut options = resvg::usvg::Options { fontdb: fonts.clone(), ..Default::default() };
-    let data = options.image_href_resolver.resolve_data;
-    options.image_href_resolver.resolve_data = Box::new(move |mime, bytes, opts| {
-        let kind = data(mime, bytes.clone(), opts)?;
-        let decodes = match &kind {
-            resvg::usvg::ImageKind::PNG(data) => image::load_from_memory(&data[..]).is_ok(),
-            _ => true,
-        };
-        decodes.then_some(kind)
-    });
-    options
+    let embedded = resvg::usvg::ImageHrefResolver::default_data_resolver();
+    resvg::usvg::Options {
+        fontdb: fonts.clone(),
+        resources_dir: None,
+        image_href_resolver: resvg::usvg::ImageHrefResolver {
+            resolve_data: Box::new(move |mime, bytes, opts| {
+                if bytes.starts_with(GZIP_MAGIC) {
+                    return None;
+                }
+                let kind = embedded(mime, bytes.clone(), opts)?;
+                let decodes = match &kind {
+                    resvg::usvg::ImageKind::PNG(data) => image::load_from_memory(&data[..]).is_ok(),
+                    _ => true,
+                };
+                decodes.then_some(kind)
+            }),
+            resolve_string: Box::new(|_, _| None),
+        },
+        ..Default::default()
+    }
+}
+
+/// Parses an SVG from another program. It never loads another file, and a
+/// compressed one holds at most [`MAX_FILE_BYTES`] (usvg unpacks any amount).
+pub(crate) fn svg_tree(bytes: &[u8]) -> Result<resvg::usvg::Tree, resvg::usvg::Error> {
+    use resvg::usvg::Error;
+    let text = if bytes.starts_with(GZIP_MAGIC) { std::borrow::Cow::Owned(unzip(bytes).ok_or(Error::MalformedGZip)?) } else { std::borrow::Cow::Borrowed(bytes) };
+    resvg::usvg::Tree::from_str(std::str::from_utf8(&text).map_err(|_| Error::NotAnUtf8Str)?, &svg_options())
+}
+
+/// A gzip stream of at most [`MAX_FILE_BYTES`], unpacked.
+fn unzip(bytes: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Read as _;
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(bytes).take(MAX_FILE_BYTES + 1).read_to_end(&mut out).ok()?;
+    (out.len() as u64 <= MAX_FILE_BYTES).then_some(out)
 }
 
 /// The SVG fitted into an `edge`² canvas (aspect kept, centred).
 fn render_svg(bytes: &[u8], edge: u32) -> Result<image::RgbaImage, ImageCacheError> {
-    let tree = resvg::usvg::Tree::from_data(bytes, &svg_options()).map_err(|e| ImageCacheError::Asset(e.to_string().into()))?;
+    let tree = svg_tree(bytes).map_err(|e| ImageCacheError::Asset(e.to_string().into()))?;
     let size = tree.size();
     let k = edge as f32 / size.width().max(size.height()).max(1.0);
     let (w, h) = (((size.width() * k).round() as u32).max(1), ((size.height() * k).round() as u32).max(1));
@@ -231,11 +270,7 @@ pub fn svg_draws(path: &Path) -> bool {
     let draws = if !is_svg {
         true
     } else {
-        std::fs::read(path)
-            .ok()
-            .filter(|bytes| std::str::from_utf8(bytes).is_ok() || bytes.starts_with(&[0x1f, 0x8b]))
-            .and_then(|bytes| resvg::usvg::Tree::from_data(&bytes, &resvg::usvg::Options::default()).ok())
-            .is_some_and(|tree| tree.root().has_children())
+        read_file(path).ok().and_then(|bytes| svg_tree(&bytes).ok()).is_some_and(|tree| tree.root().has_children())
     };
     DRAWS.with_borrow_mut(|d| d.insert(path.to_path_buf(), draws));
     draws
@@ -325,4 +360,51 @@ mod tests {
         assert!(handles(&svg) && handles(&png) && !handles(&dir.join("x.xpm")));
         let _ = std::fs::remove_dir_all(dir);
     }
+    /// An icon another program chose can't make the shell read other files:
+    /// neither through an `<image>` in an SVG (here and in GPUI's own
+    /// renderer) nor by being something other than a file.
+    #[test]
+    fn icons_never_read_other_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("other.png");
+        image::RgbaImage::from_pixel(16, 16, image::Rgba([0, 0, 255, 255])).save(&png).unwrap();
+        let svg = |href: &str| format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><image href="{href}" width="16" height="16"/></svg>"#);
+        let data = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='16' height='16'/%3E%3C/svg%3E";
+        let gpui = gpui::SvgRenderer::new(Arc::new(()));
+        for (href, drawn) in [(png.to_str().unwrap(), false), (data, true)] {
+            let body = svg(href);
+            let ours = render_svg(body.as_bytes(), 16).unwrap();
+            assert_eq!(ours.pixels().any(|p| p[3] > 0), drawn, "icon decoder: {href}");
+            let image = gpui.render_single_frame(body.as_bytes(), 1.0).unwrap();
+            assert_eq!(image.as_bytes(0).unwrap().iter().any(|b| *b > 0), drawn, "GPUI: {href}");
+        }
+        let device = dir.path().join("zero.svg");
+        std::os::unix::fs::symlink("/dev/zero", &device).unwrap();
+        assert!(decode(&device, 16).is_err() && !svg_draws(&device));
+    }
+
+    /// A small compressed SVG can't unpack to more than an icon file may hold,
+    /// on its own or inside another SVG; an ordinary one still draws.
+    #[test]
+    fn compressed_svgs_stay_bounded() {
+        use std::io::Write as _;
+        let zipped = |padding: u64| {
+            let mut out = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            out.write_all(br#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/>"#).unwrap();
+            std::io::copy(&mut std::io::Read::take(std::io::repeat(b' '), padding), &mut out).unwrap();
+            out.write_all(b"</svg>").unwrap();
+            out.finish().unwrap()
+        };
+        let (small, large) = (zipped(16), zipped(MAX_FILE_BYTES));
+        assert!((large.len() as u64) < MAX_FILE_BYTES / 10);
+        let gpui = gpui::SvgRenderer::new(Arc::new(()));
+        assert!(render_svg(&small, 16).is_ok() && gpui.render_single_frame(&small, 1.0).is_ok());
+        assert!(render_svg(&large, 16).is_err() && gpui.render_single_frame(&large, 1.0).is_err());
+        // usvg reads `data:` text percent-encoded.
+        let href: String = small.iter().map(|b| format!("%{b:02x}")).collect();
+        let outer = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><image href="data:image/svg+xml,{href}" width="16" height="16"/></svg>"#);
+        assert!(render_svg(outer.as_bytes(), 16).unwrap().pixels().all(|p| p[3] == 0));
+        assert!(gpui.render_single_frame(outer.as_bytes(), 1.0).unwrap().as_bytes(0).unwrap().iter().all(|b| *b == 0));
+    }
+
 }

@@ -1120,7 +1120,7 @@ If a pass changes anything, run every pass again.
   whatever you allocate at the peak stays reserved for as long as the
   plugin runs. Keep peaks small. Stream instead of buffering, reuse one
   scratch buffer, and give every collection a fixed upper bound (a ring of
-  the last _n_ readings, not an ever-growing list).
+  the last _n_ readings, not an ever-growing list). 64 MiB is the most one plugin may have, all its memories together; tables share a 100,000-entry cap.
 - **Render cheaply.** `render` runs for every surface each time it is
   drawn. Compute when state changes (in `on-event`, or when the time moves past a
   boundary), keep the result, and only rebuild the small view tree from it.

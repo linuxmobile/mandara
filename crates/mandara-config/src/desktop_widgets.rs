@@ -1684,9 +1684,8 @@ impl DesktopWidgetsConfig {
     /// ([`FREE_ANCHORS`]) rather than on top of it.
     pub fn add_new(&mut self, mut widget: DesktopWidget) -> Option<String> {
         let centred = widget.place.anchor == Anchor::Center && widget.place.x == 0.0 && widget.place.y == 0.0;
-        let card = matches!(widget.kind, WidgetKind::Card(_));
-        if centred && !card {
-            let taken: Vec<Anchor> = self.items.iter().filter(|w| w.enabled && !matches!(w.kind, WidgetKind::Card(_))).map(|w| w.place.anchor).collect();
+        if centred {
+            let taken: Vec<Anchor> = self.items.iter().filter(|w| w.enabled).map(|w| w.place.anchor).collect();
             if taken.contains(&Anchor::Center)
                 && let Some(free) = FREE_ANCHORS.into_iter().find(|a| !taken.contains(a))
             {
