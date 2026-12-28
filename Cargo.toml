@@ -242,6 +242,9 @@ approx = "0.5"
 # Patches that upstream GPUI's workspace relies on (git deps don't inherit them).
 [patch.crates-io]
 xkbcommon = { path = "vendor/xkbcommon" }
+# zbus 5, which GPUI's libraries need, with the fix of RUSTSEC-2026-0724 that
+# upstream only released for 6: vendor/zbus/MANDARA-PATCHES.md.
+zbus = { path = "vendor/zbus" }
 # cosmic-text with variation-axis passthrough (width, optical size, grade,
 # roundness, slant…), which GPUI's text system otherwise can't set:
 # vendor/cosmic-text/MANDARA-PATCHES.md.
