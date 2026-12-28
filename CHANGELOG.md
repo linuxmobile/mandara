@@ -69,6 +69,8 @@ Redesign every panel in the poster language — the launcher search as a giant w
   shows the workflow, a spring progress ring (or morphing loader while
   queued) and the percent, and opens the run's page when clicked. When the
   run ends the chip disappears and the usual desktop notification fires.
+  The shape loader keeps its steady 15 fps pace even when another window
+  has focus, using a clock local to the chip instead of the shell's uptime.
   If CI status already has a bar widget, the pin action and chip stay off
   and nothing extra polls. `mandara msg ci pin <repo> <run>` and
   `mandara msg ci unpin` work from scripts too.

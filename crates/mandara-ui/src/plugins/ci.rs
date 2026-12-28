@@ -41,8 +41,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Div, ElementId, Entity, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, Task, Window, canvas, div, prelude::FluentBuilder as _, px, size,
+    AnyElement, App, AppContext as _, Bounds, Div, ElementId, Entity, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Task, Window, canvas, div, point, prelude::FluentBuilder as _, px, size,
 };
 use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
@@ -231,6 +231,17 @@ const PIN_LABEL_MAX_W_PX: f32 = 124.0;
 const PIN_GAP_PX: f32 = bar_chip::GLYPH_GAP_PX;
 const PIN_ENTER_PX: f32 = 8.0;
 const PIN_REST: f32 = 0.002;
+/// The pinned loader: one M3E morph every 650 ms on a bouncy spring with
+/// a quarter turn each, over a full turn every 4.666 s, drawn at 66 ms.
+/// `gpui_m3::LoadingIndicator` drops to 4 fps in an inactive window, which
+/// is the normal shell state while another app has focus, so the chip
+/// drives this M3E sequence itself at the steady rate.
+const PIN_LOADER_FRAME: Duration = Duration::from_millis(66);
+const PIN_LOADER_SEGMENT_S: f64 = 0.65;
+const PIN_LOADER_SPIN_S: f64 = 4.666;
+const PIN_LOADER_SHAPE_SCALE: f32 = 38.0 / 48.0;
+const PIN_LOADER_SPRING: gpui_m3::motion::Spring = gpui_m3::motion::Spring { stiffness: 200.0, damping_ratio: 0.6 };
+const PIN_LOADER_TURNS: usize = 4;
 fn pin_slide_spring() -> SpringConfig {
     mandara_core::spring::spatial_fast()
 }
@@ -2343,6 +2354,7 @@ struct PinnedChipView {
     fade: SpringValue<f32>,
     clock: FrameClock,
     pin: Option<(String, u64)>,
+    pin_since: Instant,
     label: bar_chip::TextSlot,
     reading_key: Option<PinReadingKey>,
     reading: SharedString,
@@ -2354,7 +2366,16 @@ impl PinnedChipView {
         let mut fade = SpringValue::new(0.0, pin_fade_spring()).with_rest_epsilon(PIN_REST);
         slide.set_target(1.0);
         fade.set_target(1.0);
-        Self { slide, fade, clock: FrameClock::new(), pin: None, label: bar_chip::TextSlot::default(), reading_key: None, reading: SharedString::from("") }
+        Self {
+            slide,
+            fade,
+            clock: FrameClock::new(),
+            pin: None,
+            pin_since: Instant::now(),
+            label: bar_chip::TextSlot::default(),
+            reading_key: None,
+            reading: SharedString::from(""),
+        }
     }
 
     fn retarget(&mut self, repo: &str, id: u64) {
@@ -2362,6 +2383,7 @@ impl PinnedChipView {
             return;
         }
         self.pin = Some((repo.to_string(), id));
+        self.pin_since = Instant::now();
         self.slide.snap_to(0.0);
         self.fade.snap_to(0.0);
         self.slide.set_target(1.0);
@@ -2402,6 +2424,40 @@ impl PinnedChipView {
     }
 }
 
+fn pin_loader_morph(elapsed: Duration) -> gpui_m3::Morph {
+    use std::f32::consts::{FRAC_PI_2, TAU};
+    let seconds = elapsed.as_secs_f64();
+    let segment = (seconds / PIN_LOADER_SEGMENT_S).floor();
+    let local = (seconds - segment * PIN_LOADER_SEGMENT_S) as f32;
+    let progress = PIN_LOADER_SPRING.step(local);
+    let sequence = gpui_m3::shapes::LOADING_SEQUENCE;
+    let index = segment as usize;
+    gpui_m3::Morph {
+        from: sequence[index % sequence.len()],
+        to: sequence[(index + 1) % sequence.len()],
+        t: progress,
+        rotation: ((index % PIN_LOADER_TURNS) as f32 + progress) * FRAC_PI_2 + ((seconds / PIN_LOADER_SPIN_S).fract() as f32) * TAU,
+        toward: None,
+    }
+}
+
+fn pin_loader(elapsed: Duration, reduced: bool, color: Color, side: f32) -> AnyElement {
+    let morph = if reduced { gpui_m3::Morph::still(gpui_m3::shapes::LOADING_SEQUENCE[0]) } else { pin_loader_morph(elapsed) };
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let s = f32::from(bounds.size.width).min(f32::from(bounds.size.height));
+            let inner = s * PIN_LOADER_SHAPE_SCALE;
+            let offset = (s - inner) / 2.0;
+            let shape_bounds = Bounds { origin: bounds.origin + point(px(offset), px(offset)), size: size(px(inner), px(inner)) };
+            morph.paint(shape_bounds, color.hsla(), window);
+        },
+    )
+    .size(px(side))
+    .flex_none()
+    .into_any_element()
+}
+
 /// The pinned run's chip: M3E progress ring or morphing loader, its workflow
 /// name, and the percent (or queued/running word while progress is unknown).
 fn pinned_chip(m: &Shared, state: &Rc<RefCell<PinnedChipView>>, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
@@ -2430,9 +2486,9 @@ fn pinned_chip(m: &Shared, state: &Rc<RefCell<PinnedChipView>>, palette: &Mandar
     if moving {
         window.request_animation_frame();
     }
-    let (slide, fade) = {
+    let (slide, fade, pin_since) = {
         let view = state.borrow();
-        (view.slide.value(), view.fade.value().clamp(0.0, 1.0))
+        (view.slide.value(), view.fade.value().clamp(0.0, 1.0), view.pin_since)
     };
     let side = crate::style::bar_icon(PIN_INDICATOR_PX);
     let accent = readable(palette.primary, palette);
@@ -2458,7 +2514,12 @@ fn pinned_chip(m: &Shared, state: &Rc<RefCell<PinnedChipView>>, palette: &Mandar
                 )
                 .into_any_element()
         }
-        None => gpui_m3::LoadingIndicator::new().size(px(side)).color(accent.hsla()).into_any_element(),
+        None => {
+            if !reduced {
+                redraw_in(PIN_LOADER_FRAME, window, cx);
+            }
+            pin_loader(pin_since.elapsed(), reduced, accent, side)
+        }
     };
     if crate::bar::vertical(cx) {
         return Some(
@@ -2773,6 +2834,19 @@ mod tests {
         assert!(pinned_progress(&m, "o/r", 9).is_none(), "missing jobs have no progress");
         m.jobs.insert(key, JobState::default());
         assert!(pinned_progress(&m, "o/r", 1).is_none(), "empty jobs have no progress");
+    }
+
+    #[test]
+    fn the_loader_keeps_moving_after_a_long_uptime() {
+        let week = Duration::from_secs(7 * 86_400);
+        let a = pin_loader_morph(week);
+        let b = pin_loader_morph(week + PIN_LOADER_FRAME);
+        assert!(a.t.is_finite() && b.t.is_finite());
+        assert!(a.rotation.is_finite() && b.rotation.is_finite());
+        assert!(
+            (a.t - b.t).abs() > 0.01 || (a.rotation - b.rotation).abs() > 0.01 || a.from != b.from || a.to != b.to,
+            "a week of uptime must not quantize the morph to a stop"
+        );
     }
 
     #[test]
