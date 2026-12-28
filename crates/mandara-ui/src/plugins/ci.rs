@@ -10,7 +10,11 @@
 //! failed), in full. ‹ pills return straight to the overview, as does
 //! closing the panel — the same page navigation OpenCode Go's
 //! session detail uses. A desktop notification says when a run you saw
-//! in progress finishes.
+//! in progress finishes. A live run can be pinned to the bar from its
+//! page when the plugin isn't placed there: a Material 3 Expressive chip
+//! shows job progress until the run ends, then clears and notifies. When
+//! the plugin already has a bar widget, the pinned chip and its work stay
+//! off.
 //!
 //! Data comes from `GET /repos/{owner}/{repo}/actions/runs`
 //! ([`mandara_services::ci`]), polled off the UI thread every 30 s while a
@@ -26,7 +30,7 @@
 //! (`[plugins.settings.ci]`): `repos` (comma-separated `owner/name`),
 //! `use_gh_token` (use `gh auth token` when the gh CLI is signed in; else
 //! `GITHUB_TOKEN`; else anonymous), `notify`. Commands: `ci status`,
-//! `ci refresh`.
+//! `ci refresh`, `ci pin`, `ci unpin`.
 
 mod replies;
 mod ring;
@@ -37,17 +41,18 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div,
-    prelude::FluentBuilder as _, px, size,
+    AnyElement, App, AppContext as _, Div, ElementId, Entity, FontWeight, Global, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement,
+    Styled, Task, Window, canvas, div, prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui, oklab_gradient};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
-use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
+use mandara_plugins::{ArgKind, ArgSpec, CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::ci::{self as svc, AuthSource, Fetch, FetchJobs, Job, Phase, Run};
 use mandara_theme::{Color, MandaraPalette};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::bar_chip;
 use super::extras::caption;
 use super::model_view as fn_view;
 use super::panel_fx::{
@@ -217,6 +222,22 @@ const MARK_OFFSET_PX: f32 = -1.0;
 const CHIP_MUTED_ALPHA: f32 = 0.5;
 const SIZE_EPSILON_PX: f32 = 0.5;
 
+/// Pinned bar chip: the progress indicator, the glyph inside it, the glyph
+/// share, the label cap, and the M3E fast entrance travel.
+const PIN_INDICATOR_PX: f32 = 20.0;
+const PIN_RING_STROKE_PX: f32 = 2.2;
+const PIN_GLYPH_SHARE: f32 = 0.5;
+const PIN_LABEL_MAX_W_PX: f32 = 124.0;
+const PIN_GAP_PX: f32 = bar_chip::GLYPH_GAP_PX;
+const PIN_ENTER_PX: f32 = 8.0;
+const PIN_REST: f32 = 0.002;
+fn pin_slide_spring() -> SpringConfig {
+    mandara_core::spring::spatial_fast()
+}
+fn pin_fade_spring() -> SpringConfig {
+    mandara_core::spring::effects_fast()
+}
+
 /// Poll cadence while any run is queued or in progress.
 const FAST_EVERY: Duration = Duration::from_secs(30);
 /// Poll cadence otherwise.
@@ -295,6 +316,45 @@ fn parent_page(_page: &Page) -> Page {
     Page::Overview
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PinnedRun {
+    repo: String,
+    id: u64,
+}
+
+/// Shell-facing pinned-run state; the shell observes this entity and adds or
+/// removes the CI bar slot when it changes.
+pub(crate) struct PinSignal {
+    active: Option<PinnedRun>,
+}
+
+struct GlobalPinSignal(Entity<PinSignal>);
+impl Global for GlobalPinSignal {}
+
+/// Creates the empty pin signal at hub startup, without touching the CI
+/// model or starting any work.
+pub(crate) fn init(cx: &mut App) {
+    let signal = cx.new(|_| PinSignal { active: None });
+    cx.set_global(GlobalPinSignal(signal));
+}
+
+pub(crate) fn pin_entity(cx: &App) -> Option<Entity<PinSignal>> {
+    cx.try_global::<GlobalPinSignal>().map(|g| g.0.clone())
+}
+
+pub(crate) fn pin_active(cx: &App) -> bool {
+    pin_entity(cx).is_some_and(|entity| entity.read(cx).active.is_some())
+}
+
+/// Whether the CI plugin already sits in a bar or side-bar widget: the
+/// pinned chip is then redundant and stays off.
+pub(crate) fn plugin_in_bar(cfg: &mandara_config::ShellConfig) -> bool {
+    [&cfg.bar.left, &cfg.bar.center, &cfg.bar.right].iter().any(|zone| zone.iter().any(|id| id == ID))
+        || [false, true]
+            .into_iter()
+            .any(|right| cfg.side_bar_on(right) && cfg.side_bars.side(right).zones().iter().any(|zone| zone.iter().any(|id| id == ID)))
+}
+
 struct Model {
     /// The `repos` setting as last read (raw, to notice edits cheaply).
     raw: String,
@@ -323,6 +383,8 @@ struct Model {
     nav_at: Option<Instant>,
     /// True when the last swap opened a page, false when it went back.
     nav_to_page: bool,
+    /// A live run pinned to the bar while the plugin isn't placed there.
+    pin: Option<PinnedRun>,
     views: ViewSet,
 }
 
@@ -348,6 +410,7 @@ impl Model {
             page: Page::Overview,
             nav_at: None,
             nav_to_page: false,
+            pin: None,
             views: ViewSet::default(),
         }
     }
@@ -432,6 +495,11 @@ impl Model {
         self.watching = self.states.values().flat_map(|s| &s.runs).filter(|r| r.phase == Phase::Running).map(|r| r.id).collect();
         let listed: HashSet<(String, u64)> = self.states.iter().flat_map(|(repo, st)| st.runs.iter().map(move |r| (repo.clone(), r.id))).collect();
         self.jobs.retain(|k, _| listed.contains(k));
+        if self.pin.as_ref().is_some_and(|pin| {
+            !self.states.get(&pin.repo).is_some_and(|st| st.runs.iter().any(|r| r.id == pin.id && r.phase == Phase::Running))
+        }) {
+            self.pin = None;
+        }
         self.polled_at = Some(Instant::now());
         self.polling = false;
         finished
@@ -468,7 +536,13 @@ impl Model {
                 json!({ "repo": r, "runs": st.map(|s| s.runs.as_slice()).unwrap_or_default(), "error": st.and_then(|s| s.error.clone()) })
             })
             .collect();
-        json!({ "auth": self.auth, "running": self.running(), "rate_limited_for_s": self.limited().map(|d| d.as_secs()), "repos": repos })
+        json!({
+            "auth": self.auth,
+            "running": self.running(),
+            "rate_limited_for_s": self.limited().map(|d| d.as_secs()),
+            "pinned": self.pin.as_ref().map(|pin| json!({ "repo": pin.repo, "id": pin.id })),
+            "repos": repos,
+        })
     }
 }
 
@@ -640,6 +714,103 @@ fn seed_from_disk(mb: &mut Model) {
     }
 }
 
+/// Mirrors the model's pin into the shell-facing signal, notifying the shell
+/// only when it changes.
+fn publish_pin(m: &Shared, cx: &mut App) {
+    let active = m.borrow().pin.clone();
+    if let Some(entity) = pin_entity(cx) {
+        entity.update(cx, |signal, cx| {
+            if signal.active != active {
+                signal.active = active;
+                cx.notify();
+            }
+        });
+    }
+}
+
+/// Clears the pin and cancels the poller when no panel needs it.
+fn clear_pin(m: &Shared, cx: &mut App) -> bool {
+    let (had, open) = {
+        let mut mb = m.borrow_mut();
+        let had = mb.pin.take().is_some();
+        (had, mb.opened)
+    };
+    if !had {
+        return false;
+    }
+    if !open {
+        m.borrow_mut().poller = None;
+    }
+    publish_pin(m, cx);
+    m.borrow().views.notify(cx);
+    true
+}
+
+fn pin_run(m: &Shared, repo: &str, id: u64, cx: &mut App) -> Result<(), String> {
+    if plugin_in_bar(crate::state::config(cx).read(cx).get()) {
+        return Err(t("The CI status plugin is already in the bar").to_string());
+    }
+    {
+        let mut mb = m.borrow_mut();
+        let Some(run) = mb.states.get(repo).and_then(|st| st.runs.iter().find(|r| r.id == id)) else {
+            return Err(tf("No run matches {repo} #{run}", &[("repo", &repo), ("run", &id)]));
+        };
+        if run.phase != Phase::Running {
+            return Err(t("That run is not in progress").to_string());
+        }
+        mb.pin = Some(PinnedRun { repo: repo.to_string(), id });
+    }
+    publish_pin(m, cx);
+    m.borrow().views.notify(cx);
+    fetch_jobs(m, repo, id, false, cx);
+    Ok(())
+}
+
+fn unpin(m: &Shared, cx: &mut App) -> bool {
+    clear_pin(m, cx)
+}
+
+/// Drops the pin when the plugin is switched off or placed in a bar, so the
+/// injected chip never duplicates a bar widget or keeps work alive.
+pub(crate) fn sync_bar(cx: &mut App) {
+    if !pin_active(cx) {
+        return;
+    }
+    let in_bar = plugin_in_bar(crate::state::config(cx).read(cx).get());
+    if !in_bar && crate::plugins::lifecycle::is_on(ID, cx) {
+        return;
+    }
+    if let Some(m) = existing_model() {
+        clear_pin(&m, cx);
+    } else if let Some(entity) = pin_entity(cx) {
+        entity.update(cx, |signal, cx| {
+            if signal.active.take().is_some() {
+                cx.notify();
+            }
+        });
+    }
+}
+
+/// Average progress across a pinned run's jobs: finished jobs count whole,
+/// running jobs by their completed steps.
+fn pinned_progress(mb: &Model, repo: &str, id: u64) -> Option<f32> {
+    let st = mb.jobs.iter().find(|((job_repo, job_id), _)| *job_id == id && job_repo == repo).map(|(_, st)| st)?;
+    if st.jobs.is_empty() {
+        return None;
+    }
+    let mut sum = 0.0;
+    for job in &st.jobs {
+        let job_fraction = if job.finished() {
+            1.0
+        } else {
+            let (done, total) = job.steps_done();
+            if total == 0 { 0.0 } else { done as f32 / total as f32 }
+        };
+        sum += job_fraction;
+    }
+    Some(sum / st.jobs.len() as f32)
+}
+
 /// Notifies about runs that finished since they were seen running.
 fn announce(finished: &[(String, Run)], cx: &mut App) {
     for (repo, run) in finished {
@@ -698,9 +869,15 @@ fn poll(m: &Shared, force: bool, cx: &mut App) {
             mb.states.clear();
             mb.jobs.clear();
             mb.watching.clear();
+            let pin_cleared = mb.pin.take().is_some();
             mb.polled_at = Some(Instant::now());
             let waiters = std::mem::take(&mut mb.waiters);
             replies::send(&waiters, || mb.status_json().to_string());
+            drop(mb);
+            if pin_cleared {
+                publish_pin(m, cx);
+                m.borrow_mut().poller = None;
+            }
             return;
         }
         mb.polling = true;
@@ -723,18 +900,27 @@ fn poll(m: &Shared, force: bool, cx: &mut App) {
             return;
         };
         cx.update(|cx| {
-            let (finished, views) = {
+            let (finished, views, pin_cleared) = {
                 let mut mb = m.borrow_mut();
+                let had_pin = mb.pin.is_some();
                 let finished = mb.absorb(source, results);
                 let waiters = std::mem::take(&mut mb.waiters);
                 replies::send(&waiters, || mb.status_json().to_string());
-                (finished, mb.views.clone())
+                (finished, mb.views.clone(), had_pin && mb.pin.is_none())
             };
             if notify {
                 announce(&finished, cx);
             }
+            publish_pin(&m, cx);
+            if pin_cleared {
+                m.borrow_mut().poller = None;
+            }
             write_disk_cache(&m);
+            let pinned = m.borrow().pin.clone();
             views.notify(cx);
+            if let Some(pin) = pinned {
+                fetch_jobs(&m, &pin.repo, pin.id, false, cx);
+            }
         });
     })
     .detach();
@@ -1519,15 +1705,18 @@ fn identity(
     (el, h)
 }
 
-/// The back pill row at a detail page's top (OpenCode Go's own shape).
-fn back_row(label: String, m: &Shared, palette: &MandaraPalette) -> (AnyElement, f32) {
+/// The back pill row at a detail page's top (OpenCode Go's own shape), with
+/// an optional trailing action (the live run's pin toggle).
+fn back_row(label: String, trailing: Option<AnyElement>, m: &Shared, palette: &MandaraPalette) -> (AnyElement, f32) {
     let back_m = m.clone();
     let el = div()
         .h(px(PILL_H_PX))
         .flex_none()
         .row()
         .items_center()
+        .justify_between()
         .child(pill_button("ci-back", Some(dir_icon("chevron-left")), label, readable(palette.primary, palette), palette, move |_, cx| go_back(&back_m, cx)))
+        .when_some(trailing, |el, trailing| el.child(trailing))
         .into_any_element();
     (el, PILL_H_PX)
 }
@@ -1888,7 +2077,7 @@ fn overview_view(mb: &Model, palette: &MandaraPalette, mono: &SharedString, now:
 /// A repository's page: back pill, identity, its recent runs as pills.
 fn repo_view(mb: &Model, repo: &str, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared) -> (AnyElement, f32) {
     let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
-    blocks.push(back_row(t("CI status").to_string(), m, palette));
+    blocks.push(back_row(t("CI status").to_string(), None, m, palette));
     let st = mb.states.get(repo);
     let latest = st.and_then(|s| s.runs.first().zip(s.rows.first()));
     let (phase, glyph) = latest.map(|(run, _)| (run.phase, phase_icon(run.phase))).unwrap_or((Phase::Cancelled, "workflow"));
@@ -1937,10 +2126,28 @@ fn repo_view(mb: &Model, repo: &str, palette: &MandaraPalette, mono: &SharedStri
 /// A run's page: back pill, identity, the run's own strip, and its jobs
 /// with the running (or failed) job's steps — fetched on demand, cached
 /// once finished.
-fn run_view(mb: &Model, repo: &str, id: u64, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared) -> (AnyElement, f32) {
+fn run_view(mb: &Model, repo: &str, id: u64, palette: &MandaraPalette, mono: &SharedString, now: i64, m: &Shared, pin_available: bool) -> (AnyElement, f32) {
     let (run, row) = mb.run_of(repo, id).expect("validated by the caller");
     let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
-    blocks.push(back_row(t("CI status").to_string(), m, palette));
+    let pin_action = if pin_available && run.phase == Phase::Running {
+        let pinned = mb.pin.as_ref().is_some_and(|pin| pin.repo == repo && pin.id == id);
+        let pin_m = m.clone();
+        let pin_repo = repo.to_string();
+        let (glyph, label) = if pinned { ("pin-off", t("Unpin from bar")) } else { ("pin", t("Pin to bar")) };
+        Some(
+            pill_button("ci-pin", Some(glyph), label, readable(palette.primary, palette), palette, move |_, cx| {
+                if pinned {
+                    unpin(&pin_m, cx);
+                } else {
+                    let _ = pin_run(&pin_m, &pin_repo, id, cx);
+                }
+            })
+            .into_any_element(),
+        )
+    } else {
+        None
+    };
+    blocks.push(back_row(t("CI status").to_string(), pin_action, m, palette));
     let title: String = row.title.chars().take(RUN_TITLE_CHARS * RUN_TITLE_MAX_LINES).collect();
     let lines = (row.title.chars().count().div_ceil(RUN_TITLE_CHARS)).clamp(1, RUN_TITLE_MAX_LINES);
     let eyebrow = if run.branch.is_empty() { repo.to_string() } else { format!("{repo} · {}", run.branch) };
@@ -2033,7 +2240,23 @@ impl View {
         keep_alive(m, window, cx);
         if self.p.progress() > 0.0 {
             let fresh = m.borrow().polled_at.is_some_and(|t| t.elapsed() < PANEL_FRESH);
-            if !std::mem::replace(&mut m.borrow_mut().opened, true) && !fresh {
+            let first_open = {
+                let mut mb = m.borrow_mut();
+                let first = !std::mem::replace(&mut mb.opened, true);
+                if first {
+                    let pinned = mb
+                        .pin
+                        .as_ref()
+                        .filter(|pin| mb.states.get(&pin.repo).is_some_and(|st| st.runs.iter().any(|r| r.id == pin.id)))
+                        .cloned();
+                    if let Some(pin) = pinned {
+                        mb.page = Page::Run(pin.repo, pin.id);
+                        mb.nav_at = None;
+                    }
+                }
+                first
+            };
+            if first_open && !fresh {
                 poll(m, true, cx);
             } else {
                 poll(m, false, cx);
@@ -2066,10 +2289,11 @@ impl View {
         let mono = fonts(cx).mono;
         let mb = m.borrow();
         let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
+        let pin_available = !plugin_in_bar(crate::state::config(cx).read(cx).get());
         let (content, content_h) = match &mb.page {
             Page::Overview => overview_view(&mb, palette, &mono, now, m),
             Page::Repo(repo) if mb.repos.contains(repo) => repo_view(&mb, repo, palette, &mono, now, m),
-            Page::Run(repo, id) if mb.run_of(repo, *id).is_some() => run_view(&mb, repo, *id, palette, &mono, now, m),
+            Page::Run(repo, id) if mb.run_of(repo, *id).is_some() => run_view(&mb, repo, *id, palette, &mono, now, m, pin_available),
             Page::Run(repo, _) if mb.repos.contains(repo) => repo_view(&mb, repo, palette, &mono, now, m),
             _ => overview_view(&mb, palette, &mono, now, m),
         };
@@ -2105,12 +2329,180 @@ impl View {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PinReadingKey {
+    Queued,
+    Running,
+    Percent(u8),
+}
+
+/// The pinned chip's entrance springs and cached text; owned by the bar view
+/// so it is dropped with the returned chip.
+struct PinnedChipView {
+    slide: SpringValue<f32>,
+    fade: SpringValue<f32>,
+    clock: FrameClock,
+    pin: Option<(String, u64)>,
+    label: bar_chip::TextSlot,
+    reading_key: Option<PinReadingKey>,
+    reading: SharedString,
+}
+
+impl PinnedChipView {
+    fn new() -> Self {
+        let mut slide = SpringValue::new(0.0, pin_slide_spring()).with_rest_epsilon(PIN_REST);
+        let mut fade = SpringValue::new(0.0, pin_fade_spring()).with_rest_epsilon(PIN_REST);
+        slide.set_target(1.0);
+        fade.set_target(1.0);
+        Self { slide, fade, clock: FrameClock::new(), pin: None, label: bar_chip::TextSlot::default(), reading_key: None, reading: SharedString::from("") }
+    }
+
+    fn retarget(&mut self, repo: &str, id: u64) {
+        if self.pin.as_ref().is_some_and(|(pinned_repo, pinned_id)| pinned_repo == repo && *pinned_id == id) {
+            return;
+        }
+        self.pin = Some((repo.to_string(), id));
+        self.slide.snap_to(0.0);
+        self.fade.snap_to(0.0);
+        self.slide.set_target(1.0);
+        self.fade.set_target(1.0);
+        self.clock.idle();
+        self.reading_key = None;
+    }
+
+    fn step(&mut self, reduced: bool) -> bool {
+        if reduced {
+            self.slide.snap_to(1.0);
+            self.fade.snap_to(1.0);
+            self.clock.idle();
+            return false;
+        }
+        if !self.slide.is_animating() && !self.fade.is_animating() {
+            self.clock.idle();
+            return false;
+        }
+        let dt = self.clock.tick(Instant::now());
+        let moving = self.slide.step(dt) | self.fade.step(dt);
+        if !moving {
+            self.clock.idle();
+        }
+        moving
+    }
+
+    fn reading(&mut self, key: PinReadingKey) -> SharedString {
+        if self.reading_key != Some(key) {
+            self.reading_key = Some(key);
+            self.reading = match key {
+                PinReadingKey::Queued => SharedString::from(t("Queued").to_owned()),
+                PinReadingKey::Running => SharedString::from(t("Running").to_owned()),
+                PinReadingKey::Percent(percent) => SharedString::from(format!("{percent}%")),
+            };
+        }
+        self.reading.clone()
+    }
+}
+
+/// The pinned run's chip: M3E progress ring or morphing loader, its workflow
+/// name, and the percent (or queued/running word while progress is unknown).
+fn pinned_chip(m: &Shared, state: &Rc<RefCell<PinnedChipView>>, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    let (progress, label, reading, ring_id) = {
+        let mb = m.borrow();
+        let pin = mb.pin.as_ref()?;
+        let run = mb.states.get(&pin.repo).and_then(|st| st.runs.iter().find(|r| r.id == pin.id))?;
+        let label_source = if run.workflow.is_empty() { pin.repo.as_str() } else { run.workflow.as_str() };
+        let progress = if run.status == "queued" { None } else { pinned_progress(&mb, &pin.repo, pin.id) };
+        let reading_key = if run.status == "queued" {
+            PinReadingKey::Queued
+        } else if let Some(fraction) = progress {
+            PinReadingKey::Percent((fraction * 100.0).round().clamp(0.0, 100.0) as u8)
+        } else {
+            PinReadingKey::Running
+        };
+        let mut view = state.borrow_mut();
+        view.retarget(&pin.repo, pin.id);
+        let label = view.label.get(label_source);
+        let reading = view.reading(reading_key);
+        let ring_id = progress.map(|_| named_id("ci-pin-ring", &pin.repo, pin.id));
+        (progress, label, reading, ring_id)
+    };
+    let reduced = cx.reduce_motion() || crate::state::config(cx).read(cx).get().motion.reduced(mandara_core::spring::system_reduced_motion());
+    let moving = state.borrow_mut().step(reduced);
+    if moving {
+        window.request_animation_frame();
+    }
+    let (slide, fade) = {
+        let view = state.borrow();
+        (view.slide.value(), view.fade.value().clamp(0.0, 1.0))
+    };
+    let side = crate::style::bar_icon(PIN_INDICATOR_PX);
+    let accent = readable(palette.primary, palette);
+    let track = palette.on_surface.with_alpha(RING_TRACK_ALPHA);
+    let leading: AnyElement = match progress {
+        Some(fraction) => {
+            let id = ring_id.unwrap_or_else(|| named_id("ci-pin-ring", "", 0));
+            div()
+                .relative()
+                .size(px(side))
+                .flex_none()
+                .child(gpui_m3::Ring::new(id, fraction).size(px(side)).stroke(PIN_RING_STROKE_PX).color(accent.hsla()).track_color(track.hsla()))
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("workflow", side * PIN_GLYPH_SHARE, palette.on_surface)),
+                )
+                .into_any_element()
+        }
+        None => gpui_m3::LoadingIndicator::new().size(px(side)).color(accent.hsla()).into_any_element(),
+    };
+    if crate::bar::vertical(cx) {
+        return Some(
+            div()
+                .relative()
+                .top(px((1.0 - slide) * PIN_ENTER_PX))
+                .opacity(fade)
+                .child(leading)
+                .into_any_element(),
+        );
+    }
+    let reading_color = if progress.is_some() { accent } else { palette.on_surface_variant };
+    let content = bar_chip::text_row(PIN_GAP_PX)
+        .child(leading)
+        .child(bar_chip::label(label, PIN_LABEL_MAX_W_PX, palette.on_surface))
+        .child(
+            div()
+                .flex_none()
+                .font_features(tabular_nums())
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(reading_color.hsla())
+                .child(reading),
+        );
+    Some(
+        div()
+            .relative()
+            .left(px((1.0 - slide) * PIN_ENTER_PX))
+            .opacity(fade)
+            .child(content)
+            .into_any_element(),
+    )
+}
+
 /// The bar chip: the workflow glyph, a rotating ring while runs go, and a
-/// mark for the latest finished run.
-fn chip(m: &Shared, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
+/// mark for the latest finished run; while a run is pinned, its progress chip.
+fn chip(m: &Shared, pin_state: &Rc<RefCell<PinnedChipView>>, palette: &MandaraPalette, window: &mut Window, cx: &mut App) -> AnyElement {
     keep_alive(m, window, cx);
     // Notices edits of the `repos` setting (config changes re-render).
     poll(m, false, cx);
+    if m.borrow().pin.is_some()
+        && let Some(el) = pinned_chip(m, pin_state, palette, window, cx)
+    {
+        return el;
+    }
     let mb = m.borrow();
     if mb.repos.is_empty() {
         return icon("workflow", crate::style::bar_icon(CHIP_IDLE_ICON_PX), palette.on_surface.with_alpha(CHIP_MUTED_ALPHA)).into_any_element();
@@ -2161,7 +2553,8 @@ pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("CI status"), tk("GitHub Actions runs of your repositories, with a note when a run finishes"), Some(Zone::Right)).opt_in(), |window, cx, panel_cx| {
         let m = model();
         let bar_model = m.clone();
-        let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, palette, window, cx), window, cx);
+        let pin_view = Rc::new(RefCell::new(PinnedChipView::new()));
+        let bar = fn_view(None, move |palette, window, cx| chip(&bar_model, &pin_view, palette, window, cx), window, cx);
         // Reopen at the height last rendered, not the empty state's.
         let first_h = m.borrow().panel_h.unwrap_or(PAD * 2.0 + EMPTY_H);
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(first_h))));
@@ -2192,6 +2585,31 @@ pub fn register(r: &mut PluginRegistry) {
             Ok(Output::Pending(rx))
         })
         .example("ci refresh"),
+    );
+    r.command(
+        ID,
+        CommandSpec::new("ci pin", tk("Pin a live GitHub Actions run to the bar as a chip"), |a, cx| {
+            let repo = a.str(0)?.to_string();
+            let id = u64::try_from(a.int(1)?).map_err(|_| t("Run id must be positive").to_string())?;
+            let m = existing_model().unwrap_or_else(model);
+            pin_run(&m, &repo, id, cx)?;
+            Ok(json!({ "pinned": { "repo": repo, "id": id } }))
+        })
+        .arg(ArgSpec::required("repo", ArgKind::String, tk("repository as owner/name")))
+        .arg(ArgSpec::required("run", ArgKind::Integer, tk("run id from `ci status`")))
+        .example("ci pin theHamdiz/mandara 123456789"),
+    );
+    r.command(
+        ID,
+        CommandSpec::new("ci unpin", tk("Unpin the run pinned to the bar"), |_, cx| {
+            let Some(m) = existing_model() else { return Err(t("No run is pinned to the bar").to_string()) };
+            if unpin(&m, cx) {
+                Ok(json!({ "pinned": null }))
+            } else {
+                Err(t("No run is pinned to the bar").to_string())
+            }
+        })
+        .example("ci unpin"),
     );
 }
 
@@ -2318,5 +2736,55 @@ mod tests {
         assert_eq!(file.jobs.len(), 1);
         assert_eq!(file.jobs[0].jobs[0].name, "build");
         assert!(parse_cache("{}").is_none() && parse_cache("<html>").is_none(), "junk reads as no cache");
+    }
+
+    #[test]
+    fn a_pinned_run_survives_while_running_and_clears_when_it_finishes() {
+        let mut m = Model::new();
+        m.repos = vec!["o/r".into()];
+        m.absorb(AuthSource::Anonymous, vec![("o/r".into(), Fetch::Runs { runs: vec![run(2, Phase::Running, 100)], etag: Some("\"a\"".into()) })]);
+        m.pin = Some(PinnedRun { repo: "o/r".into(), id: 2 });
+        assert_eq!(m.status_json()["pinned"]["id"], 2);
+        m.absorb(AuthSource::Anonymous, vec![("o/r".into(), Fetch::NotModified)]);
+        assert!(m.pin.is_some(), "a 304 while the run goes keeps the pin");
+        let finished = m.absorb(AuthSource::Anonymous, vec![("o/r".into(), Fetch::Runs { runs: vec![run(2, Phase::Failure, 200)], etag: Some("\"b\"".into()) })]);
+        assert_eq!(finished.iter().map(|(_, r)| r.id).collect::<Vec<_>>(), [2]);
+        assert!(m.pin.is_none(), "a finished run cleans its pin up");
+        assert!(m.status_json()["pinned"].is_null());
+    }
+
+    #[test]
+    fn pinned_progress_averages_finished_jobs_and_running_steps() {
+        let mut m = Model::new();
+        let step = |name: &str, phase: Phase| svc::Step { name: name.into(), number: 1, phase, started_at: 100, completed_at: if phase == Phase::Running { 0 } else { 150 } };
+        let key = ("o/r".to_string(), 1);
+        m.jobs.insert(
+            key.clone(),
+            JobState {
+                jobs: vec![
+                    job("build", Phase::Success, vec![step("compile", Phase::Success)]),
+                    job("test", Phase::Running, vec![step("unit", Phase::Success), step("integration", Phase::Running)]),
+                ],
+                ..JobState::default()
+            },
+        );
+        let progress = pinned_progress(&m, "o/r", 1).expect("progress");
+        assert!((progress - 0.75).abs() < 1e-6, "finished job is 1.0; running job is 1/2 steps: {progress}");
+        assert!(pinned_progress(&m, "o/r", 9).is_none(), "missing jobs have no progress");
+        m.jobs.insert(key, JobState::default());
+        assert!(pinned_progress(&m, "o/r", 1).is_none(), "empty jobs have no progress");
+    }
+
+    #[test]
+    fn the_pinned_chip_is_off_when_ci_is_already_in_a_bar() {
+        let mut cfg = mandara_config::ShellConfig::default();
+        assert!(!plugin_in_bar(&cfg));
+        cfg.bar.right.push(ID.into());
+        assert!(plugin_in_bar(&cfg), "the main bar already shows CI");
+        cfg.bar.right.clear();
+        cfg.side_bars.enabled = true;
+        cfg.side_bars.left.enabled = true;
+        cfg.side_bars.left.top.push(ID.into());
+        assert!(plugin_in_bar(&cfg), "a side bar already shows CI");
     }
 }

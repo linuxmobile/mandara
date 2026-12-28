@@ -64,6 +64,14 @@ Redesign every panel in the poster language — the launcher search as a giant w
   and cached once the run finishes. ‹ pills go back, closing the panel
   returns to the overview, and the last check is kept on disk, so the
   panel opens instantly on last-known data instead of reloading.
+- **Pin a live CI run to the bar.** When CI status is not in a bar, a live
+  run's page has a **Pin to bar** action. A Material 3 Expressive chip
+  shows the workflow, a spring progress ring (or morphing loader while
+  queued) and the percent, and opens the run's page when clicked. When the
+  run ends the chip disappears and the usual desktop notification fires.
+  If CI status already has a bar widget, the pin action and chip stay off
+  and nothing extra polls. `mandara msg ci pin <repo> <run>` and
+  `mandara msg ci unpin` work from scripts too.
 - **OpenCode Go keeps Sessions and Quota in separate tabs.** Tabs switch
   with a Material 3 Expressive spring slide and fade, while the selected
   pill glides between them. Sessions keeps the poster overview — the giant

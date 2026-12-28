@@ -37,7 +37,7 @@ use crate::state::{ShellState, config, shell};
 mod side_bars;
 mod key_navigation;
 mod placement;
-use placement::Placement;
+use placement::{BarChips, Placement};
 use side_bars::{MAIN_ZONES, ZONES, ZoneLook, content_length, split};
 
 /// Opaque fill of the frame, panels and sidebar: a deep tonal surface that
@@ -547,6 +547,15 @@ fn bar_rec_chip(cfg: &ShellConfig, monitor: &str, cx: &App) -> bool {
     cfg.bar_on_output(monitor)
 }
 
+/// Whether this bar shows the pinned CI run chip: only while CI is enabled,
+/// has no bar widget of its own, has an active pin and this output shows a bar.
+fn bar_ci_pin_chip(cfg: &ShellConfig, monitor: &str, cx: &App) -> bool {
+    if !crate::plugins::ci::pin_active(cx) || !cfg.bar_on_output(monitor) {
+        return false;
+    }
+    !crate::plugins::ci::plugin_in_bar(cfg) && crate::plugins::lifecycle::is_on(crate::plugins::ci::ID, cx)
+}
+
 impl ShellView {
     pub fn new(monitor: String, surface: (f32, f32), window: &mut Window, cx: &mut Context<Self>) -> Self {
         let config = config(cx);
@@ -605,6 +614,11 @@ impl ShellView {
                 }
             })
             .detach();
+        }
+        // Pinning or clearing a CI run brings its bar chip out or takes it
+        // away: one repaint per change, nothing while no run is pinned.
+        if let Some(pin) = crate::plugins::ci::pin_entity(cx) {
+            cx.observe(&pin, |_: &mut Self, _, cx| cx.notify()).detach();
         }
         let hub = crate::hub::hub(cx);
         // The last *window* that had focus. "No client focused" (our own
@@ -705,13 +719,13 @@ impl ShellView {
         // `record_indicator = "bar"`: the Screenshot chip shows itself in
         // the bar while a recording runs, so a recording started from the
         // launcher can be seen and stopped there.
-        let rec_chip = bar_rec_chip(cfg, &self.monitor, cx);
+        let bar_chips = BarChips { record: bar_rec_chip(cfg, &self.monitor, cx), ci_pin: bar_ci_pin_chip(cfg, &self.monitor, cx) };
         if let Some(placement) = &self.placement
-            && placement.matches(cfg, generation, &self.tabs, rec_chip)
+            && placement.matches(cfg, generation, &self.tabs, bar_chips)
         {
             return;
         }
-        let placement = Placement::new(cfg, generation, rec_chip);
+        let placement = Placement::new(cfg, generation, bar_chips);
         let registry_ids: Vec<(String, bool)> = {
             let registry = cx.global::<PluginRegistry>();
             registry.manifests().map(|m| (m.id.clone(), registry.is_enabled(&m.id, &cfg.plugins))).collect()
@@ -727,10 +741,20 @@ impl ShellView {
             self.zones[zi] = ids.iter().filter(|id| enabled(id)).filter_map(|id| Self::slot_for(id, vertical, &mut pool, &base_cx, window, cx)).collect();
         }
         // The recording's chip, at the end of the bar's last zone.
-        if rec_chip
+        if bar_chips.record
             && enabled(crate::plugins::screenshot::ID)
             && !self.zones.iter().any(|z| z.iter().any(|s| s.id == crate::plugins::screenshot::ID))
             && let Some(slot) = Self::slot_for(crate::plugins::screenshot::ID, vertical, &mut pool, &base_cx, window, cx)
+        {
+            let zone = self.zones.len().saturating_sub(1);
+            self.zones[zone].push(slot);
+        }
+        // A live pinned CI run, at the end of the bar's last zone, only when
+        // the CI plugin has no bar widget of its own.
+        if bar_chips.ci_pin
+            && enabled(crate::plugins::ci::ID)
+            && !self.zones.iter().any(|z| z.iter().any(|s| s.id == crate::plugins::ci::ID))
+            && let Some(slot) = Self::slot_for(crate::plugins::ci::ID, vertical, &mut pool, &base_cx, window, cx)
         {
             let zone = self.zones.len().saturating_sub(1);
             self.zones[zone].push(slot);

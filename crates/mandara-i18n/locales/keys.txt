@@ -1,3 +1,4 @@
+  {suggestions}
  +{count} more
 "English" = "Translation" pairs, one file per language
 "{value}" isn't a duration like 30m, 2h or 1h30m
@@ -4902,6 +4903,8 @@ No repository named {repo} in your project folders
 No result #{index} for {query} ({count} results)
 No results
 No rules yet
+No run is pinned to the bar
+No run matches {repo} #{run}
 No runs yet
 No saved connection "{name}"
 No saved networks
@@ -5618,12 +5621,14 @@ Pill corner
 Pill labels
 Pill wave smoothing
 Pills
+Pin a live GitHub Actions run to the bar as a chip
 Pin a plugin's panel open in the bar: outside clicks, focus changes and the launcher leave it open (its chip, Esc or panel close still close it). A floating panel docks back pinned
 Pin a side bar (it stays and windows tile beside it) or let it slide away until the pointer touches its edge
 Pin an app to the top of the launcher
 Pin an entry (survives clears)
 Pin the left side bar
 Pin the right side bar
+Pin to bar
 Pin, hide, rename or re-icon apps in the launcher
 Pin, unpin or toggle-pin the sidebar (pinned pushes windows aside)
 Ping
@@ -6439,6 +6444,7 @@ Run anything that comes with a theme
 Run checks
 Run event hooks
 Run git fetch in one repository (by folder name or path) and return its new state
+Run id must be positive
 Run it from a terminal by that name
 Run template setup commands
 Run test
@@ -7585,6 +7591,7 @@ That isn't an archive Mandara can read (.tar.gz, .tar.xz, .tar.zst, .tar.bz2 or 
 That local time does not exist today
 That made {compositor} report more problems, so it was undone.
 That name belongs to a built-in preset
+That run is not in progress
 That station isn't in your list
 That theme is already in your sounds folder
 That user no longer exists
@@ -7607,6 +7614,7 @@ The Applications folder: open or close its grid of apps
 The Bluetooth icon with how many devices are connected, or the connected device's name (and its battery)
 The Btrfs default subvolume could not be read.
 The Btrfs snapshot list is incomplete or invalid.
+The CI status plugin is already in the bar
 The COSMIC desktop's set, from Pop!_OS
 The CalDAV server answered HTTP {code}
 The CalDAV server did not answer for any calendar
@@ -8580,7 +8588,6 @@ Unknown category
 Unknown city or time zone {name}
 Unknown code type {kind}
 Unknown command {command}; did you mean:
-  {suggestions}
 Unknown command {command}; run `mandara commands` for the catalog
 Unknown effect "{effect}"
 Unknown equalizer action {action}; use on, off, toggle or status
@@ -8646,6 +8653,8 @@ Unpin a plugin's panel: it stays open until the next outside click
 Unpin a side bar first
 Unpin an app
 Unpin an entry
+Unpin from bar
+Unpin the run pinned to the bar
 Unpinned entries are forgotten when Mandara starts
 Unpinned entries are forgotten when the session locks
 Unpinned entries older than this are dropped (0 = never)
@@ -9720,6 +9729,7 @@ relay · {region}
 reloading
 removing
 removing it would remove essential packages
+repository as owner/name
 required for actions that end the session
 required for logout / reboot / shutdown
 required: this restarts the computer
@@ -9729,6 +9739,7 @@ result to show
 right
 root
 rule number from `notifications rules list`
+run id from `ci status`
 running
 s
 s idle

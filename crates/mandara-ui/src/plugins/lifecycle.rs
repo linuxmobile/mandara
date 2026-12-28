@@ -109,6 +109,7 @@ thread_local! {
 /// Stops what an off plugin owns outside its views. Runs on every config
 /// change; returns at once unless the plugin switches moved.
 fn sync(cx: &mut App) {
+    super::ci::sync_bar(cx);
     if !is_on(super::backups::ID, cx) { super::backups::stop(); }
     if !is_on(super::app_permissions::ID, cx) { super::app_permissions::stop(); }
     // Stash follows its settings (shake level) on every config change.

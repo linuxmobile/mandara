@@ -375,6 +375,8 @@ mandara msg progress done build "All green"  # fail build "3 tests failed"; remo
 mandara msg ports list               # kill <port>
 mandara msg git list                 # fetch <repo>, refresh
 mandara msg ci status                # refresh
+mandara msg ci pin owner/repo 123456789  # pin a live run to the bar
+mandara msg ci unpin                 # remove the pinned run chip
 mandara msg ai loaded                # models, load <model>, unload <model|all>
 mandara msg ai chat send Explain this idea
 mandara msg ai chat stop
