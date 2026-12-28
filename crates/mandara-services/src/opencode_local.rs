@@ -4,15 +4,19 @@
 //! The service registers itself in
 //! `$XDG_STATE_HOME/opencode/service.json` (`{url, password, pid}`) and
 //! authenticates loopback HTTP with Basic auth — user `opencode`, the
-//! registration password as the token. Talking HTTP directly costs
-//! milliseconds per call and, for the event stream, one socket inside
-//! this process: no CLI spawns (~200 ms of binary startup each) and no
-//! extra daemon. The CLI (`opencode api`) remains the fallback for
-//! callers that cannot use this route.
+//! registration password as the token. OpenCode clients such as Tern spawn
+//! their own `opencode serve` process with `OPENCODE_SERVER_PASSWORD` and a
+//! random loopback port instead of writing that file; discovery falls back
+//! to those live processes through `/proc` so their sessions still show.
+//! Talking HTTP directly costs milliseconds per call and, for the event
+//! stream, one socket inside this process: no CLI spawns (~200 ms of binary
+//! startup each) and no extra daemon. The CLI (`opencode api`) remains the
+//! fallback for callers that cannot use this route.
 //!
-//! Blocking: call off the UI thread. The password is only ever sent to
-//! the loopback URL the registration file named, and is never logged.
+//! Blocking: call off the UI thread. The password is only ever sent to a
+//! loopback URL and is never logged.
 
+use std::fs;
 use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -24,6 +28,7 @@ use ureq::http::StatusCode;
 pub struct ServiceInfo {
     pub base_url: String,
     password: String,
+    username: String,
     pub pid: i64,
 }
 
@@ -39,18 +44,76 @@ const MAX_JSON_BYTES: u64 = 4 * 1024 * 1024;
 const STREAM_LIFETIME: Duration = Duration::from_secs(3600);
 /// The Basic-auth user the service expects.
 const AUTH_USER: &str = "opencode";
+/// The environment override OpenCode itself honours for the Basic-auth user.
+const ENV_USERNAME: &str = "OPENCODE_SERVER_USERNAME";
+/// The password a private `opencode serve` process carries in its environment.
+const ENV_PASSWORD: &str = "OPENCODE_SERVER_PASSWORD";
+/// Linux procfs, where live private servers describe their command line,
+/// environment and open sockets.
+const PROC_DIR: &str = "/proc";
+const PROC_NET_TCP: &str = "/proc/net/tcp";
+/// The `st` field of a listening TCP socket in `/proc/net/tcp`.
+const TCP_LISTEN_STATE: &str = "0A";
+/// Little-endian loopback (`127.0.0.1`) and wildcard (`0.0.0.0`) addresses
+/// in `/proc/net/tcp`'s hex address column.
+const TCP_IPV4_LOOPBACK: &str = "0100007F";
+const TCP_IPV4_ANY: &str = "00000000";
+/// `/proc/<pid>/stat`'s start time is field 22, the 20th token after the
+/// parenthesised command name.
+const STAT_STARTTIME_INDEX: usize = 19;
 
 /// The registration file of the shared background service.
 fn service_file() -> Option<std::path::PathBuf> {
     mandara_config::paths::state_dir().parent().map(|p| p.join("opencode").join("service.json"))
 }
 
-/// Discovers the running local service, if any: registration file present,
-/// pid alive and really an opencode process (a reused pid must not pass),
-/// URL on loopback. Never starts anything.
+/// The Basic-auth user for this machine.
+fn auth_user() -> String {
+    std::env::var(ENV_USERNAME).ok().filter(|user| !user.is_empty()).unwrap_or_else(|| AUTH_USER.to_string())
+}
+
+/// Discovers the running local service, if any: the registered shared
+/// service first, then a live private `opencode serve` process. Never starts
+/// anything.
 pub fn discover() -> Option<ServiceInfo> {
-    let text = std::fs::read_to_string(service_file()?).ok()?;
+    discover_registered().or_else(discover_running)
+}
+
+/// The shared service's registration file, when present and its pid is a
+/// live opencode process (a reused pid must not pass).
+fn discover_registered() -> Option<ServiceInfo> {
+    let text = fs::read_to_string(service_file()?).ok()?;
     parse_service_info(&text).filter(|info| pid_is_opencode(info.pid))
+}
+
+/// A live private `opencode serve` process: one carrying its loopback
+/// password in `OPENCODE_SERVER_PASSWORD` and owning a loopback listener.
+/// Newest process first, so the pane most recently opened wins.
+fn discover_running() -> Option<ServiceInfo> {
+    let mut candidates: Vec<(u64, i64, String, String)> = Vec::new();
+    for entry in fs::read_dir(PROC_DIR).ok()?.flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i64>().ok()) else {
+            continue;
+        };
+        let cmdline = fs::read(format!("{PROC_DIR}/{pid}/cmdline")).unwrap_or_default();
+        if !is_opencode_serve(&cmdline) {
+            continue;
+        }
+        let environ = fs::read(format!("{PROC_DIR}/{pid}/environ")).unwrap_or_default();
+        let Some(password) = env_value(&environ, ENV_PASSWORD).filter(|value| !value.is_empty()) else {
+            continue;
+        };
+        let username = env_value(&environ, ENV_USERNAME).filter(|value| !value.is_empty()).unwrap_or_else(auth_user);
+        let started = process_start_time(pid).unwrap_or(0);
+        candidates.push((started, pid, password, username));
+    }
+    candidates.sort_by_key(|(started, pid, _, _)| (std::cmp::Reverse(*started), std::cmp::Reverse(*pid)));
+    for (_, pid, password, username) in candidates {
+        if let Some(port) = listening_port(pid) {
+            return Some(ServiceInfo { base_url: format!("http://127.0.0.1:{port}"), password, username, pid });
+        }
+    }
+    None
 }
 
 /// Parses a registration file's contents. Pure, for tests.
@@ -62,7 +125,94 @@ fn parse_service_info(text: &str) -> Option<ServiceInfo> {
         return None;
     }
     let pid = value.get("pid")?.as_i64()?;
-    (pid > 0).then(|| ServiceInfo { base_url, password: password.to_string(), pid })
+    (pid > 0).then(|| ServiceInfo { base_url, password: password.to_string(), username: auth_user(), pid })
+}
+
+/// Whether a `/proc/<pid>/cmdline` is an `opencode serve` invocation.
+fn is_opencode_serve(cmdline: &[u8]) -> bool {
+    let mut args = cmdline.split(|byte| *byte == 0).filter(|arg| !arg.is_empty());
+    let Some(first) = args.next() else {
+        return false;
+    };
+    let exe = String::from_utf8_lossy(first);
+    let name = exe.rsplit('/').next().unwrap_or(&exe);
+    name.starts_with("opencode") && args.any(|arg| arg == b"serve")
+}
+
+/// One `KEY=value` entry from a `/proc/<pid>/environ` blob.
+fn env_value(environ: &[u8], key: &str) -> Option<String> {
+    let prefix = format!("{key}=");
+    environ.split(|byte| *byte == 0).find_map(|entry| {
+        let text = String::from_utf8_lossy(entry);
+        text.strip_prefix(&prefix).map(str::to_string)
+    })
+}
+
+/// A process's start time in clock ticks since boot, used to pick the
+/// newest private server. `None` when the process vanished.
+fn process_start_time(pid: i64) -> Option<u64> {
+    let stat = fs::read_to_string(format!("{PROC_DIR}/{pid}/stat")).ok()?;
+    let tail = stat.rsplit_once(')')?.1;
+    tail.split_whitespace().nth(STAT_STARTTIME_INDEX)?.parse().ok()
+}
+
+/// One listening TCP socket read from `/proc/net/tcp`.
+struct TcpListener {
+    port: u16,
+    inode: u64,
+    loopback: bool,
+}
+
+/// Parses listening IPv4 sockets from a `/proc/net/tcp` table.
+fn parse_tcp_listeners(table: &str) -> Vec<TcpListener> {
+    let mut listeners = Vec::new();
+    for line in table.lines().skip(1) {
+        let mut fields = line.split_whitespace();
+        let (_slot, Some(local), Some(_remote), Some(state)) = (fields.next(), fields.next(), fields.next(), fields.next()) else {
+            continue;
+        };
+        if state != TCP_LISTEN_STATE {
+            continue;
+        }
+        // tx:rx, tr:tm, retrnsmt, uid, timeout all sit between the state and
+        // the socket inode.
+        let inode = fields.nth(5).and_then(|field| field.parse::<u64>().ok());
+        let parsed = local.rsplit_once(':').and_then(|(address, port)| {
+            let port = u16::from_str_radix(port, 16).ok()?;
+            let loopback = address.eq_ignore_ascii_case(TCP_IPV4_LOOPBACK);
+            let local = loopback || address.eq_ignore_ascii_case(TCP_IPV4_ANY);
+            (local && port > 0).then_some((port, loopback))
+        });
+        if let (Some(inode), Some((port, loopback))) = (inode, parsed) {
+            listeners.push(TcpListener { port, inode, loopback });
+        }
+    }
+    listeners
+}
+
+/// The loopback port a process listens on, from its open socket inodes.
+fn listening_port(pid: i64) -> Option<u16> {
+    let mut inodes = Vec::new();
+    for entry in fs::read_dir(format!("{PROC_DIR}/{pid}/fd")).ok()?.flatten() {
+        let Ok(link) = fs::read_link(entry.path()) else {
+            continue;
+        };
+        let Some(text) = link.to_str() else {
+            continue;
+        };
+        let Some(inode) = text.strip_prefix("socket:[").and_then(|rest| rest.strip_suffix(']')) else {
+            continue;
+        };
+        if let Ok(inode) = inode.parse::<u64>() {
+            inodes.push(inode);
+        }
+    }
+    let table = fs::read_to_string(PROC_NET_TCP).ok()?;
+    parse_tcp_listeners(&table)
+        .into_iter()
+        .filter(|listener| inodes.contains(&listener.inode))
+        .min_by_key(|listener| (!listener.loopback, listener.port))
+        .map(|listener| listener.port)
 }
 
 /// The loopback base URL from a registration URL, trailing slash gone.
@@ -89,7 +239,7 @@ fn pid_is_opencode(pid: i64) -> bool {
 
 /// The Authorization header value for a request.
 fn authorization(info: &ServiceInfo) -> String {
-    format!("Basic {}", base64_encode(format!("{AUTH_USER}:{}", info.password).as_bytes()))
+    format!("Basic {}", base64_encode(format!("{}:{}", info.username, info.password).as_bytes()))
 }
 
 /// A one-shot agent: bounded, no redirects, statuses handed back raw.
@@ -215,8 +365,29 @@ mod tests {
     fn basic_auth_encodes_the_discovered_shape() {
         // `opencode:<password>` — the shape the service accepts (200);
         // bare passwords and empty users answer 401.
-        let info = ServiceInfo { base_url: "http://127.0.0.1:1".into(), password: "s3cret".into(), pid: 1 };
+        let info = ServiceInfo { base_url: "http://127.0.0.1:1".into(), password: "s3cret".into(), username: "opencode".into(), pid: 1 };
         assert_eq!(authorization(&info), "Basic b3BlbmNvZGU6czNjcmV0");
+    }
+
+    #[test]
+    fn private_servers_are_found_by_their_environment_and_listener() {
+        assert!(is_opencode_serve(b"/usr/bin/opencode\0serve\0--port\x000\0"));
+        assert!(is_opencode_serve(b"opencode\0serve\0--service\0"));
+        assert!(!is_opencode_serve(b"/usr/bin/opencode\0"));
+        assert!(!is_opencode_serve(b"/usr/bin/mandara\0serve\0"));
+        assert_eq!(env_value(b"PATH=/bin\0OPENCODE_SERVER_PASSWORD=s3cret\0", ENV_PASSWORD).as_deref(), Some("s3cret"));
+        assert_eq!(env_value(b"OPENCODE_SERVER_PASSWORD=\0", ENV_PASSWORD).as_deref(), Some(""));
+        assert_eq!(env_value(b"OTHER=1\0", ENV_PASSWORD), None);
+
+        let table = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+             0: 0100007F:CBDF 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 1858 1 0 0 0 0\n\
+             1: 0100007F:C0DE 0100007F:1F90 01 00000000:00000000 00:00000000 00000000 1000 0 1127285 1 0 0 0 0\n\
+             2: 00000000:14EB 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 3042 1 0 0 0 0\n\
+             3: 0200007F:1234 00000000:0000 0A 00000000:00000000 00:00000000 00000000 1000 0 999 1 0 0 0 0\n";
+        let listeners = parse_tcp_listeners(table);
+        assert_eq!(listeners.len(), 2);
+        assert_eq!((listeners[0].port, listeners[0].inode, listeners[0].loopback), (0xCBDF, 1858, true));
+        assert_eq!((listeners[1].port, listeners[1].inode, listeners[1].loopback), (0x14EB, 3042, false));
     }
 
     #[test]

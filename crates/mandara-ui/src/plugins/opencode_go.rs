@@ -2,15 +2,21 @@
 //! your local OpenCode sessions are doing right now. The bar chip reports
 //! one limit at a glance (a five-hour, weekly or monthly percentage, amber
 //! and then coral as it runs out) plus how many sessions are running; the
-//! panel is a poster: a giant state word over a primary strip carrying the
-//! session that matters (its ticking elapsed and wavy context meter), one
-//! pill per other session and one per plan limit; clicking a session replaces
-//! the panel with its detail — the same strip as the live state, context
-//! buckets, token tiles and an estimated cost from the model's list prices.cost from the model's list prices. The plan meters follow below.
+//! panel splits into Sessions and Quota tabs. Sessions keeps the poster
+//! overview: a giant state word over a primary strip carrying the session
+//! that matters (its ticking elapsed and wavy context meter), one pill per
+//! other session, and a session detail with context buckets, token tiles and
+//! estimated cost. Quota keeps the plan poster exactly: the tightest limit's
+//! spend, reset and daily headroom over the three limit rows; clicking a
+//! limit opens a scrollable usage report with the local session stats
+//! (tokens, list-price value, cache savings and hit rate, token mix, daily
+//! activity, top models and tools) and each window's pace and projected
+//! run-out.
 //!
 //! Data comes from the local OpenCode service over direct loopback HTTP
-//! (discovered from its registration file; the CLI wrapper is only the
-//! fallback transport; the service is never started from here —
+//! (discovered from its registration file or a live private `opencode serve`
+//! process; the CLI wrapper is only the fallback transport; the service is
+//! never started from here —
 //! without a running service the saved-key route
 //! `GET https://opencode.ai/zen/go/v1/usage`
 //! ([`mandara_services::opencode_go`]) still fills the meters in, with no
@@ -43,7 +49,7 @@ use gpui::{
     AnyElement, App, ClipboardItem, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Task, Window, canvas, div,
     prelude::FluentBuilder as _, px, size,
 };
-use mandara_core::{ToGpui as _, oklab_gradient};
+use mandara_core::{FrameClock, SpringConfig, SpringValue, ToGpui as _, oklab_gradient};
 use mandara_i18n::{t, tf, tk};
 use mandara_plugins::{CommandSpec, Output, PanelCx, PanelSpec, PluginInstance, PluginManifest, PluginRegistry, Zone};
 use mandara_services::credentials::{Access, Key, Keyring, Provider, Store as _};
@@ -245,6 +251,72 @@ const TRIG_W: f32 = 2.0;
 /// Segmented-bar gaps and legend dots.
 const SEG_GAP: f32 = crate::kit::metrics::NUDGE;
 const LEGEND_DOT: f32 = 7.0;
+/// Five palette roles for the context and token-mix segment bars.
+const SEG_COLORS: [fn(&MandaraPalette) -> Color; 5] = [
+    |p| p.primary,
+    |p| p.tertiary,
+    |p| p.secondary,
+    |p| p.warning_amber,
+    |p| p.on_surface_variant,
+];
+
+/// The Sessions / Quota tab control under the header: a connected pill
+/// track in the M3E button-group shape.
+const TAB_H: f32 = 36.0;
+const TAB_INSET_PX: f32 = 3.0;
+const TAB_PAD_X_PX: f32 = 10.0;
+const TAB_ICON_PX: f32 = 14.0;
+const TAB_ICON_GAP_PX: f32 = 5.0;
+const TAB_TEXT_PX: f32 = text::LABEL + 0.5;
+/// The tab pane's M3E swap: a short spatial slide with an effects fade,
+/// stopped once both springs rest (under a visible pixel).
+const TAB_TRAVEL_PX: f32 = 24.0;
+const TAB_REST: f32 = 0.002;
+fn tab_slide_spring() -> SpringConfig {
+    mandara_core::spring::spatial_default()
+}
+fn tab_fade_spring() -> SpringConfig {
+    mandara_core::spring::effects_fast()
+}
+
+/// The quota usage page's scrollable body, top row and refresh action.
+const QUOTA_DETAIL_MAX_H: f32 = 460.0;
+const USAGE_MODEL_MAX: usize = 4;
+const USAGE_TOOL_MAX: usize = 4;
+const USAGE_MODEL_ROW_H: f32 = 50.0;
+const USAGE_TOOL_ROW_H: f32 = 42.0;
+const USAGE_MODEL_BADGE_PX: f32 = 30.0;
+const USAGE_LIMIT_PILL_H: f32 = 66.0;
+const USAGE_LIMIT_WAVE_W: f32 = 96.0;
+const USAGE_LIMIT_PCT_W: f32 = 52.0;
+const USAGE_ACTIVITY_H: f32 = 48.0;
+const USAGE_ACTIVITY_PAD_PX: f32 = 4.0;
+const USAGE_ACTIVITY_GAP_PX: f32 = 2.0;
+const USAGE_ACTIVITY_MIN_PX: f32 = 2.0;
+const USAGE_ACTIVITY_RADIUS_PX: f32 = 3.0;
+const USAGE_BAR_RADIUS_PX: f32 = 8.0;
+const USAGE_TOOL_ICON_PX: f32 = 12.0;
+const USAGE_BADGE_FIT: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
+/// Usage refresh interval while the report page is open; the local service
+/// is cheap, and numbers older than a minute should not look live.
+const USAGE_FRESH: Duration = Duration::from_secs(60);
+/// Pace thresholds from the reference Go usage model: a window that is
+/// more than ten percentage points ahead or behind its elapsed time reads
+/// as ahead/under, and a run-out is projected only once enough of the
+/// window has passed and some of it is spent.
+const PACE_AHEAD_PCT: f32 = 10.0;
+const PACE_RUNOUT_MIN_USED: f32 = 20.0;
+const PACE_RUNOUT_MIN_ELAPSED: f32 = 10.0;
+const SECS_PER_HOUR: i64 = 3600;
+const ROLLING_WINDOW_SECS: i64 = 5 * SECS_PER_HOUR;
+const WEEK_WINDOW_SECS: i64 = 7 * SECS_PER_DAY;
+const MS_PER_SEC: i64 = 1000;
+const USAGE_DAY_SECS: i64 = SECS_PER_DAY;
+const USAGE_WEEK_SECS: i64 = WEEK_WINDOW_SECS;
+const USAGE_MONTH_SECS: i64 = 30 * USAGE_DAY_SECS;
+const USAGE_QUARTER_SECS: i64 = 90 * USAGE_DAY_SECS;
+/// Calendar months in one monthly billing window.
+const BILLING_MONTHS: u32 = 1;
 
 /// The height of `n` separated pills of height `pill_h`.
 fn pills_h(n: usize, pill_h: f32) -> f32 {
@@ -384,6 +456,145 @@ struct Tokens {
     cache_write: i64,
 }
 
+impl Tokens {
+    fn add(&mut self, other: &Self) {
+        self.input += other.input;
+        self.output += other.output;
+        self.reasoning += other.reasoning;
+        self.cache_read += other.cache_read;
+        self.cache_write += other.cache_write;
+    }
+
+    fn processed(&self) -> i64 {
+        self.input + self.output + self.reasoning + self.cache_read + self.cache_write
+    }
+
+    /// Share of input that hit the prompt cache, 0–100.
+    fn cache_hit(&self) -> f32 {
+        let denom = self.input + self.cache_read + self.cache_write;
+        if denom > 0 { self.cache_read as f32 / denom as f32 * 100.0 } else { 0.0 }
+    }
+}
+
+/// The two panel tabs; Quota stays the default so the meters poster is
+/// still what opening the plugin shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tab {
+    Sessions,
+    Quota,
+}
+
+impl Tab {
+    fn index(self) -> u8 {
+        match self {
+            Self::Sessions => 0,
+            Self::Quota => 1,
+        }
+    }
+}
+
+/// The ranges the usage report can cover.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UsageRange {
+    Day,
+    Week,
+    Month,
+    Quarter,
+}
+
+impl UsageRange {
+    const ALL: [Self; 4] = [Self::Day, Self::Week, Self::Month, Self::Quarter];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Day => t("24h"),
+            Self::Week => t("7d"),
+            Self::Month => t("30d"),
+            Self::Quarter => t("90d"),
+        }
+    }
+
+    fn span_secs(self) -> i64 {
+        match self {
+            Self::Day => USAGE_DAY_SECS,
+            Self::Week => USAGE_WEEK_SECS,
+            Self::Month => USAGE_MONTH_SECS,
+            Self::Quarter => USAGE_QUARTER_SECS,
+        }
+    }
+}
+
+/// One model row in the local usage report, aggregated across variants.
+#[derive(Clone)]
+struct UsageModel {
+    provider_id: String,
+    model_id: String,
+    steps: i64,
+    tokens: Tokens,
+}
+
+/// One tool row in the local usage report.
+#[derive(Clone)]
+struct UsageTool {
+    name: String,
+    calls: i64,
+    succeeded: i64,
+}
+
+/// One day of local OpenCode activity.
+#[derive(Clone)]
+struct UsageDay {
+    steps: i64,
+}
+
+/// The local usage report for one range, as `/api/experimental/session/stats`
+/// answered.
+#[derive(Clone)]
+struct UsageReport {
+    range: UsageRange,
+    tokens: Tokens,
+    sessions: i64,
+    steps: i64,
+    models: Vec<UsageModel>,
+    tool_calls: i64,
+    tools: Vec<UsageTool>,
+    activity: Vec<UsageDay>,
+}
+
+/// One worker pass for the usage report, with fresh catalog prices when the
+/// cache was stale.
+struct UsageFetch {
+    report: UsageReport,
+    prices: Option<PriceMap>,
+}
+
+/// A window's standing against its elapsed time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pace {
+    Idle,
+    Under,
+    Even,
+    Ahead,
+    Limited,
+}
+
+impl Pace {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Idle => t("Idle"),
+            Self::Under => t("Behind pace"),
+            Self::Even => t("On pace"),
+            Self::Ahead => t("Ahead of pace"),
+            Self::Limited => t("At the limit"),
+        }
+    }
+}
+
+struct WindowPace {
+    pace: Pace,
+    runs_out_in: Option<i64>,
+}
+
 /// One price tier for a model: USD per million tokens. `size` is the
 /// context length above which the tier applies (0 for the base tier).
 #[derive(Clone, Copy)]
@@ -502,8 +713,21 @@ struct Model {
     prices_at: Option<Instant>,
     /// Whether the last good answer came from the local service.
     source_local: bool,
+    /// The selected overview tab, its slide direction and transition.
+    tab: Tab,
+    tab_dir: f32,
+    tab_slide: SpringValue<f32>,
+    tab_fade: SpringValue<f32>,
+    tab_clock: FrameClock,
     /// The session whose detail replaces the overview, while open.
     open_session: Option<String>,
+    /// The quota usage report page replaces the overview, while open.
+    open_quota: bool,
+    usage_range: UsageRange,
+    usage: Option<UsageReport>,
+    usage_at: Option<Instant>,
+    usage_loading: bool,
+    usage_error: Option<String>,
     /// A session action (interrupt / permission reply) is in flight.
     action_busy: bool,
     /// When the overview/detail swap last happened, for its transition.
@@ -547,7 +771,18 @@ impl Model {
             prices: HashMap::new(),
             prices_at: None,
             source_local: false,
+            tab: Tab::Quota,
+            tab_dir: 1.0,
+            tab_slide: SpringValue::new(1.0, tab_slide_spring()).with_rest_epsilon(TAB_REST),
+            tab_fade: SpringValue::new(1.0, tab_fade_spring()).with_rest_epsilon(TAB_REST),
+            tab_clock: FrameClock::new(),
             open_session: None,
+            open_quota: false,
+            usage_range: UsageRange::Month,
+            usage: None,
+            usage_at: None,
+            usage_loading: false,
+            usage_error: None,
             action_busy: false,
             nav_at: None,
             nav_to_detail: false,
@@ -1244,6 +1479,133 @@ fn parse_ctx(value: &serde_json::Value) -> Option<SessionCtx> {
     })
 }
 
+/// Token counts from an OpenCode `tokens` object.
+fn parse_tokens_value(value: Option<&serde_json::Value>) -> Tokens {
+    let cache = value.and_then(|tokens| tokens.get("cache"));
+    Tokens {
+        input: num_i64(value.and_then(|tokens| tokens.get("input"))),
+        output: num_i64(value.and_then(|tokens| tokens.get("output"))),
+        reasoning: num_i64(value.and_then(|tokens| tokens.get("reasoning"))),
+        cache_read: num_i64(cache.and_then(|c| c.get("read"))),
+        cache_write: num_i64(cache.and_then(|c| c.get("write"))),
+    }
+}
+
+/// The local usage report for `range` from `/api/experimental/session/stats`.
+fn parse_usage_report(value: &serde_json::Value, range: UsageRange) -> Option<UsageReport> {
+    let data = value.get("data")?;
+    let tokens = parse_tokens_value(data.get("tokens"));
+    let mut models_by_key: HashMap<(String, String), (Tokens, i64)> = HashMap::new();
+    if let Some(list) = data.get("models").and_then(|v| v.as_array()) {
+        for entry in list {
+            let Some(model) = entry.get("model") else { continue };
+            let provider_id = model.get("providerID").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let model_id = model.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if model_id.is_empty() {
+                continue;
+            }
+            let entry_tokens = parse_tokens_value(entry.get("tokens"));
+            let steps = num_i64(entry.get("steps"));
+            let (sum, sum_steps) = models_by_key.entry((provider_id, model_id)).or_default();
+            sum.add(&entry_tokens);
+            *sum_steps += steps;
+        }
+    }
+    let mut models: Vec<UsageModel> = models_by_key
+        .into_iter()
+        .map(|((provider_id, model_id), (tokens, steps))| UsageModel { provider_id, model_id, steps, tokens })
+        .collect();
+    models.sort_by(|a, b| b.tokens.processed().cmp(&a.tokens.processed()).then_with(|| a.model_id.cmp(&b.model_id)));
+    let mut tools: Vec<UsageTool> = data
+        .pointer("/tools/usage")
+        .and_then(|v| v.as_array())
+        .map(|list| {
+            list.iter()
+                .filter_map(|tool| {
+                    let name = tool.get("name").and_then(|v| v.as_str())?.to_string();
+                    let calls = num_i64(tool.get("calls"));
+                    let succeeded = num_i64(tool.get("succeeded"));
+                    (calls > 0).then_some(UsageTool { name, calls, succeeded })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    tools.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.name.cmp(&b.name)));
+    let tool_calls = data.pointer("/tools/totals/calls").and_then(|v| v.as_i64()).unwrap_or_else(|| tools.iter().map(|tool| tool.calls).sum());
+    let mut activity: Vec<(String, i64)> = data
+        .get("activity")
+        .and_then(|v| v.as_array())
+        .map(|list| {
+            list.iter()
+                .filter_map(|day| Some((day.get("date")?.as_str()?.to_string(), num_i64(day.get("steps")))))
+                .collect()
+        })
+        .unwrap_or_default();
+    activity.sort_by(|a, b| a.0.cmp(&b.0));
+    Some(UsageReport {
+        range,
+        tokens,
+        sessions: num_i64(data.get("sessions")),
+        steps: num_i64(data.get("steps")),
+        models,
+        tool_calls,
+        tools,
+        activity: activity.into_iter().map(|(_, steps)| UsageDay { steps }).collect(),
+    })
+}
+
+/// The base (non-context-tiered) list price for a model.
+fn base_tier(tiers: &[PriceTier]) -> Option<&PriceTier> {
+    tiers.iter().min_by_key(|tier| tier.size)
+}
+
+fn tier_list_value(tokens: &Tokens, tier: &PriceTier) -> f64 {
+    let cost = tokens.input as f64 * tier.input
+        + (tokens.output + tokens.reasoning) as f64 * tier.output
+        + tokens.cache_read as f64 * tier.cache_read
+        + tokens.cache_write as f64 * tier.cache_write;
+    cost / TOKENS_PER_MILLION
+}
+
+fn tier_cache_savings(tokens: &Tokens, tier: &PriceTier) -> f64 {
+    tokens.cache_read as f64 * (tier.input - tier.cache_read).max(0.0) / TOKENS_PER_MILLION
+}
+
+/// The report's total list-price value, cache savings, and whether any
+/// model had a catalog price.
+fn usage_priced_totals(report: &UsageReport, prices: &PriceMap) -> (f64, f64, bool) {
+    let mut value = 0.0;
+    let mut savings = 0.0;
+    let mut priced = false;
+    for model in &report.models {
+        let Some(tier) = prices.get(&(model.provider_id.clone(), model.model_id.clone())).and_then(|tiers| base_tier(tiers)) else {
+            continue;
+        };
+        priced = true;
+        value += tier_list_value(&model.tokens, tier);
+        savings += tier_cache_savings(&model.tokens, tier);
+    }
+    (value, savings, priced)
+}
+
+/// A model row's label: OpenCode Go's provider is implied by the plugin,
+/// every other provider is named beside the model.
+fn usage_model_label(model: &UsageModel) -> String {
+    if model.provider_id.is_empty() || model.provider_id == "opencode-go" {
+        model.model_id.clone()
+    } else {
+        format!("{} · {}", model.model_id, model.provider_id)
+    }
+}
+
+/// The model's list-price value and whether it is free in the catalog.
+fn usage_model_value(model: &UsageModel, prices: &PriceMap) -> (Option<f64>, bool) {
+    let tiers = prices.get(&(model.provider_id.clone(), model.model_id.clone()));
+    let free = tiers.is_some_and(|tiers| !tiers.is_empty() && tiers.iter().all(|tier| tier.input == 0.0 && tier.output == 0.0 && tier.cache_read == 0.0 && tier.cache_write == 0.0));
+    let value = tiers.and_then(|tiers| base_tier(tiers)).map(|tier| tier_list_value(&model.tokens, tier));
+    (value, free)
+}
+
 /// List prices from `/api/model`'s `data`, keyed by (provider, model).
 /// Zero-priced (free) models are kept: an estimate of $0.00 for a free
 /// model is an answer, where a missing model is not.
@@ -1288,6 +1650,75 @@ fn estimate_cost(tokens: &Tokens, tiers: Option<&Vec<PriceTier>>, measured: i64)
         + tokens.cache_read as f64 * tier.cache_read
         + tokens.cache_write as f64 * tier.cache_write;
     Some(total / TOKENS_PER_MILLION)
+}
+
+/// One GET against the local OpenCode service (direct HTTP, else the CLI).
+fn local_get(path: &str) -> Option<serde_json::Value> {
+    if let Some(info) = svc_local::discover()
+        && let Some(value) = svc_local::get(&info, path)
+    {
+        return Some(value);
+    }
+    if local_running() { api_get(path) } else { None }
+}
+
+/// One worker pass for the quota usage report: the stats range and, when
+/// the price catalog is stale, fresh list prices from the same service.
+fn fetch_usage(range: UsageRange, fetch_prices: bool) -> Result<UsageFetch, String> {
+    let now_ms = now_unix().saturating_mul(MS_PER_SEC);
+    let from_ms = now_ms.saturating_sub(range.span_secs().saturating_mul(MS_PER_SEC));
+    let path = format!("/api/experimental/session/stats?from={from_ms}&to={now_ms}&tools=detail");
+    let value = local_get(&path).ok_or_else(|| t("Usage details need OpenCode running locally").to_string())?;
+    let report = parse_usage_report(&value, range).ok_or_else(|| t("Couldn't read the usage report").to_string())?;
+    let prices = if fetch_prices { local_get("/api/model").map(|value| parse_prices(&value)) } else { None };
+    Ok(UsageFetch { report, prices })
+}
+
+/// When a limit's current window began, from its reset moment: five hours
+/// back, a week back, or one calendar month back for the billing month.
+fn window_start(kind: Kind, resets_at: i64) -> Option<i64> {
+    match kind {
+        Kind::Rolling => Some(resets_at - ROLLING_WINDOW_SECS),
+        Kind::Weekly => Some(resets_at - WEEK_WINDOW_SECS),
+        Kind::Monthly => {
+            let at = chrono::DateTime::from_timestamp(resets_at, 0)?;
+            Some(at.checked_sub_months(chrono::Months::new(BILLING_MONTHS))?.timestamp())
+        }
+    }
+}
+
+/// A meter's pace against its window's elapsed share and its projected
+/// run-out time before the reset, when the current pace would spend it.
+fn window_pace(meter: &Meter, now: i64) -> Option<WindowPace> {
+    let resets_at = meter.resets_at?;
+    let start = window_start(meter.kind, resets_at)?;
+    let length = resets_at - start;
+    if length <= 0 || resets_at <= now {
+        return None;
+    }
+    let elapsed_secs = (now - start).clamp(0, length);
+    let elapsed_pct = elapsed_secs as f32 / length as f32 * 100.0;
+    let used = meter.percent.clamp(0.0, 100.0);
+    if meter.exhausted || used >= 100.0 {
+        return Some(WindowPace { pace: Pace::Limited, runs_out_in: None });
+    }
+    let pace = if used < 1.0 {
+        Pace::Idle
+    } else if used - elapsed_pct > PACE_AHEAD_PCT {
+        Pace::Ahead
+    } else if used - elapsed_pct < -PACE_AHEAD_PCT {
+        Pace::Under
+    } else {
+        Pace::Even
+    };
+    let runs_out_in = if used >= PACE_RUNOUT_MIN_USED && elapsed_pct >= PACE_RUNOUT_MIN_ELAPSED {
+        let per_sec = used as f64 / elapsed_secs.max(1) as f64;
+        let until_spent = ((100.0 - used as f64) / per_sec) as i64;
+        (until_spent < resets_at - now).then_some(until_spent)
+    } else {
+        None
+    };
+    Some(WindowPace { pace, runs_out_in })
 }
 
 /// Polls the meters off the UI thread when due (or `force`d): one request
@@ -1407,6 +1838,7 @@ fn fmt_clock(secs: i64) -> String {
 fn open_session(m: &Shared, id: String, cx: &mut App) {
     let mut mb = m.borrow_mut();
     mb.open_session = Some(id);
+    mb.open_quota = false;
     mb.nav_at = Some(Instant::now());
     mb.nav_to_detail = true;
     drop(mb);
@@ -1421,6 +1853,105 @@ fn close_session(m: &Shared, cx: &mut App) {
     mb.nav_to_detail = false;
     drop(mb);
     m.borrow().views.notify(cx);
+}
+
+/// Opens the quota usage report in place of the overview.
+fn open_quota_detail(m: &Shared, cx: &mut App) {
+    let mut mb = m.borrow_mut();
+    mb.open_session = None;
+    mb.open_quota = true;
+    mb.tab = Tab::Quota;
+    mb.nav_at = Some(Instant::now());
+    mb.nav_to_detail = true;
+    drop(mb);
+    m.borrow().views.notify(cx);
+}
+
+/// Returns from the quota usage report to the overview.
+fn close_quota_detail(m: &Shared, cx: &mut App) {
+    let mut mb = m.borrow_mut();
+    mb.open_quota = false;
+    if mb.usage.is_none() {
+        mb.usage_at = None;
+    }
+    mb.nav_at = Some(Instant::now());
+    mb.nav_to_detail = false;
+    drop(mb);
+    m.borrow().views.notify(cx);
+}
+
+/// Re-polls the meters and refreshes the open usage report.
+fn refresh_all(m: &Shared, cx: &mut App) {
+    {
+        let mut mb = m.borrow_mut();
+        mb.usage_at = None;
+        mb.usage_error = None;
+    }
+    poll(m, true, cx);
+    ensure_usage(m, cx);
+    let views = m.borrow().views.clone();
+    views.notify(cx);
+}
+
+/// Fetches the usage report when the quota detail page needs a current one.
+///
+/// One worker thread carries the request so the UI never waits on the local
+/// service; the result is folded in only while the same page and range are
+/// still open, and a range change discards the stale answer.
+fn ensure_usage(m: &Shared, cx: &mut App) {
+    let (range, fetch_prices) = {
+        let mut mb = m.borrow_mut();
+        if !mb.open_quota || mb.usage_loading {
+            return;
+        }
+        let wrong_range = mb.usage.as_ref().is_some_and(|report| report.range != mb.usage_range);
+        let stale = wrong_range || mb.usage_at.is_none_or(|at| at.elapsed() >= USAGE_FRESH);
+        if !stale {
+            return;
+        }
+        let range = mb.usage_range;
+        mb.usage_loading = true;
+        mb.usage_error = None;
+        let fetch_prices = mb.prices_stale() || mb.prices.is_empty();
+        (range, fetch_prices)
+    };
+    let m = m.clone();
+    cx.spawn(async move |cx| {
+        let (tx, rx) = async_channel::bounded(1);
+        let _ = std::thread::Builder::new().name("mandara-opencode-usage".into()).spawn(move || {
+            let _ = tx.send_blocking(fetch_usage(range, fetch_prices));
+        });
+        let Ok(result) = rx.recv().await else {
+            m.borrow_mut().usage_loading = false;
+            return;
+        };
+        cx.update(|cx| {
+            {
+                let mut mb = m.borrow_mut();
+                mb.usage_loading = false;
+                if mb.open_quota && mb.usage_range == range {
+                    match result {
+                        Ok(fetch) => {
+                            if let Some(prices) = fetch.prices {
+                                mb.prices = prices;
+                                mb.prices_at = Some(Instant::now());
+                            }
+                            mb.usage = Some(fetch.report);
+                            mb.usage_at = Some(Instant::now());
+                            mb.usage_error = None;
+                        }
+                        Err(error) => {
+                            mb.usage_error = Some(error);
+                            mb.usage_at = Some(Instant::now());
+                        }
+                    }
+                }
+            }
+            let views = m.borrow().views.clone();
+            views.notify(cx);
+        });
+    })
+    .detach();
 }
 
 /// The overview/detail swap's travel and duration: a short slide with a
@@ -2443,7 +2974,7 @@ fn session_strip(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &
 
 /// The meters-only strip: the tightest limit at poster size — its spend,
 /// when it resets, its daily pace at the right and its wavy meter inside.
-fn meters_strip(meter: &Meter, row: &Row, now: i64, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+fn meters_strip(meter: &Meter, row: &Row, now: i64, palette: &MandaraPalette, mono: &SharedString, m: Option<&Shared>) -> (AnyElement, f32) {
     let (fill, ink, pill_fill, pill_ink) = if meter.exhausted {
         let hue = palette.urgent_coral.hue();
         let fill = Color::oklch(STRIP_BAD_L, STRIP_BAD_C, hue);
@@ -2471,6 +3002,14 @@ fn meters_strip(meter: &Meter, row: &Row, now: i64, palette: &MandaraPalette, mo
         ),
     };
     let side = Some((kind_badge(meter.kind, STRIP_SIDE_BADGE_PX, palette), side_eyebrow, side_big, side_sub));
+    let click = m.map(|m| {
+        let click_m = m.clone();
+        (
+            panel_fx::named_id("ocg-quota-strip", meter.kind.id()),
+            strip_hover(fill),
+            Rc::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| open_quota_detail(&click_m, cx)) as Rc<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>,
+        )
+    });
     strip_frame(
         tf("Tightest limit · {kind}", &[("kind", &kind_label(meter.kind))]).to_uppercase(),
         row.used.to_string(),
@@ -2484,7 +3023,7 @@ fn meters_strip(meter: &Meter, row: &Row, now: i64, palette: &MandaraPalette, mo
         pill_fill,
         pill_ink,
         mono,
-        None,
+        click,
     )
 }
 
@@ -2598,7 +3137,7 @@ fn session_pill(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &S
 /// right (coral with its word when the limit refuses). `hero_kind`'s
 /// headroom is omitted here when set: the meters strip's side already
 /// carries it, and a fact has one home.
-fn plan_pill(limit: &Meter, row: &Row, hero_kind: Option<Kind>, mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+fn plan_pill(limit: &Meter, row: &Row, hero_kind: Option<Kind>, mono: &SharedString, palette: &MandaraPalette, m: &Shared) -> AnyElement {
     let tone = tone_of(limit, palette);
     let accent = readable(palette.primary, palette);
     let mut parts: Vec<String> = Vec::new();
@@ -2609,7 +3148,10 @@ fn plan_pill(limit: &Meter, row: &Row, hero_kind: Option<Kind>, mono: &SharedStr
         parts.push(headroom.to_string());
     }
     let sub = parts.join(" · ");
+    let hover = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
+    let click_m = m.clone();
     div()
+        .id(panel_fx::named_id("ocg-plan", limit.kind.id()))
         .h(px(PLAN_PILL_H))
         .flex_none()
         .px(px(tokens::SM))
@@ -2618,6 +3160,9 @@ fn plan_pill(limit: &Meter, row: &Row, hero_kind: Option<Kind>, mono: &SharedStr
         .row()
         .items_center()
         .gap(px(tokens::MD))
+        .cursor_pointer()
+        .hover(move |st| st.bg(hover.hsla()))
+        .on_click(move |_, _, cx| open_quota_detail(&click_m, cx))
         .child(kind_badge(limit.kind, PLAN_BADGE_PX, palette))
         .child(
             div()
@@ -2837,13 +3382,6 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &Sh
     if let Some(ctx) = &s.ctx {
         let total: i64 = ctx.buckets.iter().map(|b| b.1).sum();
         if total > 0 {
-            const SEG_COLORS: [fn(&MandaraPalette) -> Color; 5] = [
-                |p| p.primary,
-                |p| p.tertiary,
-                |p| p.secondary,
-                |p| p.warning_amber,
-                |p| p.on_surface_variant,
-            ];
             let mut inner: Vec<(f32, AnyElement)> = vec![(EYEBROW_H, eyebrow_row(t("Context").to_string(), None, mono, palette).into_any_element())];
             inner.push((
                 DETAIL_SEG_H,
@@ -3050,6 +3588,619 @@ fn detail_view(s: &SessionCard, now_ms: i64, palette: &MandaraPalette, mono: &Sh
     )
 }
 
+struct SegItem<T> {
+    value: T,
+    label: String,
+    icon: Option<&'static str>,
+}
+
+/// A connected M3E pill group: each option is a spring-blended pill on a
+/// tonal track, keyboard-activatable like the other panel controls.
+fn pill_tabs<T: Copy + PartialEq + 'static>(
+    id: &'static str,
+    items: Vec<SegItem<T>>,
+    current: T,
+    palette: &MandaraPalette,
+    on_pick: impl Fn(T, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let on_pick: Rc<dyn Fn(T, &mut Window, &mut App)> = Rc::new(on_pick);
+    let active_fill = palette.primary_container;
+    let active_ink = readable(palette.primary, palette);
+    let idle_ink = palette.on_surface_variant;
+    let hover_bg = palette.on_surface.with_alpha(alpha(PILL_HOVER, palette));
+    let count = items.len().max(1) as f32;
+    let selected = items.iter().position(|item| item.value == current).unwrap_or(0) as f32;
+    let share = 1.0 / count;
+    let indicator = crate::components::motion::spring(
+        div().absolute().top_0().bottom_0().rounded_full().bg(active_fill.hsla()),
+        panel_fx::named_id("ocg-tab-indicator", id),
+        selected,
+        crate::components::motion::Feel::FastSpatial,
+        move |el, position| {
+            let offset = (position / count).clamp(0.0, (1.0 - share).max(0.0));
+            el.left(gpui::relative(offset)).w(gpui::relative(share))
+        },
+    );
+    let segments: Vec<AnyElement> = items
+        .into_iter()
+        .enumerate()
+        .map(|(i, item)| {
+            let active = item.value == current;
+            let value = item.value;
+            let label = item.label;
+            let glyph = item.icon;
+            let click = on_pick.clone();
+            let palette_for_click = palette.clone();
+            let base = div()
+                .id((id, i))
+                .flex_1()
+                .h_full()
+                .px(px(TAB_PAD_X_PX))
+                .rounded_full()
+                .row()
+                .items_center()
+                .justify_center()
+                .gap(px(TAB_ICON_GAP_PX))
+                .text_size(px(TAB_TEXT_PX))
+                .font_weight(FontWeight::MEDIUM);
+            crate::components::motion::spring(base, (id, i), if active { 1.0 } else { 0.0 }, crate::components::motion::Feel::FastSpatial, move |el, progress| {
+                let ink = idle_ink.mix(active_ink, progress.clamp(0.0, 1.0));
+                let el = el
+                    .text_color(ink.hsla())
+                    .cursor_pointer()
+                    .when(!active, |el| el.hover(move |style| style.bg(hover_bg.hsla())))
+                    .when_some(glyph, |el, glyph| el.child(icon(glyph, TAB_ICON_PX, ink)))
+                    .child(label);
+                let click = click.clone();
+                super::panel_fx::controls::action(el, &palette_for_click, Rc::new(move |window, cx| click(value, window, cx)))
+            })
+            .into_any_element()
+        })
+        .collect();
+    div()
+        .h(px(TAB_H))
+        .w_full()
+        .flex_none()
+        .p(px(TAB_INSET_PX))
+        .rounded_full()
+        .bg(palette.surface_container_high.hsla())
+        .child(
+            div()
+                .relative()
+                .w_full()
+                .h(px(TAB_H - TAB_INSET_PX * 2.0))
+                .child(indicator)
+                .child(div().size_full().row().items_center().children(segments)),
+        )
+        .into_any_element()
+}
+
+fn tab_bar(m: &Shared, current: Tab, palette: &MandaraPalette) -> AnyElement {
+    let items = vec![
+        SegItem { value: Tab::Sessions, label: t("Sessions").to_string(), icon: Some("terminal") },
+        SegItem { value: Tab::Quota, label: t("Quota").to_string(), icon: Some("gauge") },
+    ];
+    let pick_m = m.clone();
+    pill_tabs("ocg-tabs", items, current, palette, move |tab, _, cx| {
+        {
+            let mut mb = pick_m.borrow_mut();
+            if mb.tab != tab {
+                let old = mb.tab;
+                mb.tab = tab;
+                mb.tab_dir = if tab.index() > old.index() { 1.0 } else { -1.0 };
+                if !mb.tab_slide.is_animating() && !mb.tab_fade.is_animating() {
+                    mb.tab_slide.snap_to(0.0);
+                    mb.tab_fade.snap_to(0.0);
+                }
+                mb.tab_slide.set_target(1.0);
+                mb.tab_fade.set_target(1.0);
+                mb.tab_clock.idle();
+                mb.open_session = None;
+                mb.open_quota = false;
+            }
+        }
+        let views = pick_m.borrow().views.clone();
+        views.notify(cx);
+    })
+}
+
+fn range_bar(m: &Shared, current: UsageRange, palette: &MandaraPalette) -> AnyElement {
+    let items = UsageRange::ALL.into_iter().map(|range| SegItem { value: range, label: range.label().to_string(), icon: None }).collect();
+    let pick_m = m.clone();
+    pill_tabs("ocg-range", items, current, palette, move |range, _, cx| {
+        {
+            let mut mb = pick_m.borrow_mut();
+            if mb.usage_range != range {
+                mb.usage_range = range;
+                mb.usage = None;
+                mb.usage_at = None;
+                mb.usage_error = None;
+            }
+        }
+        let views = pick_m.borrow().views.clone();
+        views.notify(cx);
+    })
+}
+
+/// One session poster overview's blocks (either the live sessions or the
+/// quiet empty state).
+fn sessions_overview_blocks(mb: &Model, now_ms: i64, palette: &MandaraPalette, mono: &SharedString, m: &Shared) -> Vec<(AnyElement, f32)> {
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+    if !mb.sessions.is_empty() {
+        blocks.push(sessions_giant(mb, mono, palette));
+        let spotlight = spotlight_index(&mb.sessions);
+        if let Some(i) = spotlight {
+            blocks.push(session_strip(&mb.sessions[i], now_ms, palette, mono, Some(m), false));
+        }
+        let listed: Vec<usize> = (0..mb.sessions.len()).filter(|i| Some(*i) != spotlight).collect();
+        if !listed.is_empty() {
+            blocks.push((eyebrow_row(t("Sessions").to_string(), None, mono, palette).into_any_element(), EYEBROW_H));
+            let pills: Vec<AnyElement> = listed.iter().map(|&i| session_pill(&mb.sessions[i], now_ms, palette, mono, m)).collect();
+            let total = grouped_h(listed.len(), SESS_PILL_H);
+            let shown = total.min(SESS_LIST_MAX_H);
+            let fill = crate::shell::frame_color(palette);
+            let list = div()
+                .relative()
+                .h(px(shown))
+                .flex_none()
+                .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().child(grouped_rows(pills, palette)))
+                .when(total > SESS_LIST_MAX_H + SIZE_EPSILON_PX, |el| {
+                    el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+                })
+                .into_any_element();
+            blocks.push((list, shown));
+        }
+        blocks.push((
+            footer_row(
+                t("Click a session — or the strip — for its detail").to_string(),
+                mono,
+                palette,
+                vec![refresh_pill("ocg-foot-refresh", t("Refresh").to_string(), m, palette)],
+            ),
+            FOOTER_BTN_H,
+        ));
+    } else {
+        let card = tonal_card(palette.surface_container_low, palette)
+            .h(px(EMPTY_H))
+            .flex_none()
+            .child(empty_state("terminal", t("No sessions running"), t("Sessions appear here while OpenCode runs locally"), EMPTY_H, palette));
+        blocks.push((card.into_any_element(), EMPTY_H));
+    }
+    blocks
+}
+
+/// The quota poster's blocks: the same giant word, strip and limit rows as
+/// before, now the Quota tab's own page.
+fn quota_overview_blocks(mb: &Model, now: i64, palette: &MandaraPalette, mono: &SharedString, m: &Shared) -> Vec<(AnyElement, f32)> {
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+    if !mb.meters.is_empty() {
+        let hero = hero_index(&mb.meters).unwrap_or(0);
+        let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
+        let (hero_limit, hero_row) = pairs[hero];
+        blocks.push(meters_giant(mb, mono, palette));
+        blocks.push(meters_strip(hero_limit, hero_row, now, palette, mono, Some(m)));
+        blocks.push((eyebrow_row(t("All limits").to_string(), None, mono, palette).into_any_element(), EYEBROW_H));
+        let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, Some(hero_limit.kind), mono, palette, m)).collect();
+        blocks.push((grouped_rows(plan, palette).into_any_element(), grouped_h(mb.meters.len(), PLAN_PILL_H)));
+        blocks.push((
+            footer_row(
+                t("Click a limit for usage details").to_string(),
+                mono,
+                palette,
+                vec![refresh_pill("ocg-foot-refresh", t("Refresh").to_string(), m, palette)],
+            ),
+            FOOTER_BTN_H,
+        ));
+    } else {
+        let (glyph, title, hint) = if mb.needs_key {
+            ("key", t("Add your OpenCode Go key"), t("Studio → Plugins → OpenCode Go"))
+        } else if mb.error.is_some() {
+            ("alert", t("The meters couldn't be read"), t("Press Refresh to try again"))
+        } else {
+            ("gauge", t("Reading your plan…"), t("The meters fill in as soon as opencode.ai answers"))
+        };
+        let card = tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(empty_state(glyph, title, hint, EMPTY_H, palette));
+        blocks.push((card.into_any_element(), EMPTY_H));
+    }
+    blocks
+}
+
+/// A row of usage stat tiles (two per row at the panel width).
+fn usage_tile_row(pairs: &[(String, String)], palette: &MandaraPalette) -> AnyElement {
+    let muted = palette.on_surface_variant;
+    div()
+        .h(px(DETAIL_TILE_H))
+        .flex_none()
+        .row()
+        .gap(px(DETAIL_TILE_GAP))
+        .children(pairs.iter().map(|(label, value)| {
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .rounded(px(crate::style::radius(tokens::LG)))
+                .bg(palette.surface_container_low.hsla())
+                .p(px(tokens::SM))
+                .flex()
+                .flex_col()
+                .justify_center()
+                .child(div().truncate().text_size(px(text::LABEL)).text_color(muted.hsla()).child(label.clone()))
+                .child(div().truncate().font_features(tabular_nums()).text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(value.clone()))
+                .into_any_element()
+        }))
+        .into_any_element()
+}
+
+/// The usage report's token mix: a segmented bar and its wrapped legend.
+fn usage_tokens_block(tokens: &Tokens, palette: &MandaraPalette, mono: &SharedString) -> (AnyElement, f32) {
+    let entries: Vec<(String, i64)> = vec![
+        (t("Input").to_string(), tokens.input),
+        (t("Cache read").to_string(), tokens.cache_read),
+        (t("Output").to_string(), tokens.output),
+        (t("Reasoning").to_string(), tokens.reasoning),
+        (t("Cache write").to_string(), tokens.cache_write),
+    ]
+    .into_iter()
+    .filter(|(_, amount)| *amount > 0)
+    .collect();
+    let total = tokens.processed();
+    let mut inner: Vec<(AnyElement, f32)> = vec![(eyebrow_row(t("Tokens by type").to_string(), None, mono, palette).into_any_element(), EYEBROW_H)];
+    if total > 0 && !entries.is_empty() {
+        inner.push((
+            div()
+                .h(px(DETAIL_SEG_H))
+                .flex_none()
+                .row()
+                .gap(px(SEG_GAP))
+                .overflow_hidden()
+                .children(entries.iter().enumerate().map(|(i, (_, amount))| {
+                    div()
+                        .w(gpui::relative((*amount as f32 / total as f32).clamp(0.0, 1.0)))
+                        .min_w(px(SEG_GAP))
+                        .h_full()
+                        .rounded_full()
+                        .bg(readable(SEG_COLORS[i % SEG_COLORS.len()](palette), palette).hsla())
+                        .into_any_element()
+                }))
+                .into_any_element(),
+            DETAIL_SEG_H,
+        ));
+        let indexed: Vec<(usize, &(String, i64))> = entries.iter().enumerate().collect();
+        let legend_rows: Vec<AnyElement> = indexed
+            .chunks(4)
+            .map(|chunk| {
+                div()
+                    .h(px(DETAIL_LEGEND_H))
+                    .flex_none()
+                    .row()
+                    .items_center()
+                    .gap(px(CARD_GAP))
+                    .children(chunk.iter().map(|(i, (name, amount))| {
+                        let pct = ((*amount as f32 / total as f32) * 100.0).round() as i64;
+                        div()
+                            .flex_none()
+                            .row()
+                            .items_center()
+                            .gap(px(tokens::XS))
+                            .child(div().size(px(LEGEND_DOT)).flex_none().rounded_full().bg(readable(SEG_COLORS[i % SEG_COLORS.len()](palette), palette).hsla()))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .whitespace_nowrap()
+                                    .font_features(tabular_nums())
+                                    .text_size(px(text::LABEL))
+                                    .text_color(palette.on_surface_variant.hsla())
+                                    .child(tf("{name} {pct}%", &[("name", name), ("pct", &pct)])),
+                            )
+                            .into_any_element()
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        let legend_h = legend_rows.len() as f32 * DETAIL_LEGEND_H + legend_rows.len().saturating_sub(1) as f32 * CARD_GAP;
+        inner.push((div().flex_none().flex().flex_col().gap(px(CARD_GAP)).children(legend_rows).into_any_element(), legend_h));
+    } else {
+        inner.push((div().text_size(px(text::LABEL)).text_color(palette.on_surface_variant.hsla()).child(t("No usage in this range").to_string()).into_any_element(), DETAIL_LEGEND_H));
+    }
+    let h: f32 = inner.iter().map(|(_, h)| *h).sum::<f32>() + CARD_GAP * inner.len().saturating_sub(1) as f32;
+    let el = div().flex().flex_col().gap(px(CARD_GAP)).children(inner.into_iter().map(|(el, _)| el)).into_any_element();
+    (el, h)
+}
+
+fn usage_model_row(model: &UsageModel, prices: &PriceMap, palette: &MandaraPalette) -> AnyElement {
+    let tokens = model.tokens.processed();
+    let (value, free) = usage_model_value(model, prices);
+    let value_text = if free {
+        t("Free").to_string()
+    } else if let Some(value) = value {
+        fmt_money(value)
+    } else {
+        t("Unpriced").to_string()
+    };
+    let sub = tf("{steps} steps · {percent}% cache hit", &[("steps", &model.steps), ("percent", &format!("{:.1}", model.tokens.cache_hit()))]);
+    div()
+        .h(px(USAGE_MODEL_ROW_H))
+        .flex_none()
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded(px(GROUP_ROW_RADIUS_PX))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(badge_in_fit(USAGE_BADGE_FIT, kind_pastel(Kind::Rolling, palette), "cpu", USAGE_MODEL_BADGE_PX))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP_PX))
+                .child(div().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(usage_model_label(model)))
+                .child(div().min_w(px(0.0)).truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub)),
+        )
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP_PX))
+                .child(div().font_features(tabular_nums()).text_size(px(text::TITLE)).font_weight(FontWeight::BOLD).text_color(palette.on_surface.hsla()).child(ltr_isolate(&fmt_compact(tokens))))
+                .child(div().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(value_text)),
+        )
+        .into_any_element()
+}
+
+fn usage_tool_row(tool: &UsageTool, palette: &MandaraPalette, mono: &SharedString) -> AnyElement {
+    let rate = if tool.calls > 0 { tool.succeeded as f32 / tool.calls as f32 * 100.0 } else { 0.0 };
+    let ok_color = if rate >= 99.0 {
+        readable(palette.success_emerald, palette)
+    } else if rate >= 90.0 {
+        readable(palette.warning_amber, palette)
+    } else {
+        readable(palette.urgent_coral, palette)
+    };
+    div()
+        .h(px(USAGE_TOOL_ROW_H))
+        .flex_none()
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded(px(GROUP_ROW_RADIUS_PX))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_size(px(text::TITLE)).font_weight(FontWeight::MEDIUM).text_color(palette.on_surface.hsla()).child(tool.name.clone()))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP_PX))
+                .child(div().font_family(mono.clone()).font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(ltr_isolate(&fmt_grouped(tool.calls))))
+                .child(
+                    div()
+                        .row()
+                        .items_center()
+                        .gap(px(tokens::XS))
+                        .child(icon("check", USAGE_TOOL_ICON_PX, ok_color))
+                        .child(div().font_features(tabular_nums()).text_size(px(text::CAPTION)).text_color(ok_color.hsla()).child(format!("{rate:.1}%"))),
+                ),
+        )
+        .into_any_element()
+}
+
+fn usage_activity_chart(report: &UsageReport, palette: &MandaraPalette) -> AnyElement {
+    let max = report.activity.iter().map(|day| day.steps).max().unwrap_or(0).max(1);
+    let inner_h = USAGE_ACTIVITY_H - USAGE_ACTIVITY_PAD_PX * 2.0;
+    let accent = readable(palette.primary, palette);
+    let bars = report.activity.iter().map(move |day| {
+        let frac = (day.steps as f32 / max as f32).clamp(0.0, 1.0);
+        let h = (frac * inner_h).max(USAGE_ACTIVITY_MIN_PX);
+        div()
+            .flex_1()
+            .min_w(px(USAGE_ACTIVITY_MIN_PX))
+            .h(px(h))
+            .rounded(px(USAGE_ACTIVITY_RADIUS_PX))
+            .bg(accent.with_alpha(0.35 + 0.65 * frac).hsla())
+            .into_any_element()
+    });
+    div()
+        .h(px(USAGE_ACTIVITY_H))
+        .w_full()
+        .flex_none()
+        .p(px(USAGE_ACTIVITY_PAD_PX))
+        .rounded(px(crate::style::radius(USAGE_BAR_RADIUS_PX)))
+        .bg(palette.surface_container_low.hsla())
+        .row()
+        .items_end()
+        .gap(px(USAGE_ACTIVITY_GAP_PX))
+        .children(bars)
+        .into_any_element()
+}
+
+fn quota_limit_detail_row(limit: &Meter, row: &Row, now: i64, mono: &SharedString, palette: &MandaraPalette) -> AnyElement {
+    let tone = tone_of(limit, palette);
+    let accent = readable(palette.primary, palette);
+    let pace = window_pace(limit, now);
+    let mut parts: Vec<String> = Vec::new();
+    if !row.reset.as_ref().is_empty() {
+        parts.push(row.reset.to_string());
+    }
+    if !limit.exhausted && let Some(headroom) = headroom_of(row) {
+        parts.push(headroom.to_string());
+    }
+    if let Some(pace) = &pace {
+        parts.push(pace.pace.label().to_string());
+    }
+    let sub = parts.join(" · ");
+    let runout = pace.and_then(|pace| pace.runs_out_in).map(|secs| tf("Runs out in {span}", &[("span", &panel_fx::duration_short(secs))]));
+    div()
+        .h(px(USAGE_LIMIT_PILL_H))
+        .flex_none()
+        .px(px(tokens::SM))
+        .pr(px(tokens::MD))
+        .rounded(px(GROUP_ROW_RADIUS_PX))
+        .row()
+        .items_center()
+        .gap(px(tokens::MD))
+        .child(kind_badge(limit.kind, PLAN_BADGE_PX, palette))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .gap(px(LINE_GAP_PX))
+                .child(div().truncate().text_size(px(text::TITLE)).font_weight(FontWeight::SEMIBOLD).text_color(palette.on_surface.hsla()).child(row.label.clone()))
+                .when(!sub.is_empty(), |el| {
+                    el.child(div().truncate().font_features(tabular_nums()).text_size(px(text::BODY_S)).text_color(palette.on_surface_variant.hsla()).child(sub))
+                })
+                .when_some(runout, |el, text| el.child(div().truncate().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(tone.hsla()).child(text))),
+        )
+        .child(div().w(px(USAGE_LIMIT_WAVE_W)).flex_none().child(meter_flow(panel_fx::named_id("ocg-usage-limit", limit.kind.id()), limit.fraction(), PLAN_METER_H, accent, tone, palette)))
+        .child(
+            div()
+                .w(px(USAGE_LIMIT_PCT_W))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .items_end()
+                .gap(px(LINE_GAP_PX))
+                .child(div().font_features(tabular_nums()).text_size(px(text::TITLE)).font_weight(FontWeight::BOLD).text_color(tone.hsla()).child(ltr_isolate(&row.used)))
+                .when(limit.exhausted, |el| el.child(div().font_family(mono.clone()).text_size(px(text::CAPTION)).font_weight(FontWeight::BOLD).text_color(tone.hsla()).child(t("At the limit").to_uppercase()))),
+        )
+        .into_any_element()
+}
+
+/// The quota usage report page: local usage rolled up across the selected
+/// range, with the limit pace for the plan and per-model/tool detail,
+/// scrolling inside the panel when it runs taller than the viewport.
+fn quota_detail_view(mb: &Model, now: i64, palette: &MandaraPalette, mono: &SharedString, m: &Shared) -> (AnyElement, f32) {
+    let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
+    let back_m = m.clone();
+    let refresh_m = m.clone();
+    blocks.push((
+        div()
+            .h(px(DETAIL_TOP_H))
+            .flex_none()
+            .row()
+            .items_center()
+            .justify_between()
+            .child(pill_button("ocg-quota-back", Some(dir_icon("chevron-left")), t("Quota"), readable(palette.primary, palette), palette, move |_, cx| close_quota_detail(&back_m, cx)))
+            .child(icon_button("ocg-usage-refresh", "refresh", REFRESH_BTN_PX, palette.on_surface_variant, Some(palette.surface_container_high), move |_, cx| refresh_all(&refresh_m, cx)))
+            .into_any_element(),
+        DETAIL_TOP_H,
+    ));
+    blocks.push((range_bar(m, mb.usage_range, palette), TAB_H));
+
+    let mut body: Vec<(AnyElement, f32)> = Vec::new();
+    match mb.usage.as_ref().filter(|report| report.range == mb.usage_range) {
+        Some(report) => {
+            let total = report.tokens.processed();
+            let hit = report.tokens.cache_hit();
+            let sessions_steps = tf("{sessions} sessions · {steps} steps", &[("sessions", &report.sessions), ("steps", &fmt_grouped(report.steps))]);
+            let hit_line = tf("{percent}% cache hit", &[("percent", &format!("{hit:.1}"))]);
+            body.push(giant_block(
+                t("This computer").to_string(),
+                report.range.label().to_uppercase(),
+                t("Usage").to_string(),
+                fmt_compact(total),
+                false,
+                false,
+                sessions_steps,
+                hit_line,
+                mono,
+                palette,
+            ));
+
+            let (value, savings, priced) = usage_priced_totals(report, &mb.prices);
+            let value_text = if priced { fmt_money(value) } else { "—".to_string() };
+            let savings_text = if priced { fmt_money(savings) } else { "—".to_string() };
+            let tiles: [(String, String); 4] = [
+                (t("Value at list price").to_string(), value_text),
+                (t("Cache savings").to_string(), savings_text),
+                (t("Cache hit rate").to_string(), format!("{hit:.1}%")),
+                (t("Sessions").to_string(), fmt_grouped(report.sessions)),
+            ];
+            let tiles_h = DETAIL_TILE_H * 2.0 + DETAIL_TILE_GAP;
+            body.push((
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(DETAIL_TILE_GAP))
+                    .child(usage_tile_row(&tiles[0..2], palette))
+                    .child(usage_tile_row(&tiles[2..4], palette))
+                    .into_any_element(),
+                tiles_h,
+            ));
+
+            let (mix_el, mix_h) = usage_tokens_block(&report.tokens, palette, mono);
+            body.push((mix_el, mix_h));
+
+            if !mb.meters.is_empty() {
+                body.push((eyebrow_row(t("Plan").to_string(), Some(format!("{:02}", mb.meters.len())), mono, palette).into_any_element(), EYEBROW_H));
+                let rows: Vec<AnyElement> = mb.meters.iter().zip(&mb.rows).map(|(limit, row)| quota_limit_detail_row(limit, row, now, mono, palette)).collect();
+                let card_h = GROUP_PAD_PX * 2.0 + USAGE_LIMIT_PILL_H * mb.meters.len() as f32;
+                body.push((grouped_rows(rows, palette).into_any_element(), card_h));
+            }
+
+            if report.activity.iter().any(|day| day.steps > 0) {
+                body.push((eyebrow_row(t("Activity").to_string(), None, mono, palette).into_any_element(), EYEBROW_H));
+                body.push((usage_activity_chart(report, palette), USAGE_ACTIVITY_H));
+            }
+
+            if !report.models.is_empty() {
+                let shown = report.models.len().min(USAGE_MODEL_MAX);
+                body.push((eyebrow_row(t("Models").to_string(), Some(format!("{shown:02} / {:02}", report.models.len())), mono, palette).into_any_element(), EYEBROW_H));
+                let rows: Vec<AnyElement> = report.models.iter().take(shown).map(|model| usage_model_row(model, &mb.prices, palette)).collect();
+                let card_h = GROUP_PAD_PX * 2.0 + USAGE_MODEL_ROW_H * shown as f32;
+                body.push((grouped_rows(rows, palette).into_any_element(), card_h));
+            }
+
+            if !report.tools.is_empty() {
+                let shown = report.tools.len().min(USAGE_TOOL_MAX);
+                let fig = tf("{calls} calls", &[("calls", &fmt_grouped(report.tool_calls))]);
+                body.push((eyebrow_row(t("Tools").to_string(), Some(fig), mono, palette).into_any_element(), EYEBROW_H));
+                let rows: Vec<AnyElement> = report.tools.iter().take(shown).map(|tool| usage_tool_row(tool, palette, mono)).collect();
+                let card_h = GROUP_PAD_PX * 2.0 + USAGE_TOOL_ROW_H * shown as f32;
+                body.push((grouped_rows(rows, palette).into_any_element(), card_h));
+            }
+        }
+        None => {
+            let (glyph, title, hint) = if let Some(error) = &mb.usage_error {
+                ("alert", error.clone(), t("Press Refresh to try again").to_string())
+            } else {
+                ("gauge", t("Checking…").to_string(), t("Reading your plan…").to_string())
+            };
+            let card = tonal_card(palette.surface_container_low, palette)
+                .h(px(EMPTY_H))
+                .flex_none()
+                .child(empty_state(glyph, title, hint, EMPTY_H, palette));
+            body.push((card.into_any_element(), EMPTY_H));
+        }
+    }
+    let (body_el, body_h) = column(body);
+    let shown_h = body_h.min(QUOTA_DETAIL_MAX_H);
+    let body_el = if body_h > QUOTA_DETAIL_MAX_H + SIZE_EPSILON_PX {
+        let fill = crate::shell::frame_color(palette);
+        div()
+            .relative()
+            .h(px(shown_h))
+            .flex_none()
+            .child(div().id("ocg-usage-scroll").size_full().overflow_y_scroll().child(div().w_full().child(body_el)))
+            .child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
+            .into_any_element()
+    } else {
+        body_el
+    };
+    blocks.push((body_el, shown_h));
+    let height: f32 = blocks.iter().map(|(_, h)| *h).sum::<f32>() + (blocks.len() - 1) as f32 * DETAIL_GAP + DETAIL_SLACK;
+    (
+        div().flex_none().flex().flex_col().gap(px(DETAIL_GAP)).children(blocks.into_iter().map(|(el, _)| el)).into_any_element(),
+        height,
+    )
+}
+
 /// A quiet card above the content: why the last poll failed.
 fn note(message: String, palette: &MandaraPalette) -> AnyElement {
     let tint = readable(palette.urgent_coral, palette);
@@ -3135,6 +4286,9 @@ impl View {
             if local_stale {
                 poll(m, true, cx);
             }
+            if m.borrow().open_quota {
+                ensure_usage(m, cx);
+            }
             let watch = m.borrow().close_watch.clone();
             if !watch.get() {
                 let closed = m.clone();
@@ -3142,8 +4296,36 @@ impl View {
                     let mut mb = closed.borrow_mut();
                     mb.opened = false;
                     mb.open_session = None;
+                    mb.open_quota = false;
+                    mb.usage = None;
+                    mb.usage_at = None;
+                    mb.usage_error = None;
+                    mb.tab_slide.snap_to(1.0);
+                    mb.tab_fade.snap_to(1.0);
+                    mb.tab_clock.idle();
                     mb.nav_at = None;
                 });
+            }
+            let tab_animating = {
+                let mut mb = m.borrow_mut();
+                if reduced {
+                    mb.tab_slide.snap_to(1.0);
+                    mb.tab_fade.snap_to(1.0);
+                    mb.tab_clock.idle();
+                    false
+                } else if mb.tab_slide.is_animating() || mb.tab_fade.is_animating() {
+                    let dt = mb.tab_clock.tick(Instant::now());
+                    let moving = mb.tab_slide.step(dt) | mb.tab_fade.step(dt);
+                    if !moving {
+                        mb.tab_clock.idle();
+                    }
+                    moving
+                } else {
+                    false
+                }
+            };
+            if tab_animating {
+                window.request_animation_frame();
             }
             let (live, animating) = {
                 let mb = m.borrow();
@@ -3185,92 +4367,28 @@ impl View {
             // A session's detail replaces the overview wholesale.
             let (el, h) = detail_view(card, now_ms, palette, &mono, m);
             (el, h, true)
-        } else if !mb.sessions.is_empty() {
-            // Sessions lead: the giant state word, the strip carrying the
-            // session that matters, one pill per other session, then the plan.
-            let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
-            blocks.push(sessions_giant(&mb, &mono, palette));
-            let spotlight = spotlight_index(&mb.sessions);
-            if let Some(i) = spotlight {
-                blocks.push(session_strip(&mb.sessions[i], now_ms, palette, &mono, Some(m), false));
-            }
-            // Every session but the strip's own: its pill would repeat the
-            // strip directly underneath it. With nothing left the section
-            // (eyebrow included) is gone rather than empty.
-            let listed: Vec<usize> = (0..mb.sessions.len()).filter(|i| Some(*i) != spotlight).collect();
-            if !listed.is_empty() {
-                blocks.push((eyebrow_row(t("Sessions").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
-                let pills: Vec<AnyElement> = listed.iter().map(|&i| session_pill(&mb.sessions[i], now_ms, palette, &mono, m)).collect();
-                let total = grouped_h(listed.len(), SESS_PILL_H);
-                let shown = total.min(SESS_LIST_MAX_H);
-                let fill = crate::shell::frame_color(palette);
-                let list = div()
-                    .relative()
-                    .h(px(shown))
-                    .flex_none()
-                    .child(div().id("ocg-sessions").size_full().overflow_y_scroll().flex().flex_col().child(grouped_rows(pills, palette)))
-                    .when(total > SESS_LIST_MAX_H + SIZE_EPSILON_PX, |el| {
-                        el.child(div().absolute().left_0().right_0().bottom_0().h(px(LIST_FADE_PX)).bg(oklab_gradient(ANGLE_DOWN_DEG, fill.with_alpha(0.0), fill)))
-                    })
-                    .into_any_element();
-                blocks.push((list, shown));
-            }
-            if !mb.meters.is_empty() {
-                blocks.push((eyebrow_row(t("Plan").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
-                let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
-                let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, None, &mono, palette)).collect();
-                blocks.push((grouped_rows(plan, palette).into_any_element(), grouped_h(mb.meters.len(), PLAN_PILL_H)));
-            }
-            blocks.push((
-                footer_row(
-                    t("Click a session — or the strip — for its detail").to_string(),
-                    &mono,
-                    palette,
-                    vec![refresh_pill("ocg-foot-refresh", t("Refresh").to_string(), m, palette)],
-                ),
-                FOOTER_BTN_H,
-            ));
-            let (el, h) = column(blocks);
-            (el, h, false)
-        } else if !mb.meters.is_empty() {
-            // No local sessions (the remote route, or a quiet machine):
-            // the tightest limit leads, at poster size.
-            let hero = hero_index(&mb.meters).unwrap_or(0);
-            let pairs: Vec<(&Meter, &Row)> = mb.meters.iter().zip(&mb.rows).collect();
-            let (hero_limit, hero_row) = pairs[hero];
-            let mut blocks: Vec<(AnyElement, f32)> = Vec::new();
-            blocks.push(meters_giant(&mb, &mono, palette));
-            blocks.push(meters_strip(hero_limit, hero_row, now, palette, &mono));
-            blocks.push((eyebrow_row(t("All limits").to_string(), None, &mono, palette).into_any_element(), EYEBROW_H));
-            let plan: Vec<AnyElement> = pairs.iter().map(|(limit, row)| plan_pill(limit, row, Some(hero_limit.kind), &mono, palette)).collect();
-            blocks.push((grouped_rows(plan, palette).into_any_element(), grouped_h(mb.meters.len(), PLAN_PILL_H)));
-            blocks.push((
-                footer_row(
-                    t("No local sessions right now").to_string(),
-                    &mono,
-                    palette,
-                    vec![refresh_pill("ocg-foot-refresh", t("Refresh").to_string(), m, palette)],
-                ),
-                FOOTER_BTN_H,
-            ));
-            let (el, h) = column(blocks);
-            (el, h, false)
-        } else if mb.source_local {
-            let card = tonal_card(palette.surface_container_low, palette)
-                .h(px(EMPTY_H))
-                .flex_none()
-                .child(empty_state("terminal", t("No sessions running"), t("Sessions appear here while OpenCode runs locally"), EMPTY_H, palette));
-            (card.into_any_element(), EMPTY_H, false)
+        } else if mb.open_quota {
+            // The quota usage report replaces the overview wholesale.
+            let (el, h) = quota_detail_view(&mb, now, palette, &mono, m);
+            (el, h, true)
         } else {
-            let (glyph, title, hint) = if mb.needs_key {
-                ("key", t("Add your OpenCode Go key"), t("Studio → Plugins → OpenCode Go"))
-            } else if error.is_some() {
-                ("alert", t("The meters couldn't be read"), t("Press Refresh to try again"))
-            } else {
-                ("gauge", t("Reading your plan…"), t("The meters fill in as soon as opencode.ai answers"))
+            let tabs = tab_bar(m, mb.tab, palette);
+            let blocks = match mb.tab {
+                Tab::Sessions => sessions_overview_blocks(&mb, now_ms, palette, &mono, m),
+                Tab::Quota => quota_overview_blocks(&mb, now, palette, &mono, m),
             };
-            let card = tonal_card(palette.surface_container_low, palette).h(px(EMPTY_H)).flex_none().child(empty_state(glyph, title, hint, EMPTY_H, palette));
-            (card.into_any_element(), EMPTY_H, false)
+            let (tab_el, tab_h) = column(blocks);
+            let tab_dx = (1.0 - mb.tab_slide.value()) * TAB_TRAVEL_PX * mb.tab_dir;
+            let tab_opacity = mb.tab_fade.value().clamp(0.0, 1.0);
+            let content = div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(GAP))
+                .child(tabs)
+                .child(nav_wrap(tab_el, tab_dx, tab_opacity))
+                .into_any_element();
+            (content, TAB_H + GAP + tab_h, false)
         };
                 // A note only fits a panel that has cards to sit above, and never
         // crowds a session's detail.
@@ -3731,5 +4849,103 @@ mod tests {
         assert_eq!(fmt_clock(42), "0:42");
         assert_eq!(fmt_clock(761), "12:41");
         assert_eq!(fmt_clock(3729), "1:02:09");
+    }
+
+    /// The usage report parses the stats route, folds model variants into
+    /// one row, and keeps the sorted tools and activity.
+    #[test]
+    fn usage_report_aggregates_models_tools_and_activity() {
+        let value = json!({ "data": {
+            "sessions": 5, "steps": 321,
+            "tokens": { "input": 100, "output": 20, "reasoning": 10, "cache": { "read": 300, "write": 5 } },
+            "models": [
+                { "model": { "id": "m1", "providerID": "opencode-go", "variant": "default" }, "steps": 10,
+                  "tokens": { "input": 60, "output": 10, "reasoning": 5, "cache": { "read": 200, "write": 5 } } },
+                { "model": { "id": "m1", "providerID": "opencode-go", "variant": "high" }, "steps": 5,
+                  "tokens": { "input": 40, "output": 10, "reasoning": 5, "cache": { "read": 100, "write": 0 } } },
+                { "model": { "id": "m2", "providerID": "opencode" }, "steps": 3,
+                  "tokens": { "input": 900, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 } } }
+            ],
+            "tools": { "totals": { "calls": 7 }, "usage": [
+                { "name": "edit", "calls": 2, "succeeded": 2 },
+                { "name": "shell", "calls": 5, "succeeded": 4 }
+            ] },
+            "activity": [ { "date": "2026-12-02", "steps": 7 }, { "date": "2026-12-01", "steps": 3 } ],
+        } });
+        let report = parse_usage_report(&value, UsageRange::Week).expect("report");
+        assert_eq!((report.sessions, report.steps), (5, 321));
+        assert_eq!(report.tokens.processed(), 435);
+        assert!((report.tokens.cache_hit() - 300.0 / 405.0 * 100.0).abs() < 0.01);
+        assert_eq!(report.models.len(), 2, "two variants of m1 become one model row");
+        assert_eq!(report.models[0].model_id, "m2", "rows sort by processed tokens");
+        let m1 = report.models.iter().find(|m| m.model_id == "m1").expect("m1");
+        assert_eq!((m1.steps, m1.tokens.input, m1.tokens.cache_read), (15, 100, 300));
+        assert_eq!(report.tools[0].name, "shell");
+        assert_eq!(report.tool_calls, 7);
+        assert_eq!(report.activity.iter().map(|day| day.steps).collect::<Vec<_>>(), vec![3, 7]);
+    }
+
+    /// Usage values use the base catalog tier and report whether a price
+    /// existed, keeping free models as $0.00 rather than unpriced.
+    #[test]
+    fn usage_values_pick_the_base_tier() {
+        let report = UsageReport {
+            range: UsageRange::Month,
+            tokens: Tokens::default(),
+            sessions: 1,
+            steps: 1,
+            models: vec![
+                UsageModel {
+                    provider_id: "opencode-go".into(),
+                    model_id: "m1".into(),
+                    steps: 2,
+                    tokens: Tokens { input: 1_000_000, output: 1_000_000, reasoning: 0, cache_read: 1_000_000, cache_write: 0 },
+                },
+                UsageModel { provider_id: "opencode".into(), model_id: "free".into(), steps: 1, tokens: Tokens { input: 1_000_000, ..Tokens::default() } },
+            ],
+            tool_calls: 0,
+            tools: Vec::new(),
+            activity: Vec::new(),
+        };
+        let mut prices = PriceMap::new();
+        prices.insert(("opencode-go".into(), "m1".into()), vec![PriceTier { size: 0, input: 2.0, output: 4.0, cache_read: 0.5, cache_write: 1.0 }]);
+        prices.insert(("opencode".into(), "free".into()), vec![PriceTier { size: 0, input: 0.0, output: 0.0, cache_read: 0.0, cache_write: 0.0 }]);
+        let (value, savings, priced) = usage_priced_totals(&report, &prices);
+        assert!(priced);
+        assert!((value - (2.0 + 4.0 + 0.5)).abs() < 1e-9, "value {value}");
+        assert!((savings - 1.5).abs() < 1e-9, "savings {savings}");
+        assert_eq!(usage_model_value(&report.models[1], &prices), (Some(0.0), true));
+        assert_eq!(usage_model_value(&UsageModel { provider_id: "x".into(), model_id: "y".into(), steps: 0, tokens: Tokens::default() }, &prices), (None, false));
+    }
+
+    /// Pace compares spend with elapsed window time and projects a run-out
+    /// only when the current rate would spend the window before reset.
+    #[test]
+    fn pace_projects_a_run_out_before_the_reset() {
+        let now = 1_800_000_000_i64;
+        let resets = now + 4 * SECS_PER_HOUR;
+        let ahead = Meter { kind: Kind::Rolling, percent: 60.0, exhausted: false, resets_at: Some(resets) };
+        let pace = window_pace(&ahead, now).expect("pace");
+        assert_eq!(pace.pace, Pace::Ahead);
+        assert_eq!(pace.runs_out_in, Some(2_400), "60% spent of the first hour leaves 40% at that rate");
+        let under = Meter { kind: Kind::Rolling, percent: 5.0, exhausted: false, resets_at: Some(resets) };
+        assert_eq!(window_pace(&under, now).expect("pace").pace, Pace::Under);
+        let limited = Meter { kind: Kind::Rolling, percent: 100.0, exhausted: true, resets_at: Some(resets) };
+        assert_eq!(window_pace(&limited, now).expect("pace").pace, Pace::Limited);
+        let idle = Meter { kind: Kind::Rolling, percent: 0.0, exhausted: false, resets_at: Some(resets) };
+        assert_eq!(window_pace(&idle, now).expect("pace").pace, Pace::Idle);
+        assert!(window_pace(&ahead, resets + 1).is_none(), "an expired reset has no pace");
+    }
+
+    /// Weekly windows start seven days before reset; monthly windows one
+    /// calendar month before it.
+    #[test]
+    fn window_starts_match_their_reset_moments() {
+        let resets = 1_800_000_000_i64;
+        assert_eq!(window_start(Kind::Rolling, resets), Some(resets - 5 * SECS_PER_HOUR));
+        assert_eq!(window_start(Kind::Weekly, resets), Some(resets - 7 * SECS_PER_DAY));
+        let month = window_start(Kind::Monthly, resets).expect("month start");
+        assert!(month < resets);
+        assert!(resets - month >= 28 * SECS_PER_DAY && resets - month <= 31 * SECS_PER_DAY);
     }
 }

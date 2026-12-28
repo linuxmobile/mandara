@@ -79,11 +79,13 @@
 23:30
 24-hour
 24-hour clock
+24h
 256×256 rounded-square tile for Studio
 270°
 2K
 2K (1440p)
 30 minutes
+30d
 45 minutes
 4K
 5 GHz (speed)
@@ -92,10 +94,12 @@
 5K
 5h
 6 digits
+7d
 8-Leaf Clover Air Quality
 8-Leaf Clover UV Index
 8K
 8–63 characters; default: the saved or a generated one
+90d
 90°
 :colorscheme mandara
 ; if that bind uses wpctl with -l 1.0, volume keys stay at 100% — change it to `mandara msg audio volume up`/`down`, or remove it so Mandara can add its own
@@ -357,6 +361,7 @@ Active
 Active now
 Active profile
 Active window
+Activity
 Adapter
 Adapter state and devices
 Adaptive
@@ -494,6 +499,7 @@ Afternoon
 Agenda events
 Agenda length
 Agent worker activity and installed model files
+Ahead of pace
 Air Quality Bars
 Air quality
 Airy
@@ -953,6 +959,7 @@ Beam: a quick sideways sweep
 Before the end group
 Behaviour
 Behind Fit and Center (hex)
+Behind pace
 Bell and badge
 Below the hardware floor, dimming is software-based
 Below this, notifications go straight to the history
@@ -1142,8 +1149,11 @@ CPU, memory, network, temperature and battery as compact numbers
 CSS
 Cache
 Cache age
+Cache hit rate
 Cache limit
 Cache read
+Cache savings
+Cache write
 Caches
 Caches & plugins
 Café murmur
@@ -1454,6 +1464,7 @@ Click a VPN row to toggle it
 Click a code to copy it
 Click a code to copy it · the clipboard clears after {n} s
 Click a device to connect
+Click a limit for usage details
 Click a network to connect
 Click a paired device to connect it
 Click a plugin to place it, or drag it onto the bar. Drop one here to take it off the bar.
@@ -1823,6 +1834,7 @@ Couldn't read the clipboard: {error}
 Couldn't read the clock: {error}
 Couldn't read the crash log
 Couldn't read the keyring
+Couldn't read the usage report
 Couldn't read this run's jobs
 Couldn't read which codecs your graphics card encodes, so all of them are offered
 Couldn't remove Mandara's fontconfig drop-in at {path} ({reason}).
@@ -4821,7 +4833,6 @@ No leftovers found.
 No link
 No load data
 No local network: connect to Wi-Fi or Ethernet first
-No local sessions right now
 No log output yet
 No login manager is enabled
 No longer trusted
@@ -4952,6 +4963,7 @@ No tray menu is open
 No unit matches “{query}”
 No units here
 No unread articles here.
+No usage in this range
 No visible volumes
 No volume matching "{query}"
 No wallpaper yet
@@ -5175,6 +5187,7 @@ On for {time} · started by screen sharing
 On mains power
 On mains power · {profile}
 On mains power — the mains timeouts apply
+On pace
 On the desktop (later ones on top)
 On the tile
 On this system
@@ -6451,6 +6464,7 @@ Running · unlocked
 Runs after a warning when the charge reaches the action level; plugging in cancels
 Runs gsettings and gtk-update-icon-cache when they are installed
 Runs once after loading. Return an error to refuse to load.
+Runs out in {span}
 Runs sandboxed: no files, network or devices, with a time limit on every call
 Runs the commands you add when their events happen, each with a time limit
 Runs updates and the resource monitor; empty detects one
@@ -8320,6 +8334,7 @@ Toggle the focused window onto a tag (`toggletag`)
 Toggles
 Toggles Wi-Fi, Bluetooth, power profiles and do-not-disturb
 Toggles for the sidebar
+Tokens by type
 Tokens in
 Tokyo Night
 Tomorrow
@@ -8634,6 +8649,7 @@ Unpin an entry
 Unpinned entries are forgotten when Mandara starts
 Unpinned entries are forgotten when the session locks
 Unpinned entries older than this are dropped (0 = never)
+Unpriced
 Unread
 Unread count
 Unread notification count on the app's icon
@@ -8687,6 +8703,7 @@ Uptime
 Uptime monitor
 Urgency
 Usage
+Usage details need OpenCode running locally
 Usage fades after
 Usage limits
 Usage tracking is off
@@ -8775,6 +8792,7 @@ Valid. Turn it on in Installed to load it.
 Validate
 Valley mist
 Value
+Value at list price
 Values are saved in [plugins.settings.<id>] in config.toml
 Variations
 Verify / resume
@@ -9903,6 +9921,7 @@ zero
 {app} · recording now
 {app}: daily limit reached
 {bytes} / 8192 bytes
+{calls} calls
 {call} ms per call, {init} ms for init
 {chance} · peak {time}
 {changed} of {count} changed
@@ -10207,6 +10226,7 @@ zero
 {pct}% · {state} · {profile}
 {percent} ctx
 {percent}% a day
+{percent}% cache hit
 {percent}% left
 {percent}% left — plug in now
 {percent}% left — plug in soon
@@ -10243,6 +10263,7 @@ zero
 {running} of {count} running
 {running} running · {finished} finished
 {seconds}s timer
+{sessions} sessions · {steps} steps
 {settings} fell back to their defaults. Your original file is kept as {file}.
 {setting} must be a number
 {size} in {secs} s · first byte {ms} ms
@@ -10256,6 +10277,7 @@ zero
 {speed} m/s
 {speed} mph
 {split} · {memory}
+{steps} steps · {percent}% cache hit
 {stopped} stopped
 {style} controls
 {style} has no parameter {key}; see `wallgen styles`

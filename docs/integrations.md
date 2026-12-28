@@ -252,12 +252,22 @@ logged.
 The answer is three percentages: a rolling five-hour window, the week, and
 the billing month, each with the moment it resets. The bar chip reports the
 limit picked under **Shown in the bar** (5-hour, week, month, or the icon
-alone) and turns amber past three quarters and coral at the limit; the panel
-shows all three meters with reset countdowns and the headroom each leaves per
-day. The panel is a poster: the overall state as one giant word, the session
-that matters on a primary strip with its ticking clock and wavy context meter,
-and one pill row per other session and per limit. Clicking a session opens its
-detail page with the same strip as its live state. A key whose workspace has no Go plan is reported as that, not as a
+alone) and turns amber past three quarters and coral at the limit.
+
+The panel has **Sessions** and **Quota** tabs. **Sessions** keeps the poster:
+the overall state as one giant word, the session that matters on a primary
+strip with its ticking clock and wavy context meter, and one pill row per
+other session; clicking a session opens its detail with the same strip,
+context buckets, tokens and estimated cost. **Quota** keeps the plan poster:
+the tightest limit over all three meters with reset countdowns and daily
+headroom. Clicking a limit opens a scrollable usage report with the local
+session stats for 24 hours, 7, 30 or 90 days — list-price value, cache
+savings and hit rate, tokens by type, daily activity, top models and tools —
+and each window's pace and projected run-out.
+
+Sessions appear whenever OpenCode is running locally, including a private
+`opencode serve` started by another app, not only the registered shared
+service. A key whose workspace has no Go plan is reported as that, not as a
 failure, and a rejected or expired key says so.
 
 Updates cost one request per cycle however many bar items and monitors show

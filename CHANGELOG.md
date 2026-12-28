@@ -64,16 +64,17 @@ Redesign every panel in the poster language — the launcher search as a giant w
   and cached once the run finishes. ‹ pills go back, closing the panel
   returns to the overview, and the last check is kept on disk, so the
   panel opens instantly on last-known data instead of reloading.
-- **OpenCode Go is a poster.** The panel now opens in the poster
-  language: the overall state as one giant word (`Needs you → 1`,
-  `Running → 2 live`, or your tightest limit's spend when no session is
-  running), a primary strip carrying the session that matters — its
-  ticking elapsed clock and the wavy context meter, still travelling,
-  inside the strip — and one separated pill per other session and per plan
-  limit, each with its reset countdown. A session's detail keeps the
-  same strip as its live state, with the context buckets, token tiles
-  and cost below it. Settings, commands, the bar chip and polling are
-  unchanged.
+- **OpenCode Go keeps Sessions and Quota in separate tabs.** Tabs switch
+  with a Material 3 Expressive spring slide and fade, while the selected
+  pill glides between them. Sessions keeps the poster overview — the giant
+  state word, the spotlight session's ticking clock and wavy context
+  meter, and one pill per other session — and opens a session's detail as
+  before. Quota keeps the plan poster with the three limits, and clicking
+  a limit opens a scrollable usage report for 24 hours, 7, 30 or 90 days
+  with list-price value, cache savings and hit rate, tokens by type, daily
+  activity, top models and tools, plus each window's pace and projected
+  run-out. Live sessions also show again when OpenCode is served by a
+  private local process started by another app, not only the shared service.
 - **Network speed is a poster.** The panel opens at poster width with
   your current link as one giant word (`wlan0 → Wi-Fi`), the live
   download and upload rates on a primary strip with the peaks at its
