@@ -11,7 +11,9 @@
 //! limit opens a scrollable usage report with the local session stats
 //! (tokens, list-price value, cache savings and hit rate, token mix, daily
 //! activity, top models and tools) and each window's pace and projected
-//! run-out.
+//! run-out. Each range keeps its report across page and panel closes and
+//! in a small disk cache, so reopening draws the cached report at once
+//! while a stale one refreshes quietly.
 //!
 //! Data comes from the local OpenCode service over direct loopback HTTP
 //! (discovered from its registration file or a live private `opencode serve`
@@ -56,6 +58,7 @@ use mandara_services::credentials::{Access, Key, Keyring, Provider, Store as _};
 use mandara_services::opencode_go::{self as svc, Fetch, Kind, Window as Meter};
 use mandara_services::opencode_local as svc_local;
 use mandara_theme::{Color, MandaraPalette};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::bar_chip;
@@ -297,9 +300,10 @@ const USAGE_ACTIVITY_RADIUS_PX: f32 = 3.0;
 const USAGE_BAR_RADIUS_PX: f32 = 8.0;
 const USAGE_TOOL_ICON_PX: f32 = 12.0;
 const USAGE_BADGE_FIT: BadgeFit = (gpui_m3::ShapeName::Cookie4, 0.52, 0.0);
-/// Usage refresh interval while the report page is open; the local service
-/// is cheap, and numbers older than a minute should not look live.
-const USAGE_FRESH: Duration = Duration::from_secs(60);
+/// How long a usage report is fresh. The local stats query is expensive, so
+/// cached ranges stay instant and refresh quietly in the background after
+/// five minutes or when Refresh is pressed.
+const USAGE_FRESH: Duration = Duration::from_secs(5 * 60);
 /// Pace thresholds from the reference Go usage model: a window that is
 /// more than ten percentage points ahead or behind its elapsed time reads
 /// as ahead/under, and a run-out is projected only once enough of the
@@ -447,7 +451,7 @@ struct Row {
 
 /// Cumulative token counts for one session, as the local service reports
 /// them. Reasoning tokens are billed at the output rate.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 struct Tokens {
     input: i64,
     output: i64,
@@ -494,7 +498,7 @@ impl Tab {
 }
 
 /// The ranges the usage report can cover.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum UsageRange {
     Day,
     Week,
@@ -502,8 +506,28 @@ enum UsageRange {
     Quarter,
 }
 
+const USAGE_RANGE_COUNT: usize = 4;
+
 impl UsageRange {
-    const ALL: [Self; 4] = [Self::Day, Self::Week, Self::Month, Self::Quarter];
+    const ALL: [Self; USAGE_RANGE_COUNT] = [Self::Day, Self::Week, Self::Month, Self::Quarter];
+
+    fn index(self) -> usize {
+        match self {
+            Self::Day => 0,
+            Self::Week => 1,
+            Self::Month => 2,
+            Self::Quarter => 3,
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+            Self::Quarter => "quarter",
+        }
+    }
 
     fn label(self) -> &'static str {
         match self {
@@ -525,7 +549,7 @@ impl UsageRange {
 }
 
 /// One model row in the local usage report, aggregated across variants.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct UsageModel {
     provider_id: String,
     model_id: String,
@@ -534,7 +558,7 @@ struct UsageModel {
 }
 
 /// One tool row in the local usage report.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct UsageTool {
     name: String,
     calls: i64,
@@ -542,14 +566,14 @@ struct UsageTool {
 }
 
 /// One day of local OpenCode activity.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct UsageDay {
     steps: i64,
 }
 
 /// The local usage report for one range, as `/api/experimental/session/stats`
 /// answered.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 struct UsageReport {
     range: UsageRange,
     tokens: Tokens,
@@ -559,6 +583,41 @@ struct UsageReport {
     tool_calls: i64,
     tools: Vec<UsageTool>,
     activity: Vec<UsageDay>,
+}
+
+/// One range's cached usage report and fetch state. The report stays on
+/// screen while a stale fetch runs in the background, and survives closing
+/// the panel.
+#[derive(Default)]
+struct UsageSlot {
+    report: Option<UsageReport>,
+    at: Option<Instant>,
+    loading: bool,
+    error: Option<String>,
+}
+
+impl UsageSlot {
+    fn finish_ok(&mut self, report: UsageReport, now: Instant) {
+        self.loading = false;
+        self.report = Some(report);
+        self.at = Some(now);
+        self.error = None;
+    }
+
+    fn finish_err(&mut self, error: String, now: Instant) {
+        self.loading = false;
+        self.error = Some(error);
+        self.at = Some(now);
+    }
+}
+
+const USAGE_CACHE_VERSION: u32 = 1;
+
+#[derive(Serialize, Deserialize)]
+struct UsageCacheFile {
+    v: u32,
+    saved_at: i64,
+    report: UsageReport,
 }
 
 /// One worker pass for the usage report, with fresh catalog prices when the
@@ -724,10 +783,9 @@ struct Model {
     /// The quota usage report page replaces the overview, while open.
     open_quota: bool,
     usage_range: UsageRange,
-    usage: Option<UsageReport>,
-    usage_at: Option<Instant>,
-    usage_loading: bool,
-    usage_error: Option<String>,
+    /// Per-range reports, kept across panel close and range switches; also
+    /// restored from the small disk cache at startup.
+    usage: [UsageSlot; USAGE_RANGE_COUNT],
     /// A session action (interrupt / permission reply) is in flight.
     action_busy: bool,
     /// When the overview/detail swap last happened, for its transition.
@@ -779,10 +837,7 @@ impl Model {
             open_session: None,
             open_quota: false,
             usage_range: UsageRange::Month,
-            usage: None,
-            usage_at: None,
-            usage_loading: false,
-            usage_error: None,
+            usage: std::array::from_fn(|_| UsageSlot::default()),
             action_busy: false,
             nav_at: None,
             nav_to_detail: false,
@@ -814,6 +869,16 @@ impl Model {
             model.source_local = local;
             let age = (svc::now_unix() - checked_at).max(0);
             model.checked_at = Instant::now().checked_sub(Duration::from_secs(age as u64));
+        }
+        for range in UsageRange::ALL {
+            if let Some((report, age)) = load_usage_cache(range) {
+                model.usage[range.index()] = UsageSlot {
+                    report: Some(report),
+                    at: Instant::now().checked_sub(Duration::from_secs(age)),
+                    loading: false,
+                    error: None,
+                };
+            }
         }
         model
     }
@@ -1118,6 +1183,36 @@ fn write_cache(snapshot: &Snapshot) {
 /// The cache file as JSON, when it parses.
 fn load_cache_value() -> Option<serde_json::Value> {
     serde_json::from_str(&std::fs::read_to_string(cache_path()).ok()?).ok()
+}
+
+fn usage_cache_path(range: UsageRange) -> std::path::PathBuf {
+    mandara_config::paths::cache_dir().join(format!("opencode-go-usage-{}.json", range.id()))
+}
+
+fn load_usage_cache(range: UsageRange) -> Option<(UsageReport, u64)> {
+    let text = std::fs::read_to_string(usage_cache_path(range)).ok()?;
+    let file: UsageCacheFile = serde_json::from_str(&text).ok()?;
+    (file.v == USAGE_CACHE_VERSION && file.report.range == range).then(|| {
+        let age = (svc::now_unix() - file.saved_at).max(0) as u64;
+        (file.report, age)
+    })
+}
+
+/// Writes one range's usage report on its own thread, atomically by rename.
+fn write_usage_cache(range: UsageRange, report: &UsageReport, at: Instant) {
+    let elapsed = i64::try_from(at.elapsed().as_secs()).unwrap_or(i64::MAX);
+    let saved_at = svc::now_unix().saturating_sub(elapsed);
+    let Some(text) = serde_json::to_string(&UsageCacheFile { v: USAGE_CACHE_VERSION, saved_at, report: report.clone() }).ok() else { return };
+    let _ = std::thread::Builder::new().name("mandara-opencode-usage-cache".into()).spawn(move || {
+        let path = usage_cache_path(range);
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, text).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    });
 }
 
 /// The cached snapshot, restored at startup: meters, sessions, whether
@@ -1869,23 +1964,24 @@ fn open_quota_detail(m: &Shared, cx: &mut App) {
 
 /// Returns from the quota usage report to the overview.
 fn close_quota_detail(m: &Shared, cx: &mut App) {
-    let mut mb = m.borrow_mut();
-    mb.open_quota = false;
-    if mb.usage.is_none() {
-        mb.usage_at = None;
+    {
+        let mut mb = m.borrow_mut();
+        mb.open_quota = false;
+        mb.nav_at = Some(Instant::now());
+        mb.nav_to_detail = false;
     }
-    mb.nav_at = Some(Instant::now());
-    mb.nav_to_detail = false;
-    drop(mb);
     m.borrow().views.notify(cx);
 }
 
-/// Re-polls the meters and refreshes the open usage report.
+/// Re-polls the meters and refreshes the open usage range without blanking
+/// the cached report.
 fn refresh_all(m: &Shared, cx: &mut App) {
     {
         let mut mb = m.borrow_mut();
-        mb.usage_at = None;
-        mb.usage_error = None;
+        let range = mb.usage_range;
+        let slot = &mut mb.usage[range.index()];
+        slot.at = None;
+        slot.error = None;
     }
     poll(m, true, cx);
     ensure_usage(m, cx);
@@ -1893,26 +1989,20 @@ fn refresh_all(m: &Shared, cx: &mut App) {
     views.notify(cx);
 }
 
-/// Fetches the usage report when the quota detail page needs a current one.
-///
-/// One worker thread carries the request so the UI never waits on the local
-/// service; the result is folded in only while the same page and range are
-/// still open, and a range change discards the stale answer.
+/// Fetches a range's usage report when it is missing or stale. Cached data
+/// stays visible while the request runs, and answers fold into their range
+/// even after the page or panel closes.
 fn ensure_usage(m: &Shared, cx: &mut App) {
     let (range, fetch_prices) = {
         let mut mb = m.borrow_mut();
-        if !mb.open_quota || mb.usage_loading {
-            return;
-        }
-        let wrong_range = mb.usage.as_ref().is_some_and(|report| report.range != mb.usage_range);
-        let stale = wrong_range || mb.usage_at.is_none_or(|at| at.elapsed() >= USAGE_FRESH);
-        if !stale {
-            return;
-        }
         let range = mb.usage_range;
-        mb.usage_loading = true;
-        mb.usage_error = None;
-        let fetch_prices = mb.prices_stale() || mb.prices.is_empty();
+        let fetch_prices = !mb.polling && (mb.prices_stale() || mb.prices.is_empty());
+        let slot = &mut mb.usage[range.index()];
+        if slot.loading || slot.at.is_some_and(|at| at.elapsed() < USAGE_FRESH) {
+            return;
+        }
+        slot.loading = true;
+        slot.error = None;
         (range, fetch_prices)
     };
     let m = m.clone();
@@ -1922,29 +2012,38 @@ fn ensure_usage(m: &Shared, cx: &mut App) {
             let _ = tx.send_blocking(fetch_usage(range, fetch_prices));
         });
         let Ok(result) = rx.recv().await else {
-            m.borrow_mut().usage_loading = false;
+            m.borrow_mut().usage[range.index()].loading = false;
             return;
         };
         cx.update(|cx| {
-            {
+            let saved = {
                 let mut mb = m.borrow_mut();
-                mb.usage_loading = false;
-                if mb.open_quota && mb.usage_range == range {
-                    match result {
-                        Ok(fetch) => {
-                            if let Some(prices) = fetch.prices {
-                                mb.prices = prices;
-                                mb.prices_at = Some(Instant::now());
-                            }
-                            mb.usage = Some(fetch.report);
-                            mb.usage_at = Some(Instant::now());
-                            mb.usage_error = None;
+                mb.usage[range.index()].loading = false;
+                match result {
+                    Ok(fetch) => {
+                        if let Some(prices) = fetch.prices {
+                            mb.prices = prices;
+                            mb.prices_at = Some(Instant::now());
                         }
-                        Err(error) => {
-                            mb.usage_error = Some(error);
-                            mb.usage_at = Some(Instant::now());
-                        }
+                        let now = Instant::now();
+                        mb.usage[range.index()].finish_ok(fetch.report, now);
+                        true
                     }
+                    Err(error) => {
+                        let now = Instant::now();
+                        mb.usage[range.index()].finish_err(error, now);
+                        false
+                    }
+                }
+            };
+            if saved {
+                let snapshot = {
+                    let mb = m.borrow();
+                    let slot = &mb.usage[range.index()];
+                    slot.report.clone().zip(slot.at)
+                };
+                if let Some((report, at)) = snapshot {
+                    write_usage_cache(range, &report, at);
                 }
             }
             let views = m.borrow().views.clone();
@@ -3710,12 +3809,7 @@ fn range_bar(m: &Shared, current: UsageRange, palette: &MandaraPalette) -> AnyEl
     pill_tabs("ocg-range", items, current, palette, move |range, _, cx| {
         {
             let mut mb = pick_m.borrow_mut();
-            if mb.usage_range != range {
-                mb.usage_range = range;
-                mb.usage = None;
-                mb.usage_at = None;
-                mb.usage_error = None;
-            }
+            mb.usage_range = range;
         }
         let views = pick_m.borrow().views.clone();
         views.notify(cx);
@@ -4093,8 +4187,9 @@ fn quota_detail_view(mb: &Model, now: i64, palette: &MandaraPalette, mono: &Shar
     ));
     blocks.push((range_bar(m, mb.usage_range, palette), TAB_H));
 
+    let slot = &mb.usage[mb.usage_range.index()];
     let mut body: Vec<(AnyElement, f32)> = Vec::new();
-    match mb.usage.as_ref().filter(|report| report.range == mb.usage_range) {
+    match slot.report.as_ref() {
         Some(report) => {
             let total = report.tokens.processed();
             let hit = report.tokens.cache_hit();
@@ -4167,7 +4262,7 @@ fn quota_detail_view(mb: &Model, now: i64, palette: &MandaraPalette, mono: &Shar
             }
         }
         None => {
-            let (glyph, title, hint) = if let Some(error) = &mb.usage_error {
+            let (glyph, title, hint) = if let Some(error) = &slot.error {
                 ("alert", error.clone(), t("Press Refresh to try again").to_string())
             } else {
                 ("gauge", t("Checking…").to_string(), t("Reading your plan…").to_string())
@@ -4286,7 +4381,9 @@ impl View {
             if local_stale {
                 poll(m, true, cx);
             }
-            if m.borrow().open_quota {
+            // Warm the current range while the Quota surface is showing so
+            // the first click on a limit usually lands on a ready report.
+            if m.borrow().open_quota || m.borrow().tab == Tab::Quota {
                 ensure_usage(m, cx);
             }
             let watch = m.borrow().close_watch.clone();
@@ -4297,9 +4394,6 @@ impl View {
                     mb.opened = false;
                     mb.open_session = None;
                     mb.open_quota = false;
-                    mb.usage = None;
-                    mb.usage_at = None;
-                    mb.usage_error = None;
                     mb.tab_slide.snap_to(1.0);
                     mb.tab_fade.snap_to(1.0);
                     mb.tab_clock.idle();
@@ -4883,6 +4977,55 @@ mod tests {
         assert_eq!(report.tools[0].name, "shell");
         assert_eq!(report.tool_calls, 7);
         assert_eq!(report.activity.iter().map(|day| day.steps).collect::<Vec<_>>(), vec![3, 7]);
+    }
+
+    #[test]
+    fn usage_reports_round_trip_through_the_cache_file() {
+        let value = json!({ "data": {
+            "sessions": 1, "steps": 4,
+            "tokens": { "input": 10, "output": 5, "reasoning": 2, "cache": { "read": 40, "write": 3 } },
+            "models": [{ "model": { "id": "m1", "providerID": "opencode-go" }, "steps": 4,
+                "tokens": { "input": 10, "output": 5, "reasoning": 2, "cache": { "read": 40, "write": 3 } } }],
+            "tools": { "totals": { "calls": 2 }, "usage": [{ "name": "shell", "calls": 2, "succeeded": 1 }] },
+            "activity": [{ "date": "2026-12-01", "steps": 4 }],
+        } });
+        let report = parse_usage_report(&value, UsageRange::Week).expect("report");
+        let text = serde_json::to_string(&UsageCacheFile { v: USAGE_CACHE_VERSION, saved_at: 1_800_000_000, report }).expect("serialize");
+        let back: UsageCacheFile = serde_json::from_str(&text).expect("parse");
+        assert_eq!(back.v, USAGE_CACHE_VERSION);
+        assert_eq!(back.saved_at, 1_800_000_000);
+        assert_eq!(back.report.range, UsageRange::Week);
+        assert_eq!((back.report.sessions, back.report.tools[0].calls), (1, 2));
+        assert_eq!(back.report.activity[0].steps, 4);
+        for (i, range) in UsageRange::ALL.into_iter().enumerate() {
+            assert_eq!(range.index(), i);
+        }
+        let ids: std::collections::HashSet<&str> = UsageRange::ALL.iter().map(|range| range.id()).collect();
+        assert_eq!(ids.len(), USAGE_RANGE_COUNT, "each range has its own cache file");
+    }
+
+    #[test]
+    fn a_failed_usage_refresh_keeps_the_cached_report() {
+        let mut slots: [UsageSlot; USAGE_RANGE_COUNT] = std::array::from_fn(|_| UsageSlot::default());
+        let now = Instant::now();
+        let report = UsageReport {
+            range: UsageRange::Week,
+            tokens: Tokens::default(),
+            sessions: 2,
+            steps: 3,
+            models: Vec::new(),
+            tool_calls: 0,
+            tools: Vec::new(),
+            activity: Vec::new(),
+        };
+        let slot = &mut slots[UsageRange::Week.index()];
+        slot.finish_ok(report, now);
+        slot.loading = true;
+        slot.finish_err("offline".into(), now);
+        assert!(slot.report.is_some(), "a failed background refresh keeps the report on screen");
+        assert_eq!(slot.error.as_deref(), Some("offline"));
+        assert!(!slot.loading);
+        assert!(slots[UsageRange::Day.index()].report.is_none(), "each range has its own slot");
     }
 
     /// Usage values use the base catalog tier and report whether a price

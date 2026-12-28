@@ -83,8 +83,11 @@ Redesign every panel in the poster language — the launcher search as a giant w
   a limit opens a scrollable usage report for 24 hours, 7, 30 or 90 days
   with list-price value, cache savings and hit rate, tokens by type, daily
   activity, top models and tools, plus each window's pace and projected
-  run-out. Live sessions also show again when OpenCode is served by a
-  private local process started by another app, not only the shared service.
+  run-out. Each range's report is cached in memory and on disk, so closing
+  and reopening the report or switching ranges shows the last result at
+  once while stale data refreshes quietly in the background. Live sessions
+  also show again when OpenCode is served by a private local process
+  started by another app, not only the shared service.
 - **Network speed is a poster.** The panel opens at poster width with
   your current link as one giant word (`wlan0 → Wi-Fi`), the live
   download and upload rates on a primary strip with the peaks at its

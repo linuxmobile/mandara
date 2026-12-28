@@ -263,7 +263,10 @@ the tightest limit over all three meters with reset countdowns and daily
 headroom. Clicking a limit opens a scrollable usage report with the local
 session stats for 24 hours, 7, 30 or 90 days — list-price value, cache
 savings and hit rate, tokens by type, daily activity, top models and tools —
-and each window's pace and projected run-out.
+and each window's pace and projected run-out. Each range's report is cached
+in memory and on disk, so closing and reopening the report or switching
+ranges shows the last result at once; a stale range refreshes quietly in the
+background, and the current range is warmed while the Quota surface is open.
 
 Sessions appear whenever OpenCode is running locally, including a private
 `opencode serve` started by another app, not only the registered shared
