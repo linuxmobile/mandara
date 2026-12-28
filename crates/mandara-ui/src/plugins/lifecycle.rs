@@ -96,6 +96,9 @@ pub fn init(cx: &mut App) {
     cx.set_global(CommandGate(Rc::new(off_reason)));
     sync(cx);
     cx.observe(&config(cx), |_, cx| sync(cx)).detach();
+    // Clean up a PipeWire filter left by a crashed shell unless this start
+    // already claimed it through the equalizer switch.
+    super::equalizer::startup(cx);
     // Radio's player lives outside its views, and a sidebar card is built
     // only when its tab first shows.
     super::radio::resume_at_startup(cx);
@@ -110,6 +113,8 @@ thread_local! {
 /// change; returns at once unless the plugin switches moved.
 fn sync(cx: &mut App) {
     super::ci::sync_bar(cx);
+    // The equalizer follows both its plugin switch and its own settings.
+    super::equalizer::sync(cx);
     if !is_on(super::backups::ID, cx) { super::backups::stop(); }
     if !is_on(super::app_permissions::ID, cx) { super::app_permissions::stop(); }
     // Stash follows its settings (shake level) on every config change.

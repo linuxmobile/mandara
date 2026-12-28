@@ -87,6 +87,7 @@
 2K (1440p)
 30 minutes
 30d
+31 Hz — 16 kHz
 45 minutes
 4K
 5 GHz (speed)
@@ -360,6 +361,7 @@ Activate a launcher result exactly as Enter would (--index N picks the Nth, --dr
 Activate a tray item (its primary action)
 Active
 Active now
+Active preset
 Active profile
 Active window
 Activity
@@ -511,6 +513,7 @@ Align to the launcher button
 Alignment
 Alignment applies to the header in this layout.
 All
+All 10 bands level
 All apps
 All articles
 All caught up
@@ -529,6 +532,7 @@ All interfaces
 All limits
 All lists
 All plugins
+All presets
 All processes
 All shelves
 All sound
@@ -1107,6 +1111,7 @@ Built-in encoder
 Built-in encoder width
 Built-in ids can't be overridden: a plugin whose id matches a built-in plugin is skipped.
 Built-in plugin · off
+Built-in · Custom · yours
 Bundled, your distro's logo, any icon from your theme, or your own image
 Burst
 Burst centre
@@ -1373,6 +1378,7 @@ Choose a .conf or .ovpn file first
 Choose a Studio Look in Themes → Studio first.
 Choose a boot entry for this item in Studio → Power & idle
 Choose a current path from backups cleanup locations.
+Choose a curve
 Choose a display from the live wallpaper status.
 Choose a file to import
 Choose a file…
@@ -1419,6 +1425,9 @@ Choose where to restore a copy
 Choose which app opens what, and what starts when you log in
 Choose…
 Choosing Corniche tide, Lighthouse sweep, Felucca drift, Magnetic, Mercury or Raindrop also sets matching dock animations and wallpaper transition
+Choosing for {device} (its own preset)
+Choosing the main preset · every output without its own
+Choosing the main preset · {device} uses it
 Choreography
 Chosen in the browser
 Chromatic glass pill, opaque surface card, crisp outline or minimal underline
@@ -2231,6 +2240,7 @@ Downloads the feeds you follow and their pictures
 Downloads the icon themes you pick from their projects' GitHub releases, or a link you paste
 Downloads {size} from speed.cloudflare.com
 Dracula
+Drag a band · arrow keys nudge 0.1 dB
 Drag a history card left or right to remove it
 Drag a shelf's corner to resize it
 Drag around the QR code · Enter scans the whole screen · Esc cancels
@@ -2701,6 +2711,7 @@ Fits in
 Fix the errors in the plan first.
 Fixed
 Fixed for this preset
+Fixed level
 Fixed schedule: end of the night
 Fixed schedule: start of the night
 Fixed times
@@ -2709,6 +2720,7 @@ Flake · {path}
 Flare radius
 Flat
 Flat colorful icons with blue folders
+Flat curve
 Flat icons based on Suru, with many app icons and symbolic sets
 Flat icons recolored to the Kanagawa palette
 Flat icons recolored to the Tokyo Night palette
@@ -2726,6 +2738,8 @@ Flat icons with subtle shading, in many folder colors and light or dark tones
 Flat icons with teal accents, based on Paper
 Flat icons with very wide app coverage, in light and dark variants
 Flat moves the pointer exactly as far as the mouse
+Flat response
+Flat response · all 10 bands at 0 dB
 Flat white OS icons on a quiet dark background
 Flat, colorful icons with blue folders and a clean, modern look
 Flat, softly shadowed cursors from the Qogir icon theme
@@ -3193,6 +3207,7 @@ High
 High / low in the bar
 High and low
 High contrast
+High shelf
 Higher is sharper and larger
 Higher is snappier
 Higher makes strong specks stand out from faint ones
@@ -4108,6 +4123,7 @@ Low battery
 Low battery alert
 Low battery at
 Low poly
+Low shelf
 Low urgency
 Low-urgency notifications
 Lower is warmer; 6500 K is untinted
@@ -5534,6 +5550,7 @@ Paused: {reason}
 Pausing…
 Peak down
 Peak size of the icon under the pointer
+Peaking
 Peek on workspace switch
 Pen
 Pending
@@ -5796,6 +5813,8 @@ Preset names can't start with a dot or contain slashes or control characters
 Presets
 Presets style the dock and wallpaper
 Presets style windows too
+Presets · Main
+Presets · {device}
 Press Check now to look for updates
 Press Enter to close
 Press Refresh to try again
@@ -6847,6 +6866,7 @@ Shape and frame
 Shape hold time
 Shape size
 Shape: {shape}
+Shaped
 Shapes
 Shapes that morph as you press, waves and mixed corners
 Shapes → Dots
@@ -7339,6 +7359,7 @@ Strength of the highlight and shade
 Strength of the liquid glass's edge highlights
 Stretch
 Strong
+Strongest band
 Strongest signal
 Studio
 Studio design
@@ -7501,6 +7522,7 @@ Talk to the {plugin} plugin
 Tallest it grows; fewer rows show when this is low
 Tallest panel, as a share of the screen height the bar leaves free
 Tallest the floating card grows
+Tap a preset to use it right away
 Tap and drag
 Tap the heart on any station to keep it here
 Tap to click
@@ -9931,6 +9953,8 @@ zero
 {app} · minimized
 {app} · recording now
 {app}: daily limit reached
+{boosted} boosted · {cut} cut
+{boosted} boosted · {cut} cut · 10 bands
 {bytes} / 8192 bytes
 {calls} calls
 {call} ms per call, {init} ms for init
@@ -10051,6 +10075,7 @@ zero
 {device} is encrypted — unlock it first
 {device} is not encrypted
 {device} is not mounted
+{device} keeps its own curve
 {device} wants to pair with this computer.
 {device} wants to use: {service}.
 {done} of {total}
@@ -10118,6 +10143,7 @@ zero
 {kind} · 1 line
 {kind} · charging
 {kind} · {chars} chars
+{kind} · {gain} dB
 {kind} · {lines} lines
 {language} · follows your desktop
 {layout}: choose a variant

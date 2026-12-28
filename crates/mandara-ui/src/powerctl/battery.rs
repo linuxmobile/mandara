@@ -543,6 +543,7 @@ pub fn init(cx: &mut App) {
         while resumed_rx.recv().await.is_ok() {
             cx.update(|cx| {
                 crate::plugins::system_admin::after_resume(cx);
+                crate::plugins::equalizer::after_resume(cx);
                 crate::night_light::after_resume(cx);
                 crate::brightness_memory::restore(cx);
             });

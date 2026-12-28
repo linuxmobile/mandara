@@ -6,7 +6,7 @@ About → What's new shows it too.
 
 ## Unreleased
 
-Redesign every panel in the poster language — the launcher search as a giant word, the clock day, weather, notifications, clipboard, network, sound, brightness, Bluetooth and the system tray as posters with one hero and separated pill rows, and the Translator as a poster window with a sheet picker — give the session menu a Poster style, make the on-screen displays a travelling wave, connect Google, CalDAV and local calendar accounts in Studio, dim the panel and external monitors separately from the bar, complete a command line with Tab in the launcher, show your live OpenCode sessions, turn your system into a poster window, and fix desktop clocks freezing while a minimised window sat on the workspace, night light staying warm after sleep, panels staying open on the monitor you left, log spam from zero-size icons, and keystroke caps naming keys from the US layout instead of your compositor's, and overlays stuck on the wrong display instead of following your cursor.
+Redesign every panel in the poster language — the launcher search as a giant word, the clock day, weather, notifications, clipboard, network, sound, brightness, Bluetooth, the equalizer and the system tray as posters with one hero and separated pill rows, and the Translator as a poster window with a sheet picker — give the session menu a Poster style, make the on-screen displays a travelling wave, connect Google, CalDAV and local calendar accounts in Studio, dim the panel and external monitors separately from the bar, complete a command line with Tab in the launcher, show your live OpenCode sessions, turn your system into a poster window, and fix desktop clocks freezing while a minimised window sat on the workspace, night light staying warm after sleep, panels staying open on the monitor you left, log spam from zero-size icons, and keystroke caps naming keys from the US layout instead of your compositor's, and overlays stuck on the wrong display instead of following your cursor.
 
 ### New
 
@@ -45,6 +45,15 @@ Redesign every panel in the poster language — the launcher search as a giant w
   other video wallpapers now play after a one-time conversion to AV1. The
   new Equalizer brings ten bands, presets, a preset per output and
   automatic clipping protection, run by PipeWire.
+- **Equalizer is a poster with a presets page.** The panel now opens on the
+  active preset and its strongest band, with a live response curve and the
+  preamp figure in the primary strip, ten upright Material 3 Expressive
+  sliders that drag or take arrow keys, and a preamp row that reveals its
+  slider when automatic gain is off. *All presets* opens a grouped,
+  scrollable page (Built in, Custom, Yours) that stays one scroll region
+  even with dozens of presets, with the per-output switch and Done pinned
+  below. Every existing preset, command, Studio control and per-output
+  setting works as before.
 - **The launcher has a Poster look.** A fourth ready-made look (and a new
   Style choice in Studio) sets your word as the giant search field at the
   top of a poster card, with the result Enter opens right now on a bright
