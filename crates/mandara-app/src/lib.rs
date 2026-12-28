@@ -19,6 +19,8 @@
 
 pub mod alloc;
 mod changelog_cli;
+#[cfg(target_os = "linux")]
+mod residency;
 pub mod config_mirror;
 pub mod ipc;
 pub mod plugin_relay;

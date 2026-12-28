@@ -5,7 +5,6 @@
 //! manager installs are reported and never touched; cargo build output is
 //! refused unless forced.
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -200,7 +199,7 @@ pub fn replace(exe: &Path, new: &[u8]) -> std::io::Result<()> {
     let staged = sibling(exe, STAGED_SUFFIX);
     let result = (|| {
         let mut f = std::fs::File::create(&staged)?;
-        f.write_all(new)?;
+        mandara_install::files::write_program(&mut f, new)?;
         f.set_permissions(std::fs::Permissions::from_mode(MODE_EXECUTABLE))?;
         f.sync_all()?;
         drop(f);
