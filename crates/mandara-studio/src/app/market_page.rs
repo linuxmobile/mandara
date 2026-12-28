@@ -194,7 +194,7 @@ impl StudioView {
     fn market_search_next(&mut self, cx: &mut Context<Self>) {
         let Some(request) = self.market.requests.begin() else { return; };
         let query = request.key.clone();
-        let mut previous = self.market.cached.get(&query).cloned().unwrap_or_default();
+        let previous = self.market.cached.get(&query).cloned().unwrap_or_default();
         let revision = self.market.local_revision;
         let cancelled = Arc::new(AtomicBool::new(false));
         self.market.cancelled = Some(cancelled.clone());
@@ -206,13 +206,7 @@ impl StudioView {
                 let flags = marketplace::flags();
                 let mut local = Some((installed, flags));
                 match marketplace::search_while(&query, || !cancelled.load(Ordering::Relaxed)) {
-                    Ok(mut found) => {
-                        let closed = std::cell::Cell::new(false);
-                        marketplace::catalog::enrich(&mut found, || !cancelled.load(Ordering::Relaxed) && !closed.get(), |found| {
-                            previous = Arc::new(previous.merge(found.clone()));
-                            if tx.send_blocking((Ok(previous.clone()), local.take())).is_err() { closed.set(true); }
-                        });
-                    }
+                    Ok(found) => { let _ = tx.send_blocking((Ok(Arc::new(previous.merge(found))), local.take())); }
                     // Superseded: do not flash a cancel error on the Community tab.
                     Err(_) if cancelled.load(Ordering::Relaxed) => {}
                     Err(error) => { let _ = tx.send_blocking((Err(error), local.take())); }
@@ -510,9 +504,9 @@ impl StudioView {
             .gap(px(SPACE_6_PX))
             .child(link("source", "git-branch", t("Source code"), repo_url.clone()))
             .child(link("issues", "bug", t("Report an issue"), format!("{repo_url}/issues")));
-        let (name, description) = l.plugin.as_ref().map(|m| m.text(mandara_i18n::language().code())).unwrap_or((&l.name, l.description.as_deref().unwrap_or_default()));
+        let (name, description) = (l.title(), l.description.as_deref().unwrap_or_default());
         let mockup_w = (card_w - 2.0 * store::CARD_MOCKUP_PAD_PX).max(0.0);
-        let mockup = super::plugin_mockup::community_mockup(name, mockup_w, store::CARD_MOCKUP_H_PX, SHAPE_LG_PX, p);
+        let mockup = super::plugin_mockup::community_mockup(&name, mockup_w, store::CARD_MOCKUP_H_PX, SHAPE_LG_PX, p);
         div()
             .id(SharedString::from(format!("market-card-{key}")))
             .relative()
@@ -533,7 +527,7 @@ impl StudioView {
                     .row()
                     .flex_col()
                     .gap(px(SPACE_4_PX))
-                    .child(div().id(SharedString::from(format!("mk-name-{key}"))).text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(name.to_owned()))
+                    .child(div().id(SharedString::from(format!("mk-name-{key}"))).text_size(px(TEXT_14_5_PX)).font_weight(FontWeight::SEMIBOLD).truncate().child(name))
                     .child(div().text_size(px(TEXT_11_5_PX)).text_color(p.on_surface_variant.hsla()).font_features(mandara_ui::fonts::tabular_nums()).truncate().child(tf("by {author} · {stars} stars", &[("author", &l.owner.login), ("stars", &l.stargazers_count)])))
                     // A flagged release's warning takes the pitch's place (same height).
                     .child(
