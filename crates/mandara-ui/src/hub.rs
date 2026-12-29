@@ -35,6 +35,9 @@ pub struct Hub {
     /// output holding focus.
     pub monitors: Vec<MonitorInfo>,
     pub focused: Option<ClientInfo>,
+    /// The focused monitor as the compositor last said of its own accord;
+    /// read [`crate::outputs::focused_monitor`] instead.
+    pub focused_monitor: Option<String>,
     /// Every window (for per-workspace app icons).
     pub clients: Vec<ClientInfo>,
     pub keymode: String,
@@ -232,10 +235,13 @@ fn apply_compositor(hub: &mut Hub, event: CompositorEvent) -> Domains {
             // side), so the active monitor is its own focus signal: without
             // it the shell's focused-monitor watcher never re-asks.
             let before = active_monitor(&hub.monitors);
-            let changed = active_monitor(&monitors) != before;
+            let active = active_monitor(&monitors);
+            let changed = active != before;
+            let said = active.map(|name| set(&mut hub.focused_monitor, Some(name))).unwrap_or(false);
             hub.monitors = monitors;
-            (Domains::FOCUS, changed)
+            (Domains::FOCUS, changed || said)
         }
+        CompositorEvent::FocusedMonitor(name) => (Domains::FOCUS, set(&mut hub.focused_monitor, Some(name))),
     };
     if changed { source } else { Domains::NONE }
 }
