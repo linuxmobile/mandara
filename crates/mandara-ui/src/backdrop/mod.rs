@@ -56,7 +56,7 @@ use std::hash::{Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use gpui::{App, Global};
@@ -220,17 +220,15 @@ impl Scene {
             primary: Color::default(),
             fonts: FontNames::default(),
             date: None,
-            masks: HashMap::new(),
-            mask_generation: 0,
             ring: Vec::new(),
             reduce_motion: cfg.motion.reduced(mandara_core::spring::system_reduced_motion()),
-            depth_clock_displays: Vec::new(),
+            clock_displays: Vec::new(),
             widgets: widgets::WidgetScene::default(),
             safe_bar: Insets::default(),
             safe_bare: Insets::default(),
             editing: false,
             video_play: Vec::new(),
-            depth: DepthLook::default(),
+            clock_look: ClockLook::default(),
             intensity: cfg.motion.intensity(),
             overlay: false,
         })
@@ -394,7 +392,7 @@ pub fn init_on(layer: CanvasLayer, fallback: impl FnOnce(&mut App) + 'static, cx
         }
     };
 
-    let driver = Rc::new(RefCell::new(Driver { tx, waker, outputs: Vec::new(), last: None, watching_idle: false, watching_power: false, overlay_failures: 0 }));
+    let driver = Rc::new(RefCell::new(Driver { tx, waker, outputs: Vec::new(), last: None, watching_idle: false, watching_power: false, watching_tasks: false, overlay_failures: 0 }));
     cx.set_global(GlobalBackdrop(driver));
     crate::plugins::diagnostics::set_software_wallpaper(true);
 
@@ -2272,8 +2270,8 @@ fn finish_transition(host: &mut Host, out: &mut Out) -> anyhow::Result<bool> {
         return Ok(false);
     }
     let Some(mut t) = out.trans.take() else { return Ok(true) };
-    // Up to half a frame of pixels, needed until here.
-    if !std::mem::take(&mut t.under).is_empty() {
+    // The incoming frame's copy is no longer needed once it is on the plane.
+    if t.raw.take().is_some() {
         mandara_services::memory::request_trim();
     }
     host.set_alpha(id, WALLPAPER[out.cur], 1.0);

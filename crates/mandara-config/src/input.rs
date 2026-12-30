@@ -1827,7 +1827,6 @@ mod dropin_tests {
                 assert!(report.is_clean(), "{} --validate rejected an input option:\n{report:#?}\n{sway_all}", target.id());
             }
         }
-        }
         // River itself, over every case (it has no config checker: each
         // command goes to a headless River through riverctl).
         if let Some(failures) = crate::river_check::run_commands(&river_all) {

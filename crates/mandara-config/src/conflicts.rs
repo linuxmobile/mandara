@@ -943,6 +943,7 @@ pub fn validate_file(target: Target, config: &Path) -> Validation {
         Target::Mango => ("mango", vec!["-p".into(), "-c".into(), config.display().to_string()]),
         Target::Niri => ("niri", vec!["validate".into(), "-c".into(), config.display().to_string()]),
         Target::Hyprland => ("Hyprland", vec!["--verify-config".into(), "-c".into(), config.display().to_string()]),
+        Target::Umbriel => ("umbriel", vec!["config".into(), "validate".into(), "-c".into(), config.display().to_string()]),
         // Exits non-zero when it finds a problem (and works without a
         // running compositor).
         Target::Sway | Target::Scroll => (target.id(), vec!["--validate".into(), "--config".into(), config.display().to_string()]),
@@ -954,6 +955,7 @@ pub fn validate_file(target: Target, config: &Path) -> Validation {
     // finish in time leaves the config unchecked rather than hanging the
     // caller (Sway also builds a headless backend before it reads the config,
     // and must not be checked against the running session).
+    let argv: Vec<std::ffi::OsString> = std::iter::once(tool.into()).chain(args.iter().map(Into::into)).collect();
     let (success, report) = match crate::doctor::run_isolated(&argv, if target.speaks_sway() { crate::doctor::SWAY_CHECK_ENV } else { &[] }) {
         Some(out) => (out.success, format!("{}{}", out.stdout, out.stderr)),
         None => return Validation::Unchecked,

@@ -48,8 +48,6 @@ mod read_budget;
 mod mango_read;
 mod mango_config;
 mod mango_includes;
-mod mango_read;
-mod read_budget;
 mod scroll_probe;
 pub use scroll_probe::{blur_known as scroll_blur_known, has_blur as scroll_has_blur};
 pub(crate) use mango_config::is_toml as mango_toml;
@@ -215,6 +213,8 @@ impl Target {
             Target::Cosmic => Some("cosmic-comp"),
             Target::Jay => Some("jay"),
             Target::Pinnacle => Some("pinnacle"),
+            Target::Scroll => Some("scrollmsg"),
+            Target::Dwl => Some("dwl"),
         }
     }
 
@@ -5271,6 +5271,53 @@ value = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
         for absent in ["rounding", "blur", "shadow", "animation", "opacity", "Hyper"] {
             assert!(!t.contains(absent), "{absent}: sway has no such setting\n{t}");
         }
+    }
+
+    /// A config touching everything Mandara writes for Sway: autostart, look,
+    /// borders, every input group, rules, displays and keybinds.
+    fn sway_full_config() -> CompositorConfig {
+        use crate::input::{AccelProfile, ClickMethod, KeyboardLayout, ScrollMethod};
+        let mut cfg = mango_kitchen_sink();
+        cfg.look = CompositorLook {
+            gaps_inner: Some(4),
+            gaps_outer: Some(16),
+            rounding: Some(9),
+            blur: Some(true),
+            shadows: Some(true),
+            animations: Some(false),
+            active_opacity: Some(0.9),
+            inactive_opacity: Some(0.8),
+            ..Default::default()
+        };
+        cfg.window_rules.push(WindowRule {
+            title: Some("Volume \"x\"".into()),
+            floating: Some(false),
+            global: Some(false),
+            ..Default::default()
+        });
+        cfg.outputs.push(crate::outputs::OutputConfig { name: "HDMI-A-1".into(), enabled: false, ..Default::default() });
+        cfg.keybinds.push(Keybind::new(&["super"], "x", BindAction::Spawn("notify-send a; notify-send 'b, c'".into())));
+        cfg.keybinds.push(Keybind::new(&["super"], "z", BindAction::Spawn("notify-send a; notify-send \"b\"".into())));
+        let i = &mut cfg.input;
+        i.keyboard.layouts = ["us", "ara"].map(|layout| KeyboardLayout { layout: layout.into(), variant: String::new() }).to_vec();
+        i.keyboard.switch_shortcut = Some("grp:win_space_toggle".into());
+        i.keyboard.model = Some("pc105".into());
+        i.keyboard.repeat_rate = Some(40);
+        i.keyboard.repeat_delay = Some(250);
+        i.keyboard.numlock = Some(true);
+        i.mouse.accel_profile = Some(AccelProfile::Flat);
+        i.mouse.speed = Some(-0.5);
+        i.mouse.scroll_method = Some(ScrollMethod::OnButtonDown);
+        i.touchpad.pointer.natural_scroll = Some(true);
+        i.touchpad.tap_to_click = Some(true);
+        i.touchpad.click_method = Some(ClickMethod::Clickfinger);
+        i.touchpad.disable_with_mouse = Some(true);
+        i.cursor.theme = Some("Bibata-Modern-Ice".into());
+        i.cursor.size = Some(32);
+        i.cursor.hide_when_typing = Some(true);
+        i.cursor.hide_after_secs = Some(5);
+        i.focus_follows_mouse = Some(true);
+        cfg
     }
 
     /// scroll's drop-in is Sway's, with the window looks scroll adds.

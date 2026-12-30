@@ -209,7 +209,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn a_failed_question_keeps_the_known_display() {
         let mut state = ActiveMonitor { name: Some("DP-2".into()), generation: 2 };
         state.answered(2, None);

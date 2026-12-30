@@ -398,7 +398,7 @@ fn sync_enabled(manage: bool, kind: mandara_compositor::CompositorKind) -> bool 
     // settings; Mandara writes nothing at all for the ones listed below it.
     match kind {
         mandara_compositor::CompositorKind::KWin => true,
-        mandara_compositor::mandara_compositor::CompositorKind::Aqueous | mandara_compositor::CompositorKind::Labwc | mandara_compositor::CompositorKind::Cosmic | mandara_compositor::CompositorKind::Jay | mandara_compositor::CompositorKind::Pinnacle | mandara_compositor::CompositorKind::Dwl => false,
+        mandara_compositor::CompositorKind::Aqueous | mandara_compositor::CompositorKind::Labwc | mandara_compositor::CompositorKind::Cosmic | mandara_compositor::CompositorKind::Jay | mandara_compositor::CompositorKind::Pinnacle | mandara_compositor::CompositorKind::Dwl => false,
         _ => manage,
     }
 }
