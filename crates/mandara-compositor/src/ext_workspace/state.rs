@@ -524,7 +524,8 @@ impl State {
             tags: dwl.map_or(tags, crate::dwl::Output::window_tags),
             focused: w.activated,
             floating: dwl.is_some_and(|o| o.floating),
-            fullscreen: w.fullscreen,
+            // The window-control patch doesn't report full screen; dwl does.
+            fullscreen: w.fullscreen || dwl.is_some_and(|o| o.fullscreen),
             minimized: w.minimized,
             geometry: w.geometry.or_else(|| dwl.and_then(|o| o.geometry)),
             ..Default::default()
