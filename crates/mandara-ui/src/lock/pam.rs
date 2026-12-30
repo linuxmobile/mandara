@@ -161,7 +161,16 @@ pub unsafe extern "C" fn conversation_trampoline(num_msg: c_int, msg: *mut *cons
             };
             match conv.answer(prompt) {
                 Ok(Some(mut answer)) => {
-                    let c = CString::new(answer.as_bytes()).unwrap_or_default();
+                    let c = match CString::new(answer.as_bytes()) {
+                        Ok(c) => c,
+                        Err(err) => {
+                            let mut leaked = err.into_vec();
+                            leaked.fill(0);
+                            wipe(&mut answer);
+                            unsafe { free_responses(replies, i) };
+                            return PAM_CONV_ERR;
+                        }
+                    };
                     wipe(&mut answer);
                     let dup = unsafe { libc::strdup(c.as_ptr()) };
                     // Wipe our temporary copy too.
@@ -504,6 +513,14 @@ mod tests {
         assert_eq!(rc, PAM_SUCCESS);
         assert_eq!(out, vec![None, Some("hunter2".into())]);
         assert_eq!(mock.seen, vec![r#"Info("Touch the key")"#, r#"Secret("Password: ")"#]);
+    }
+
+    #[test]
+    fn trampoline_rejects_interior_nul_without_panicking() {
+        let mut mock = Mock { answers: vec![Ok(Some("ab\0cd".into()))], seen: Vec::new() };
+        let (rc, out) = call(&mut mock, &[(PAM_PROMPT_ECHO_OFF, "Password: ")]);
+        assert_eq!(rc, PAM_CONV_ERR);
+        assert!(out.is_empty());
     }
 
     #[test]
