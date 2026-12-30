@@ -90,7 +90,7 @@ impl AppsConfig {
     /// The terminal command: configured (desktop id → its `Exec` binary),
     /// else the first installed candidate.
     pub fn terminal_command(&self) -> Option<String> {
-        resolve_command(&self.terminal).or_else(|| TERMINAL_CANDIDATES.iter().find(|c| on_path(c)).map(|c| c.to_string()))
+        resolve_command(&self.terminal).or_else(|| TERMINAL_CANDIDATES.iter().find(|c| on_path(c)).map(|c| c.to_string())).or_else(named_terminal)
     }
 
     /// The file manager command: configured, else the `inode/directory`
@@ -108,6 +108,16 @@ impl AppsConfig {
     }
 }
 
+/// Whether `command` has a program to start: not empty, nor an empty word in quotes.
+fn names_a_program(command: &str) -> bool {
+    command_words(command).first().is_some_and(|program| !program.is_empty())
+}
+
+/// The command in `$TERMINAL`, if it holds one.
+fn named_terminal() -> Option<String> {
+    std::env::var("TERMINAL").ok().map(|terminal| terminal.trim().to_string()).filter(|terminal| names_a_program(terminal))
+}
+
 /// A desktop id (`foo.desktop` or `foo`) → the program of its `Exec`; any
 /// other non-empty value is taken as a command.
 pub fn resolve_command(value: &str) -> Option<String> {
@@ -122,9 +132,121 @@ pub fn resolve_command(value: &str) -> Option<String> {
     Some(value.to_string())
 }
 
-/// The `Exec` line without field codes (`%u`, `%F`…).
+/// The `Exec` line as a command: without field codes (`%u`, `%F`…), and
+/// `%%` as the `%` it stands for. [`command_words`] splits it.
 pub fn exec_program(exec: &str) -> String {
-    exec.split_whitespace().filter(|w| !(w.len() == 2 && w.starts_with('%'))).collect::<Vec<_>>().join(" ")
+    exec_words(exec).iter().map(|word| quoted(word)).collect::<Vec<_>>().join(" ")
+}
+
+/// `word` as [`command_words`] reads it back, in quotes only if it needs them.
+fn quoted(word: &str) -> String {
+    if !word.is_empty() && !word.contains(|c: char| c == '"' || c.is_whitespace()) {
+        return word.to_string();
+    }
+    let mut out = String::from("\"");
+    for c in word.chars() {
+        if matches!(c, '"' | '`' | '$' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out + "\""
+}
+
+/// `%f`, `%U`, …, but not `%%`.
+fn is_field_code(word: &str) -> bool {
+    word.len() == 2 && word.starts_with('%') && word != "%%"
+}
+
+/// Splits an `Exec` value into argv per the Desktop Entry spec: as
+/// [`command_words`] does, then field codes (`%f`, `%U`, …) are dropped and
+/// `%%` becomes `%`.
+pub fn exec_words(exec: &str) -> Vec<String> {
+    command_words(exec).into_iter().filter(|a| !is_field_code(a)).map(|a| a.replace("%%", "%")).collect()
+}
+
+/// Splits a command into argv: double quotes group, and inside them `\"`,
+/// `\``, `\$` and `\\` escape. A `%` is an ordinary character.
+pub fn command_words(exec: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    let mut in_quotes = false;
+    let mut has_token = false;
+    let mut chars = exec.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                in_quotes = !in_quotes;
+                has_token = true;
+            }
+            '\\' if in_quotes => {
+                if let Some(&n) = chars.peek()
+                    && matches!(n, '"' | '`' | '$' | '\\')
+                {
+                    cur.push(n);
+                    chars.next();
+                } else {
+                    cur.push(c);
+                }
+            }
+            c if c.is_whitespace() && !in_quotes => {
+                if has_token {
+                    args.push(std::mem::take(&mut cur));
+                    has_token = false;
+                }
+            }
+            c => {
+                cur.push(c);
+                has_token = true;
+            }
+        }
+    }
+    if has_token {
+        args.push(cur);
+    }
+    args
+}
+
+/// `terminal` with the flag that makes it run the command after it, when it
+/// comes with options of its own and doesn't hold that flag already (alone
+/// at its end, or before a command such as `env TERM=xterm`).
+pub fn running_a_command(terminal: String) -> String {
+    let words = command_words(&terminal);
+    if words.len() < 2 || words[1..].iter().any(|word| matches!(word.as_str(), "-e" | "--")) {
+        return terminal;
+    }
+    let program = Path::new(&words[0]).file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    let flag = match program {
+        "gnome-terminal" => "--",
+        // Its own options may come before `start`.
+        "wezterm" if words[1..].iter().any(|word| word == "start") => "--",
+        "wezterm" => "start --",
+        _ => "-e",
+    };
+    format!("{} {flag}", terminal.trim())
+}
+
+/// A desktop entry's string value with its escapes decoded (`\\` is one
+/// backslash, `\s` a space); any other `\x` stays as written.
+pub fn unescaped(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut chars = value.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('\\') => out.push('\\'),
+                Some('s') => out.push(' '),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// The parts of a `.desktop` file Mandara needs.
@@ -163,7 +285,7 @@ pub fn parse_desktop(id: &str, text: &str) -> DesktopEntry {
         let list = || v.split(';').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect::<Vec<_>>();
         match k {
             "Name" => e.name = v.into(),
-            "Exec" => e.exec = v.into(),
+            "Exec" => e.exec = unescaped(v),
             "Icon" => e.icon = v.into(),
             "Comment" => e.comment = v.into(),
             "MimeType" => e.mime_types = list(),

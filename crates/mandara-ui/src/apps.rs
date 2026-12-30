@@ -164,7 +164,7 @@ pub fn parse_desktop_actions(text: &str) -> Vec<DesktopAction> {
         let slot = found.entry(id.clone()).or_default();
         match k.trim() {
             "Name" if slot.0.is_none() => slot.0 = Some(v.trim().to_string()),
-            "Exec" if slot.1.is_none() => slot.1 = Some(v.trim().to_string()),
+            "Exec" if slot.1.is_none() => slot.1 = Some(mandara_config::apps::unescaped(v.trim())),
             _ => {}
         }
     }
@@ -301,6 +301,7 @@ pub(crate) fn discover_in_for(roots: &[PathBuf], language: mandara_i18n::Lang, t
             }
             let lang = language.code();
             let (Some(name), Some(exec)) = (localized(&map, "Name", lang), map.get("Exec")) else { continue };
+            let exec = mandara_config::apps::unescaped(exec);
             // English keywords stay searchable next to the translated ones.
             let keywords = [map.get("Keywords"), map.get(&format!("Keywords[{lang}]"))].into_iter().flatten().cloned().collect::<Vec<_>>().join(";");
             let icon = map.get("Icon").and_then(|icon| app_icon(icon, &id, theme).map(|icon| icon.path));
@@ -308,13 +309,13 @@ pub(crate) fn discover_in_for(roots: &[PathBuf], language: mandara_i18n::Lang, t
                 id,
                 name: name.clone(),
                 comment: localized(&map, "Comment", lang).or_else(|| localized(&map, "GenericName", lang)).cloned().unwrap_or_default(),
-                exec: exec.clone(),
+                origin: AppOrigin::of(&path, &exec),
+                exec,
                 icon,
                 keywords: keywords.replace(';', " "),
                 terminal: flag("Terminal"),
                 wm_class: map.get("StartupWMClass").filter(|c| !c.is_empty()).cloned(),
                 actions: parse_desktop_actions(&text),
-                origin: AppOrigin::of(&path, exec),
                 categories: map.get("Categories").cloned().unwrap_or_default(),
                 synonyms: Box::default(),
             });
@@ -511,12 +512,19 @@ pub fn terminal_prefix(configured: &str) -> Vec<String> {
         return if words.len() == 1 { with_run_flag(&words[0]) } else { words };
     }
     if let Ok(term) = std::env::var("TERMINAL")
-        && !term.trim().is_empty()
+        && mandara_config::apps::command_words(&term).first().is_some_and(|program| !program.is_empty())
     {
-        return with_run_flag(term.trim());
+        return named_prefix(&term);
     }
     let (program, flag) = TERMINALS.iter().find(|(p, _)| on_path(p)).copied().unwrap_or(TERMINALS[0]);
     std::iter::once(program.to_string()).chain(flag.split_whitespace().map(str::to_string)).collect()
+}
+
+/// [`terminal_prefix`] for a `$TERMINAL`, which may hold options
+/// (`kitty --single-instance`) but no flag that runs a command.
+fn named_prefix(terminal: &str) -> Vec<String> {
+    let words = parse_exec(&mandara_config::apps::running_a_command(terminal.trim().to_string()));
+    if words.len() == 1 { with_run_flag(&words[0]) } else { words }
 }
 
 /// `program` plus the flag that makes it run a command, from
