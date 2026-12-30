@@ -106,7 +106,7 @@ pub(crate) mod design_share;
 mod integration;
 
 mod view;
-pub use view::{FnView, domain_view, domain_view_observing, fn_view, fn_view_observing, model_view};
+pub use view::{FnView, domain_view, domain_view_observing, fn_view, fn_view_observing, model_view, on_panel_shown};
 
 use gpui::{AnyView, App};
 use mandara_plugins::PluginRegistry;

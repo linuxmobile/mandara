@@ -32,7 +32,7 @@ use serde_json::json;
 use super::bar_chip;
 use super::panel_fx::{self, BADGE_APP, BadgeFit, Cached, GROUP_PAD_PX, GROUP_ROW_RADIUS_PX, empty_state, grouped_rows, percent_text, pill_button, readable, redraw_in, rim, shape_badge, signal_bars};
 use super::settings_cache::{ConfigSettings, SettingsCache};
-use super::{domain_view, json};
+use super::{domain_view, domain_view_observing, json, on_panel_shown};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::components::surfaces::{CardSurface as _, Fill};
 use crate::fonts::{UNBOUNDED, tabular_nums};
@@ -52,6 +52,8 @@ const INITIAL_PANEL_H: f32 = 360.0;
 /// The panel's inner padding and the gap between its blocks.
 const PAD: f32 = tokens::LG;
 const GAP: f32 = tokens::MD;
+/// Opening the panel looks for networks at most this often.
+const SCAN_COOLDOWN: Duration = Duration::from_secs(15);
 
 /// An outer tonal card (the empty networks state): its radius and padding.
 const CARD_RADIUS_PX: f32 = 20.0;
@@ -1406,12 +1408,32 @@ fn bar_view(name: &RefCell<bar_chip::TextSlot>, palette: &MandaraPalette, cx: &A
         .into_any_element()
 }
 
+/// When a Network panel last looked for networks: one time for the panels of
+/// every bar, which all hear of an opening.
+#[derive(Default)]
+struct LastScan(Option<Instant>);
+
+impl gpui::Global for LastScan {}
+
+/// The panel opened or closed: opening it looks for networks.
+fn panel_shown(open: bool, cx: &mut App) {
+    let now = Instant::now();
+    if open && hub(cx).read(cx).network.wifi_enabled && scan_due(cx.default_global::<LastScan>().0, now) {
+        cx.set_global(LastScan(Some(now)));
+        send(cx, NetworkCommand::Scan);
+    }
+}
+
+fn scan_due(last: Option<Instant>, now: Instant) -> bool {
+    last.is_none_or(|last| now.saturating_duration_since(last) >= SCAN_COOLDOWN)
+}
+
 pub fn register(r: &mut PluginRegistry) {
     r.register(PluginManifest::builtin(ID, tk("Network"), tk("Wi-Fi and wired connectivity"), Some(Zone::Right)), |window, cx, panel_cx| {
         let name = RefCell::new(bar_chip::TextSlot::default());
         let bar = domain_view(Domains::NETWORK, None, move |palette, _, cx| bar_view(&name, palette, cx), window, cx);
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(INITIAL_PANEL_H))));
-        let panel = domain_view(Domains::NETWORK, None, panel_view(panel_cx.clone(), size_cell.clone()), window, cx);
+        let panel = domain_view_observing(Domains::NETWORK, None, move |cx| on_panel_shown(ID, cx, panel_shown), panel_view(panel_cx.clone(), size_cell.clone()), window, cx);
         PluginInstance {
             bar: Some(bar),
             panel: Some(PanelSpec { view: panel, size: size_cell }),
@@ -1451,6 +1473,14 @@ pub fn register(r: &mut PluginRegistry) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn opening_the_panel_scans_again_after_a_while() {
+        let now = Instant::now();
+        assert!(scan_due(None, now));
+        assert!(!scan_due(Some(now), now + SCAN_COOLDOWN / 2));
+        assert!(scan_due(Some(now), now + SCAN_COOLDOWN));
+    }
     use super::*;
 
     #[test]

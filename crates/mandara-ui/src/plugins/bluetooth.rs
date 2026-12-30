@@ -26,7 +26,7 @@ use super::settings_cache::{ConfigSettings, SettingsCache};
 use crate::bidi::{Bidi as _, ltr_isolate};
 use crate::fonts::{UNBOUNDED, fonts, tabular_nums};
 use crate::hub::Domains;
-use super::{domain_view, json};
+use super::{domain_view, domain_view_observing, json, on_panel_shown};
 use crate::hub::hub;
 use crate::icons::{icon, ring};
 use crate::kit::{icon_button, reveal, text, tokens};
@@ -460,7 +460,7 @@ fn panel_header(s: &BluetoothState, palette: &MandaraPalette, mono: &SharedStrin
             let fill = s.discovering.then(|| accent.with_alpha(SCANNING_FILL_ALPHA));
             el.child(icon_button("bt-scan", "refresh", SCAN_BUTTON_PX, if s.discovering { accent } else { palette.on_surface_variant }, fill, {
                 let on = s.discovering;
-                move |_, cx| send(cx, BluetoothCommand::SetDiscovery(!on))
+                move |_, cx| search(!on, cx)
             }))
         })
         .when(s.available, |el| {
@@ -989,6 +989,43 @@ fn section_block(label: String, key: &'static str, devices: &[&BluetoothDevice],
     (el, h)
 }
 
+/// Whether opening the panel starts a search by itself: only with nothing
+/// connected, because searching makes a connected headset stutter.
+fn searches_on_open(s: &BluetoothState) -> bool {
+    s.powered && !s.discovering && !s.devices.iter().any(|d| d.connected)
+}
+
+/// Whether the search running was started by a panel, which ends it as it
+/// closes; another program's, or one started by a command, goes on. One
+/// answer for the panels of every bar, kept while a bar is rebuilt.
+#[derive(Default)]
+struct PanelSearch(bool);
+
+impl gpui::Global for PanelSearch {}
+
+/// The panel opened or closed.
+fn panel_shown(open: bool, cx: &mut App) {
+    let searching = cx.default_global::<PanelSearch>().0;
+    if let Some(on) = search_change(open, searching, &hub(cx).read(cx).bluetooth) {
+        search(on, cx);
+    }
+}
+
+/// Whether a panel that opened (`open`) or closed starts or stops a search.
+fn search_change(open: bool, searching: bool, s: &BluetoothState) -> Option<bool> {
+    match (open, searching) {
+        (true, false) => searches_on_open(s).then_some(true),
+        (false, true) => Some(false),
+        _ => None,
+    }
+}
+
+/// Starts or stops a search from the panel.
+fn search(on: bool, cx: &mut App) {
+    cx.set_global(PanelSearch(on));
+    send(cx, BluetoothCommand::SetDiscovery(on));
+}
+
 fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, strip_anim: Rc<RefCell<Option<(String, Instant)>>>) -> impl Fn(&MandaraPalette, &mut Window, &mut App) -> AnyElement {
     move |palette, window, cx| {
         let levels = battery_levels(cx);
@@ -1076,7 +1113,7 @@ fn panel_view(p: PanelCx, size_cell: Rc<Cell<gpui::Size<gpui::Pixels>>>, strip_a
             } else {
                 Some((
                     t("Search looks for devices nearby").to_string(),
-                    Some(footer_pill("bt-search", "search", t("Search").into(), palette, |_, cx| send(cx, BluetoothCommand::SetDiscovery(true))).into_any_element()),
+                    Some(footer_pill("bt-search", "search", t("Search").into(), palette, |_, cx| search(true, cx)).into_any_element()),
                 ))
             }
         } else {
@@ -1254,7 +1291,7 @@ pub fn register(r: &mut PluginRegistry) {
         let bar = domain_view(Domains::BLUETOOTH, None, move |palette, _, cx| bar_view(&text_slot, palette, cx), window, cx);
         let size_cell = Rc::new(Cell::new(size(px(PANEL_W), px(INITIAL_PANEL_H_PX))));
         let strip_anim = Rc::new(RefCell::new(None));
-        let panel = domain_view(Domains::BLUETOOTH, None, panel_view(panel_cx.clone(), size_cell.clone(), strip_anim), window, cx);
+        let panel = domain_view_observing(Domains::BLUETOOTH, None, move |cx| on_panel_shown(ID, cx, panel_shown), panel_view(panel_cx.clone(), size_cell.clone(), strip_anim), window, cx);
         PluginInstance {
             bar: Some(bar),
             panel: Some(PanelSpec { view: panel, size: size_cell }),
@@ -1293,6 +1330,18 @@ pub fn register(r: &mut PluginRegistry) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn opening_the_panel_searches_only_when_nothing_is_connected() {
+        let s = BluetoothState { available: true, powered: true, ..Default::default() };
+        assert!(searches_on_open(&s));
+        assert_eq!(search_change(true, false, &s), Some(true));
+        assert_eq!(search_change(true, true, &s), None, "a second bar's panel");
+        assert_eq!(search_change(false, true, &s), Some(false));
+        assert_eq!(search_change(false, false, &s), None, "a command's search goes on");
+        assert_eq!(search_change(true, false, &BluetoothState { discovering: true, ..s.clone() }), None);
+        assert_eq!(search_change(true, false, &BluetoothState { powered: false, ..s }), None);
+    }
     use super::*;
 
     #[test]
