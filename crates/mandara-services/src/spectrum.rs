@@ -36,8 +36,12 @@ const LOW_HZ: f32 = 40.0;
 const HIGH_HZ: f32 = 16_000.0;
 /// Bytes per `Float32Le` mono sample.
 const SAMPLE_BYTES: usize = 4;
-/// Capture fragments per second requested from the server (~10 ms each).
-const FRAGMENTS_PER_S: u32 = 100;
+/// Samples in one block asked of the server, ~43 ms. PipeWire runs the
+/// whole sound graph, the music player and its effects included, at the
+/// shortest step anyone in it asks for, and short steps crackle on a busy
+/// machine. This is the longest step it takes by itself, so listening never
+/// shortens anyone's.
+const BLOCK: u32 = 2048;
 /// Socket read timeout: how often a quiet capture re-checks subscribers.
 const READ_TIMEOUT: Duration = Duration::from_millis(500);
 /// Minimum time between analyses (~60 per second is plenty for display).
@@ -175,6 +179,22 @@ struct MonitorCandidate {
     link_group: Option<String>,
 }
 
+impl MonitorCandidate {
+    /// `muted`: nothing playing to it can be heard ([`crate::audio::heard::silent`]).
+    fn new(facts: crate::audio::heard::SinkFacts, muted: bool) -> Self {
+        Self { index: facts.index, name: facts.name, running: facts.running, muted, virtual_sink: facts.virtual_sink, link_group: facts.link_group }
+    }
+}
+
+/// Every output as a candidate, silent ones marked `muted`.
+fn candidates(sinks: &[protocol::SinkInfo], streams: &[crate::audio::heard::StreamFacts]) -> Vec<MonitorCandidate> {
+    use crate::audio::heard;
+    let facts: Vec<heard::SinkFacts> = sinks.iter().map(heard::SinkFacts::of).collect();
+    let muted: Vec<(u32, bool)> = sinks.iter().map(|s| (s.index, s.muted)).collect();
+    let silent = heard::silent(&facts, &muted, streams, heard::easy_effects_output_for(&facts).as_deref());
+    facts.into_iter().zip(silent).map(|(facts, (_, silent))| MonitorCandidate::new(facts, silent)).collect()
+}
+
 fn active_monitor_indices(sinks: &[MonitorCandidate], streams: &[crate::audio::StreamPlayback]) -> Vec<u32> {
     let facts: Vec<crate::audio::heard::SinkFacts> = sinks
         .iter()
@@ -222,23 +242,10 @@ fn resolve_monitor_source(sock: &mut BufReader<UnixStream>, version: u16) -> Res
 
     protocol::write_command_message(sock.get_mut(), TAG_SINK_LIST, &Command::GetSinkInfoList, version).map_err(err)?;
     let (_, sink_list) = protocol::read_reply_message::<protocol::SinkInfoList>(sock, version).map_err(|e| format!("sink list: {e}"))?;
-    let sinks: Vec<MonitorCandidate> = sink_list
-        .into_iter()
-        .map(|s| {
-            let facts = crate::audio::heard::SinkFacts::of(&s);
-            MonitorCandidate {
-                index: s.index,
-                name: facts.name,
-                running: facts.running,
-                muted: s.muted,
-                virtual_sink: facts.virtual_sink,
-                link_group: facts.link_group,
-            }
-        })
-        .collect();
 
     protocol::write_command_message(sock.get_mut(), TAG_SINK_INPUT_LIST, &Command::GetSinkInputInfoList, version).map_err(err)?;
     let (_, input_list) = protocol::read_reply_message::<protocol::SinkInputInfoList>(sock, version).map_err(|e| format!("sink input list: {e}"))?;
+    let sinks = candidates(&sink_list, &input_list.iter().map(crate::audio::heard::StreamFacts::of).collect::<Vec<_>>());
     let streams: Vec<crate::audio::StreamPlayback> = input_list
         .into_iter()
         .map(|st| crate::audio::StreamPlayback::new(st.sink_index, st.corked, st.muted, crate::audio::heard::raw_prop(&st.props, "node.link-group")))
@@ -297,11 +304,28 @@ fn probe_monitor_source() -> Result<String, String> {
     let stream = UnixStream::connect(path).map_err(err)?;
     let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
     let mut probe = BufReader::new(stream);
-    let probe_auth = protocol::AuthParams { version: protocol::MAX_VERSION, supports_shm: false, supports_memfd: false, cookie: crate::audio::pulse_cookie() };
-    protocol::write_command_message(probe.get_mut(), TAG_AUTH, &Command::Auth(probe_auth), protocol::MAX_VERSION).map_err(err)?;
-    let (_, pr) = protocol::read_reply_message::<protocol::AuthReply>(&mut probe, protocol::MAX_VERSION).map_err(err)?;
-    let pv = protocol::MAX_VERSION.min(pr.version);
+    let probe_auth = protocol::AuthParams { version: crate::audio::PROTOCOL, supports_shm: false, supports_memfd: false, cookie: crate::audio::pulse_cookie() };
+    protocol::write_command_message(probe.get_mut(), TAG_AUTH, &Command::Auth(probe_auth), crate::audio::PROTOCOL).map_err(err)?;
+    let (_, pr) = protocol::read_reply_message::<protocol::AuthReply>(&mut probe, crate::audio::PROTOCOL).map_err(err)?;
+    let pv = crate::audio::PROTOCOL.min(pr.version);
     resolve_monitor_source(&mut probe, pv)
+}
+
+/// Listens to `monitor` without touching what plays: it asks for no
+/// shorter step ([`BLOCK`]) and no lower latency, and a passive stream lets
+/// the output rest once nothing plays.
+fn record_params(monitor: CString) -> protocol::RecordStreamParams {
+    let mut props = protocol::Props::new();
+    props.set(protocol::Prop::MediaName, CString::from(c"Spectrum"));
+    props.set_bytes(c"node.passive", b"true\0");
+    protocol::RecordStreamParams {
+        source_name: Some(monitor),
+        sample_spec: protocol::SampleSpec { format: protocol::SampleFormat::Float32Le, channels: 1, sample_rate: RATE },
+        channel_map: protocol::ChannelMap::mono(),
+        buffer_attr: protocol::stream::BufferAttr { max_length: u32::MAX, target_length: u32::MAX, pre_buffering: u32::MAX, minimum_request_length: u32::MAX, fragment_size: BLOCK * SAMPLE_BYTES as u32 },
+        props,
+        ..Default::default()
+    }
 }
 
 fn capture(s: &Shared) -> Result<(), String> {
@@ -356,10 +380,10 @@ fn capture_once(
     stream.set_read_timeout(Some(READ_TIMEOUT)).map_err(err)?;
     let mut sock = BufReader::new(stream);
     let cookie = crate::audio::pulse_cookie();
-    let auth = protocol::AuthParams { version: protocol::MAX_VERSION, supports_shm: false, supports_memfd: false, cookie };
-    protocol::write_command_message(sock.get_mut(), TAG_AUTH, &Command::Auth(auth), protocol::MAX_VERSION).map_err(err)?;
-    let (_, reply) = protocol::read_reply_message::<protocol::AuthReply>(&mut sock, protocol::MAX_VERSION).map_err(|e| format!("auth: {e}"))?;
-    let version = protocol::MAX_VERSION.min(reply.version);
+    let auth = protocol::AuthParams { version: crate::audio::PROTOCOL, supports_shm: false, supports_memfd: false, cookie };
+    protocol::write_command_message(sock.get_mut(), TAG_AUTH, &Command::Auth(auth), crate::audio::PROTOCOL).map_err(err)?;
+    let (_, reply) = protocol::read_reply_message::<protocol::AuthReply>(&mut sock, crate::audio::PROTOCOL).map_err(|e| format!("auth: {e}"))?;
+    let version = crate::audio::PROTOCOL.min(reply.version);
     let mut props = protocol::Props::new();
     props.set(protocol::Prop::ApplicationName, CString::from(c"Mandara visualizer"));
     protocol::write_command_message(sock.get_mut(), TAG_CLIENT_NAME, &Command::SetClientName(props), version).map_err(err)?;
@@ -369,25 +393,7 @@ fn capture_once(
     let monitor_name = resolve_monitor_source(&mut sock, version)?;
     let monitor = CString::new(monitor_name.clone()).map_err(err)?;
 
-    let mut stream_props = protocol::Props::new();
-    stream_props.set(protocol::Prop::MediaName, CString::from(c"Spectrum"));
-    let params = protocol::RecordStreamParams {
-        source_name: Some(monitor),
-        sample_spec: protocol::SampleSpec { format: protocol::SampleFormat::Float32Le, channels: 1, sample_rate: RATE },
-        channel_map: protocol::ChannelMap::mono(),
-        buffer_attr: protocol::stream::BufferAttr {
-            max_length: u32::MAX,
-            target_length: u32::MAX,
-            pre_buffering: u32::MAX,
-            minimum_request_length: u32::MAX,
-            // ~10 ms fragments.
-            fragment_size: (RATE / FRAGMENTS_PER_S) * SAMPLE_BYTES as u32,
-        },
-        flags: protocol::stream::StreamFlags { adjust_latency: true, ..Default::default() },
-        props: stream_props,
-        ..Default::default()
-    };
-    protocol::write_command_message(sock.get_mut(), TAG_RECORD, &Command::CreateRecordStream(params), version).map_err(err)?;
+    protocol::write_command_message(sock.get_mut(), TAG_RECORD, &Command::CreateRecordStream(record_params(monitor)), version).map_err(err)?;
     let (_, rec) = protocol::read_reply_message::<protocol::CreateRecordStreamReply>(&mut sock, version).map_err(|e| format!("record {}: {e}", monitor_name))?;
     if rec.sample_spec.format != protocol::SampleFormat::Float32Le {
         return Err(format!("unexpected sample format {:?}", rec.sample_spec.format));
@@ -471,7 +477,8 @@ fn push_samples(ring: &mut [f32], bytes: &[u8]) {
     let len = ring.len();
     ring.copy_within(keep.., 0);
     for (dst, c) in ring[len - keep..].iter_mut().zip(bytes.as_chunks::<SAMPLE_BYTES>().0.iter().skip(skip)) {
-        *dst = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+        let sample = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+        *dst = if sample.is_finite() { sample } else { 0.0 };
     }
 }
 
@@ -654,7 +661,7 @@ mod tests {
         let mut client_reader = BufReader::new(client);
         let server_thread = std::thread::spawn(move || {
             let mut srv_reader = BufReader::new(server);
-            let _ = protocol::read_command_message(&mut srv_reader, protocol::MAX_VERSION).unwrap();
+            let _ = protocol::read_command_message(&mut srv_reader, crate::audio::PROTOCOL).unwrap();
             let info = protocol::ServerInfo {
                 server_name: None,
                 server_version: None,
@@ -666,11 +673,11 @@ mod tests {
                 cookie: 0,
                 channel_map: Default::default(),
             };
-            protocol::write_reply_message(srv_reader.get_mut(), TAG_SERVER_INFO, &info, protocol::MAX_VERSION).unwrap();
+            protocol::write_reply_message(srv_reader.get_mut(), TAG_SERVER_INFO, &info, crate::audio::PROTOCOL).unwrap();
             // Receive TAG_SINK_LIST then drop connection before replying so list query fails.
-            let _ = protocol::read_command_message(&mut srv_reader, protocol::MAX_VERSION);
+            let _ = protocol::read_command_message(&mut srv_reader, crate::audio::PROTOCOL);
         });
-        let err = resolve_monitor_source(&mut client_reader, protocol::MAX_VERSION).unwrap_err();
+        let err = resolve_monitor_source(&mut client_reader, crate::audio::PROTOCOL).unwrap_err();
         assert!(err.contains("sink list"), "expected list query error, got: {err}");
         server_thread.join().unwrap();
     }

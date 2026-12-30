@@ -68,6 +68,12 @@ pub struct StreamFacts {
     pub link_group: Option<String>,
 }
 
+impl StreamFacts {
+    pub fn of(s: &protocol::SinkInputInfo) -> Self {
+        Self { sink: s.sink_index, link_group: raw_prop(&s.props, "node.link-group") }
+    }
+}
+
 /// Any property by its full key (the crate's [`protocol::Prop`] names only
 /// the standard ones).
 pub fn raw_prop(props: &protocol::Props, key: &str) -> Option<String> {
@@ -116,6 +122,29 @@ pub fn heard(default: &str, sinks: &[SinkFacts], streams: &[StreamFacts], easy_e
         _ => None,
     };
     linked.or(configured).or(only_playing).unwrap_or_else(|| d.name.clone())
+}
+
+/// Every sink with whether nothing playing to it can be heard, from the
+/// `muted` flags the server reports. An effects processor's own mute silences
+/// nothing: it is as silent as the device it plays to.
+pub fn silent(sinks: &[SinkFacts], muted: &[(u32, bool)], streams: &[StreamFacts], easy_effects_output: Option<&str>) -> Vec<(u32, bool)> {
+    let is_muted = |index: u32| muted.contains(&(index, true));
+    sinks
+        .iter()
+        .map(|s| {
+            if !s.volume_ignored {
+                return (s.index, is_muted(s.index));
+            }
+            let output = heard(&s.name, sinks, streams, easy_effects_output);
+            (s.index, sinks.iter().any(|o| o.index != s.index && o.name == output && is_muted(o.index)))
+        })
+        .collect()
+}
+
+/// Easy Effects' configured output device, read only when one of `sinks` is
+/// Easy Effects'.
+pub fn easy_effects_output_for(sinks: &[SinkFacts]) -> Option<String> {
+    sinks.iter().any(|s| s.easy_effects && s.volume_ignored).then(easy_effects_output).flatten()
 }
 
 /// Easy Effects' configured output device, if its settings name one.
