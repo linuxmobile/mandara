@@ -138,7 +138,7 @@ pub fn entries() -> Vec<Setting> {
         s(Input, TOUCHPAD, "/compositor/input/touchpad/drag_lock", tk("Drag lock"), tk("A drag continues briefly after lifting the finger"), Choice(TRI)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/speed", tk("Pointer speed"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), optional(-1.0, 1.0, 0.05, "", 0.0)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/accel_profile", tk("Acceleration"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), Choice(ACCEL)),
-        s(Input, TOUCHPAD, "/compositor/input/touchpad/scroll_method", tk("Scroll method"), tk("MangoWM, Niri, Umbriel, Sway, River"), Choice(SCROLL)),
+        s(Input, TOUCHPAD, "/compositor/input/touchpad/scroll_method", tk("Scroll method"), tk("MangoWM, Niri, Umbriel, Sway, River, scroll"), Choice(SCROLL)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/click_method", tk("Right click"), tk("Bottom-right corner, or two fingers"), Choice(CLICK)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/scroll_factor", tk("Scroll speed"), "", optional(0.1, 5.0, 0.1, "×", 1.0)),
         s(Input, TOUCHPAD, "/compositor/input/touchpad/middle_emulation", tk("Middle-click emulation"), tk("MangoWM, Niri, Hyprland, Sway, River, scroll"), Choice(TRI)),

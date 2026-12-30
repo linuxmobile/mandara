@@ -406,7 +406,7 @@ fn preset_icon(preset: PresetRef<'_>) -> &'static str {
             "bass-boost" => "volume-high",
             "vocal" => "mic",
             "night" => "moon",
-            "treble-boost" => "sparkles",
+            "treble-boost" => "equalizer",
             "loudness" => "waves",
             "rock" => "zap",
             "laptop" => "monitor",
