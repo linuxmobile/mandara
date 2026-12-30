@@ -6,8 +6,8 @@
 
 use std::path::PathBuf;
 
-/// MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC, Jay and Pinnacle.
-const COMPOSITORS: usize = 12;
+/// MangoWM, Niri, Hyprland, Umbriel, Sway, River Classic, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle, scroll and dwl.
+const COMPOSITORS: usize = 14;
 
 /// Phrases that end in a plugin count: the number comes right before them.
 const PLUGIN_COUNT_BEFORE: &[&str] = &[" built-in plugins", " first-party plugins", " plugins built in", " built-ins", "-plugin set", " plugins plus WebAssembly"];
@@ -18,7 +18,7 @@ const PLUGIN_COUNT_AFTER: &[&str] = &["| **Plugins** | ", "badge/plugins-"];
 /// Number words a compositor count may be written in.
 const NUMBER_WORDS: &[(&str, usize)] = &[
     ("two", 2), ("three", 3), ("four", 4), ("five", 5), ("six", 6), ("seven", 7), ("eight", 8), ("nine", 9), ("ten", 10),
-    ("eleven", 11), ("twelve", 12), ("eighteen", 18), ("nineteen", 19), ("twenty", 20), ("twenty-one", 21), ("twenty-two", 22),
+    ("eleven", 11), ("twelve", 12), ("fourteen", 14), ("eighteen", 18), ("nineteen", 19), ("twenty", 20), ("twenty-one", 21), ("twenty-two", 22),
 ];
 
 /// The public text that states the counts: the README, the LLM summaries,

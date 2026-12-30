@@ -6,7 +6,7 @@ Everything about Mandara, one topic per page. If you are new, install first, the
 
 | Page                        | What is in it                                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [Install](install.md)       | The download command, installer options, distro packages, all twelve compositors, and moving from another setup |
+| [Install](install.md)       | The download command, installer options, distro packages, all fourteen compositors, and moving from another setup |
 | [Usage](usage.md)           | Starting Mandara, the commands you will use most, default shortcuts, and where settings live                 |
 | [Mandara Studio](studio.md) | The settings app: a tour, every page, keyboard shortcuts, and deep links                                     |
 | [FAQ](faq.md)               | Short answers on compositors, install, updates, memory, plugins, scripting, and languages                    |

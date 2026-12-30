@@ -182,14 +182,12 @@ its native messaging protocol does not provide a remote reset command.
 Browser extensions and apps are never installed automatically.
 
 Compositor templates use native validation and reversible changes. MangoWM,
-Niri, Hyprland, Umbriel, Sway and Scroll read generated colour includes. Jay and
-DriftWM receive edits to their colour keys; labwc uses `themerc-override`.
+Niri, Hyprland, Umbriel, Sway and Scroll read generated colour includes. Jay
+receives edits to its colour keys; labwc uses `themerc-override`.
 Mandara backs up existing files, preserves unrelated settings and symlinks, and
 restores only the values it still owns when you disable the template. Imported
-scripts never replace a compositor's primary config. DriftWM's older catalog
-keys are mapped to its current decoration settings. Jay follows its existing
-reload policy; if automatic reloading is off, reload its TOML config to see the
-new colours.
+scripts never replace a compositor's primary config. Jay follows its existing reload policy; if automatic reloading is off, reload
+its TOML config to see the new colours.
 If you edit or retarget the config file while its native check runs, Mandara
 keeps your edit and asks you to apply the theme again.
 

@@ -379,6 +379,9 @@ labwc keeps its settings in `~/.config/labwc` (`rc.xml`, `autostart`).
 COSMIC keeps its settings in COSMIC Settings. Mandara writes no drop-in or
 include line for either. Studio locks the compositor settings it cannot
 apply and explains why. See
+See [labwc](install.md#labwc) and [COSMIC](install.md#cosmic) for setup and
+what the bar can control.
+
 ## Jay and Pinnacle integration
 
 Jay is followed over `ext-workspace-v1` and the wlr foreign-toplevel
@@ -390,8 +393,17 @@ locks the compositor settings it cannot apply and explains why. See
 [Jay](install.md#jay) and [Pinnacle](install.md#pinnacle) for setup and what
 the bar can control.
 
-[labwc](install.md#labwc) and [COSMIC](install.md#cosmic) for setup and what
-the bar can control.
+## scroll and dwl integration
+
+scroll is followed over the same kind of socket as Sway (`$SCROLLSOCK`).
+Mandara writes its settings to `~/.config/mandara/generated/scroll.conf` and
+adds one include line to your scroll config, each change checked with scroll's
+own validator. dwl has no config file at all: its settings are in the
+`config.h` it is built from, so Mandara writes nothing and Studio explains why
+those settings are locked. Mandara reads dwl's tags from what dwl tells the
+program it starts, or controls them when your dwl has the `ipc` patch. See
+[scroll](install.md#scroll) and [dwl](install.md#dwl) for setup and what the
+bar can control.
 
 ## Desktop widgets
 

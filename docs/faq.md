@@ -8,23 +8,23 @@ Mandara draws everything around your windows: the status bar, a dynamic island, 
 
 It is written in Rust on GPUI, the GPU-accelerated UI framework behind the Zed editor, and it ships as one program called `mandara`.
 
-## What is the best shell for Hyprland, Niri, MangoWM, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC?
+## What is the best shell for Hyprland, Niri, MangoWM, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle, scroll and dwl?
 
-We built Mandara for all ten, from one native binary. Each compositor keeps its own model. MangoWM and River use tag bitmasks in the bar, Niri shows scrolling columns, and Hyprland, Umbriel, Sway, KWin, Aqueous, labwc, and COSMIC show workspaces. Your config stays yours either way. At most one include line goes in, the rest lives in Mandara's own drop-in files, and every change is checked by the compositor's own validator before it lands.
+We built Mandara for all fourteen, from one native binary. Each compositor keeps its own model. MangoWM, River and dwl use tag bitmasks in the bar, Niri shows scrolling columns, and the rest show workspaces. Your config stays yours either way. At most one include line goes in, the rest lives in Mandara's own drop-in files, and every change is checked by the compositor's own validator before it lands.
 
 [Why Mandara](why-mandara.md) compares Mandara with Caelestia, Noctalia, and Dux side by side. [Performance](performance.md) lists measured release numbers, the setup behind them, and the current limits.
 
-## Which shell works on Hyprland, Niri, MangoWM, Umbriel, Sway, River, KWin, Aqueous, labwc and COSMIC at once?
+## Which shell works on Hyprland, Niri, MangoWM, Umbriel, Sway, River, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle, scroll and dwl at once?
 
-Mandara detects which of the ten you are running and switches to that compositor's native model and configuration support. River, KWin, Aqueous, labwc, and COSMIC use no include line. Your settings, theme, and widgets carry over when you move between them.
+Mandara detects which of the fourteen you are running and switches to that compositor's native model and configuration support. River, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle and dwl use no include line. Your settings, theme, and widgets carry over when you move between them.
 
 [Install → compositors](install.md#compositors)
 
 ## Which compositors does Mandara support?
 
-All ten, each with a native driver: **MangoWM**, **Niri**, **Hyprland**, **Umbriel**, **Sway**, **River** (0.3), **KWin / Plasma Wayland**, **Aqueous**, **labwc**, and **COSMIC**.
+All fourteen, each with a native driver: **MangoWM**, **Niri**, **Hyprland**, **Umbriel**, **Sway**, **River** (0.3), **KWin / Plasma Wayland**, **Aqueous**, **labwc**, **COSMIC**, **Jay**, **Pinnacle**, **scroll** and **dwl**.
 
-On MangoWM and River the bar shows tags as a bitmask. You can view a tag, toggle it, and move windows between tags. On the other eight it shows workspaces. Mandara also checks your compositor's version and writes config in the dialect that version expects, including Hyprland 0.57's Lua config.
+On MangoWM, River and dwl the bar shows tags as a bitmask. You can view a tag, toggle it, and move windows between tags. On the others it shows workspaces. Mandara also checks your compositor's version and writes config in the dialect that version expects, including Hyprland 0.57's Lua config.
 
 [Install → compositors](install.md#compositors)
 

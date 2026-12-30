@@ -83,7 +83,7 @@ editing.
 ## What Mandara is
 
 A Wayland desktop shell for MangoWM, Niri, Hyprland, Umbriel, Sway, River
-Classic, KWin, Aqueous, labwc, COSMIC, Jay and Pinnacle. One Rust binary
+Classic, KWin, Aqueous, labwc, COSMIC, Jay, Pinnacle, scroll and dwl. One Rust binary
 `mandara` built on GPUI provides the bar, panels, sidebar, dock, launcher,
 notifications, OSDs, wallpaper engine, lock screen, login manager and more.
 
@@ -109,7 +109,7 @@ notifications, OSDs, wallpaper engine, lock screen, login manager and more.
   paths, compositor emitters, conflict scanner, Config doctor.
 - `crates/mandara-theme`: colour engine (OKLCH, gamut mapping, contrast),
   Material palette roles, HCT wallpaper quantisation, themes, app templates.
-- `crates/mandara-compositor`: `CompositorBackend` and all twelve drivers.
+- `crates/mandara-compositor`: `CompositorBackend` and all fourteen drivers.
 - `crates/mandara-services`: D-Bus/system actors, marketplace client,
   self-updater, Dux icon generation.
 - `crates/mandara-plugins`: manifests, registry, command catalog, wasmtime
