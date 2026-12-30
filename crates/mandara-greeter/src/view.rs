@@ -135,6 +135,8 @@ const FIELD_BORDERS: f32 = 2.0;
 /// Text caret: width (logical px) and height (share of the field height).
 const CARET_W: f32 = 1.5;
 const CARET_SHARE: f32 = 0.46;
+/// Space between the caret and the text beside it.
+const CARET_GAP: f32 = 4.0;
 
 /// Studio preview: how long background edits that rescan folders or reload
 /// pictures (folders typed, the softening slider dragged) wait for the
@@ -2448,22 +2450,29 @@ impl GreeterView {
         let trail_w = buttons_w.max(h * SPINNER_SHARE);
         let has_trailing = busy || (is_pw && !empty);
         let room = (w - (PILL_PAD_START + PILL_PAD_END) * k - FIELD_BORDERS - if has_trailing { PILL_GAP * k + trail_w } else { 0.0 }).max(0.0);
-        let caret = |el: gpui::Div, before: bool| {
-            el.when(caret_on, |el| {
-                let c = div().w(px(CARET_W)).h(px(h * CARET_SHARE)).rounded_full().bg(white.opacity(0.95));
-                el.child(if before { c.mr(px(4.0 * k)) } else { c.ml(px(4.0 * k)) })
-            })
-        };
+        let caret = || div().flex_none().w(px(CARET_W)).h(px(h * CARET_SHARE)).rounded_full().bg(white.opacity(0.95));
+        let gap = CARET_GAP * k;
         let filled = pc.style == FieldStyle::Filled;
         // Material's filled field: once it holds text, the hint floats up
         // as a small label over it.
-        let label = (filled && !empty).then(|| placeholder.clone());
+        let label = (filled && !empty && !placeholder.is_empty()).then(|| placeholder.clone());
         let inner = if secret && !empty && !(self.reveal && is_pw) {
             self.symbol_row(f, k, h, room, &text, is_pw, caret_on)
         } else {
-            let content = if empty { div().text_color(white.opacity(0.72)).child(placeholder) } else { div().text_color(white.opacity(0.96)).child(text) };
-            let inner = div().flex_1().flex().items_center().overflow_hidden().font_family(f.ui_font.clone()).text_size(px(pc.text_size * k)).when(f.rtl, |el| el.flex_row_reverse());
-            if empty { caret(inner, true).child(content) } else { caret(inner.child(content), false) }.into_any_element()
+            let inner = div().flex_1().flex().items_center().font_family(f.ui_font.clone()).text_size(px(pc.text_size * k)).when(f.rtl, |el| el.flex_row_reverse());
+            if empty {
+                // Beside the hint, in the field's padding: nothing moves
+                // while it blinks.
+                let caret = caret_on.then(|| {
+                    let side = div().absolute().top_0().bottom_0().flex().items_center().child(caret());
+                    let out = px(-(CARET_W + gap));
+                    if f.rtl { side.right(out) } else { side.left(out) }
+                });
+                inner.relative().min_h(px(h * CARET_SHARE)).children(caret).child(div().min_w_0().overflow_hidden().text_color(white.opacity(0.72)).child(placeholder))
+            } else {
+                inner.overflow_hidden().child(div().text_color(white.opacity(0.96)).child(text)).when(caret_on, |el| el.child(if f.rtl { caret().mr(px(gap)) } else { caret().ml(px(gap)) }))
+            }
+            .into_any_element()
         };
         let inner = match label {
             Some(label) => div()
@@ -2504,6 +2513,7 @@ impl GreeterView {
                     .flex()
                     .items_center()
                     .gap(px(TRAIL_GAP * k))
+                    .when(f.rtl, |el| el.flex_row_reverse())
                     .children(reveal)
                     .when(inside, |el| el.child(
                         div()
@@ -2561,14 +2571,16 @@ impl GreeterView {
             }
         }
         let shake = if is_pw { self.shake.value() * f.u } else { 0.0 };
+        let (left, right) = if f.rtl { (PILL_PAD_END, PILL_PAD_START) } else { (PILL_PAD_START, PILL_PAD_END) };
         let mut pill = div()
             .id(id)
             .ml(px(shake))
             .w(px(w))
             .h(px(h))
-            .pl(px(PILL_PAD_START * k))
-            .pr(px(PILL_PAD_END * k))
+            .pl(px(left * k))
+            .pr(px(right * k))
             .flex()
+            .when(f.rtl, |el| el.flex_row_reverse())
             .items_center()
             .gap(px(PILL_GAP * k))
             .cursor_text()
@@ -2598,7 +2610,7 @@ impl GreeterView {
             }
             _ => pill.rounded(px(radius)).bg(fill).border_1().border_color(edge(if focused { white.opacity(0.3) } else { gpui::transparent_black() })),
         };
-        let trailing = trailing.map(|t| div().flex_none().w(px(trail_w)).flex().items_center().justify_end().child(t));
+        let trailing = trailing.map(|t| div().flex_none().w(px(trail_w)).flex().items_center().when(f.rtl, |el| el.flex_row_reverse()).justify_end().child(t));
         pill.when(unfold > 0.6, |el| el.child(inner).children(trailing)).into_any_element()
     }
 
