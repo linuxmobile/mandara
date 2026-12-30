@@ -120,7 +120,7 @@ fn set_option(cx: &mut App, key: &'static str, value: toml::Value) {
 /// [`start_delayed`] with the panel timer, from the panel's own buttons: its
 /// UI goes first, so it never sits in the capture.
 pub(crate) fn start(mode: &str, cx: &mut App) -> Result<Option<async_channel::Receiver<Result<String, String>>>, String> {
-    let panel_was_open = shell(cx).update(cx, |s, cx| s.close_panel_now(cx));
+    let panel_was_open = shell(cx).update(cx, |s, cx| s.close_panel_for_shot(ID, cx));
     start_delayed(mode, None, panel_was_open, cx)
 }
 
